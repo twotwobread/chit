@@ -1,0 +1,88 @@
+# 문서·Harness 리팩토링 — 통합 실행 계획
+
+- Status: PR 1 implementation; PRs 2–6 planned, not verified.
+- Scope and acceptance: [통합 설계](documentation-onboarding-refactor.spec.md)
+- This is a change record, not a second operating manual.
+
+## 순서와 공통 경계
+
+```text
+PR 1 기준 확정
+  -> PR 2 WSL 백엔드
+  -> PR 3 iPhone 개발 경로
+  -> PR 4 README 통합 [개발 재개 가능]
+  -> PR 5 Harness 축소
+  -> PR 6 설계 기록 전환 및 검증
+```
+
+각 PR은 변경한 절차를 그 PR에서 README에 반영한다. PR 4까지 오래된 안내를 방치하지 않는다. 실제 사용자 PC/기기와 계정이 필요한 검증은 Linux 정적 검사로 대체하지 않는다. 운영 환경에 연결하거나 `ai-homelab`을 변경하지 않는다.
+
+## PR 1 — 문서 역할·기준 확정
+
+- 변경: AGENTS, 문서 소유권 규칙, context/cleanup/completion 규칙, 필요한 생성 어댑터.
+- 산출물: 이 계획과 통합 설계, 근거 있는 정리 후보 목록.
+- README: 독자·Windows/WSL 목표·미검증 상태 표시 및 원본 경로 수정만 수행.
+- 제외: 대규모 문서 이동, provider 삭제, 실행 환경/앱 설정 변경.
+- 검증: docs-cleanup blocking checks, worktree isolation, diff whitespace, 신규 링크와 규칙 참조 확인.
+- 인수: 원본과 독자 경계가 일관되고 후속 PR 범위를 미리 구현하지 않음.
+
+## PR 2 — Windows/WSL 로컬 개발 기반
+
+- 대상: tool versions, package scripts, `.env.example`, compose, 필요한 최소 scripts, agent rule, README.
+- 현재 Docker 설치 방식 확인 후 기본 경로 하나 선택; 기존 명령 재사용 우선.
+- Node 의존성 최소 버전과 CI 버전을 함께 검토한다.
+- 개발용 DB·MinIO·마이그레이션·API 시작/종료/재실행을 정리한다.
+- 데이터 삭제는 일반 종료와 분리하고 운영 주소·자격 증명을 기본값으로 두지 않는다.
+- 검증: 변경 스크립트 테스트, WSL에서 health/ready, 마이그레이션, 재시작 후 데이터 보존.
+- 인수: 운영 접근 없이 로컬 백엔드 실행 가능.
+
+## PR 3 — iPhone 개발 빌드와 연결
+
+- 대상: EAS profiles, mobile dependencies/config, 환경 샘플, 규칙, README.
+- Apple 계정·서명·등록 상태를 확인하고 빌드 실행/비용을 승인받는다.
+- development와 preview 역할을 분리하며 SDK 호환 의존성을 확인한다.
+- WSL 네트워크·방화벽을 확인하고 iPhone에서 Metro/API/파일 URL을 각각 검증한다.
+- 기존 iOS E2E 명령의 Mac/Expo Go 전제를 명시한다.
+- 검증: 설치, API 응답, Fast Refresh, 테스트 파일 업로드/열람; typecheck 및 관련 테스트.
+- 인수: 사용자 iPhone에서 로컬 수정 확인. 권한·기기 부재 시 blocked로 기록.
+- 제외: Android 구축, 유료 시뮬레이터 도입, 실제 OAuth 전체 검증.
+
+## PR 4 — 사람용 README 통합
+
+- 대상: README 및 발견된 원본 기준 누락.
+- 목차: 제품/도메인 -> 구조도 -> 최초 준비 -> 평소 실행/종료 -> 코드 탐색 -> 검증 -> 빌드/기존 배포 구분 -> 문제 해결 -> 설계 기록 탐색.
+- WSL/Windows/iPhone의 명령 실행 위치, 선행 조건, 성공 기준을 표시한다.
+- 운영 인프라를 새로 설계하지 않고 기존 Cloud Run 안내와 향후 별도 결정을 구분한다.
+- 검증: 사용자가 README만 따라 작은 변경과 검증까지 진행하는 walkthrough.
+- 인수: `.harness` 해석과 과거 대화 없이 개발 재개 가능.
+
+## PR 5 — Harness 축소
+
+- 대상: 조사로 확인된 중복 규칙, workflow/policy/contract/provider 연결, validators, generated adapters.
+- 소비자와 실제 보호 목적을 확인하고 삭제/통합 근거를 PR에 남긴다.
+- 작은 변경의 산출물을 줄이되 API·DB·생성 코드·보안·승인 경계는 유지한다.
+- 검증: 문구 수정/API·DB 변경/위험 작업/절차 변경 시나리오별 규칙 선택과 검사, adapter sync, harness tests.
+- 인수: 불필요한 절차 감소를 전후 비교로 설명하고 안전한 경로는 유지.
+
+## PR 6 — 설계 기록 전환과 유지 검사
+
+- 대상: `docs/features` 분류 결과, proposed `docs/specs`/`docs/plans`, skills/templates/rules/scripts 참조.
+- 기능 또는 일관된 변경 단위로 저장하고 PR마다 문서를 강제하지 않는다.
+- current/proposed/historical/superseded 역할과 대체 문서 연결을 명시한다.
+- 기존 혼합 문서는 일괄 분할하지 않으며 대량 이동이면 6A 정책/현재 문서, 6B 나머지 이동으로 분리한다.
+- 검증: 링크·오래된 경로·주요 명령 일치, 어댑터 동기화, README 탐색.
+- 인수: current 기준을 과거 계획과 혼동하지 않고 참조가 유효함. 전환 중 이중 위치에는 종료 조건을 둠.
+
+## 후속 / 별도 승인
+
+- Android 에뮬레이터 경로.
+- Expo Simulators 등 클라우드 UI 자동화: 비용, 접근, 프로젝트 호환성 확인 후 선택.
+- `ai-homelab` 운영 연동·실제 배포·데이터 이전은 별도 작업.
+
+## 리뷰와 증거
+
+- 이 두 문서에 공통 배경을 유지하고 PR 본문에는 해당 범위·검증·남은 제약만 기록한다.
+- 실행 명령을 새로 정의할 때는 코드/설정과 agent 기준을 먼저 확인한다.
+- 각 PR은 자동 검사와 수동 WSL/iPhone smoke, 외부 빌드/배포 결과를 구분한다.
+- 후속 단계는 실제 증거 없이 완료로 갱신하지 않는다.
+- 파일 이동과 의미 변경은 가능한 한 분리하고, 각 PR은 독립적으로 되돌릴 수 있게 한다.
