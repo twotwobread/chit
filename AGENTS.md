@@ -7,7 +7,7 @@ This repository uses `.harness` as the source of truth for agent workflows, cont
 ## Project map
 
 ```text
-i-um/
+./
 ├── apps/
 │   ├── mobile/              # Expo/React Native app
 │   └── api/                 # Go API server

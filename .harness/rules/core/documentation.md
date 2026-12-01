@@ -30,6 +30,12 @@ Flow is agent criteria + verified code/configuration -> human README. README is 
 - Do not use production API, database, credentials, or cluster as the implicit development/test target. Do not provision or expose production infrastructure as a side effect of documenting local development.
 - WSL/container/network/iPhone instructions remain unverified until tested on that environment. Linux shell tests are not evidence of Windows or physical-device success.
 
+## Naming
+
+- Use `Chit` when identifying the product (for example the README title). Omit the project name in generic rule/skill headings and procedures where the repository context is already clear.
+- Do not introduce former product names into explanatory prose. Existing executable IDs, package filters, URLs, app IDs, and resource names must still match reality until a coordinated identifier migration is implemented.
+- A naming migration must update consumers, generators, tests, and documentation together; never publish a new command that references a package or skill that has not been renamed.
+
 ## Change completion
 
 When a change affects human setup, environment variables, commands, verification, build, or deployment:

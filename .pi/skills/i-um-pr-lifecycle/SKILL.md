@@ -1,6 +1,6 @@
 ---
 name: i-um-pr-lifecycle
-description: Create, update, check, or merge an existing i-um PR/worktree with minimal context. Use when the user asks to make a PR, check CI, merge, close, or clean up a PR branch/worktree.
+description: Create, update, check, or merge an existing PR/worktree with minimal context. Use when the user asks to make a PR, check CI, merge, close, or clean up a PR branch/worktree.
 ---
 
 <!--
@@ -15,7 +15,7 @@ pnpm harness:sync
 -->
 
 
-# i-um PR Lifecycle
+# PR Lifecycle
 
 Use for PR-only tasks on an existing implementation/worktree. This is not feature implementation.
 

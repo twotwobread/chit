@@ -1,9 +1,9 @@
 ---
 name: i-um-docs-cleanup
-description: Clean up i-um docs, rules, skills, or agent-facing context. Use for documentation restructuring, context reduction, rule extraction, or stale reference cleanup.
+description: Clean up repository docs, rules, skills, or agent-facing context. Use for documentation restructuring, context reduction, rule extraction, or stale reference cleanup.
 ---
 
-# i-um Docs Cleanup
+# Docs Cleanup
 
 Use when the user asks to improve docs/rules/skills or reduce agent context.
 

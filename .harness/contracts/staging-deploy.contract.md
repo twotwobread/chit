@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Deploy, smoke-test, or roll back the i-um staging API or Expo internal builds safely.
+Deploy, smoke-test, or roll back the staging API or Expo internal builds safely.
 
 ## Inputs
 
