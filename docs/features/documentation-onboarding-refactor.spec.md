@@ -1,6 +1,6 @@
 # 개발 재개를 위한 문서·Harness 리팩토링 — 통합 설계
 
-- Status: Approved scope; PR 1 implements ownership only, PRs 2–6 remain planned.
+- Status: Approved scope; PR 1 merged; PR 2 local backend implemented and verified, awaiting merge; PRs 3–6 remain planned.
 - Type: Documentation/process change; not an application feature.
 - Source: User-approved six-PR breakdown in the current conversation.
 - Execution plan: [통합 실행 계획](documentation-onboarding-refactor.plan.md)
@@ -106,6 +106,15 @@ README에서 규칙을 역으로 도출하지 않는다. README에만 필수 지
 - `docs/mobile-agent-testing.md`는 Mac smoke의 고유한 명령·문제 해결 지식이 있으므로 바로 삭제하지 않는다. PR 3–4에서 실행 범위를 검증하고 사람 안내는 README, 에이전트 제약은 testing rule로 옮긴 뒤 원본을 제거하고 참조를 갱신한다.
 - 기존 `docs/superpowers/{specs,plans}` 11개 문서는 역사적 설계 기록이다. 신규 도구 종속 경로는 금지하되, 기존 기록은 PR 6에서 도구 중립 위치로 이동하고 참조를 함께 갱신한다. 삭제로 역사 자체를 잃지 않는다.
 - README 제품명은 Chit으로 정리하고 일반 skill 제목/설명과 프로젝트 지도에서는 불필요한 이름을 제거한다. frontmatter `name`, 실행 명령, 배포 리소스 값은 아직 실재 식별자이므로 유지한다.
+
+## PR 2 구현 근거와 정리
+
+- 실제 Windows/Ubuntu WSL2 환경에서 조사했다. 기존 Docker 설치·볼륨은 없었고, 사용자 승인으로 WSL Engine 한 경로를 설치했다. 운영 환경에는 접근하지 않았다.
+- Node 22.23.3은 설치된 버전이며 lockfile의 622개 engine 조건을 만족한다. `.tool-versions`에 고정하고 CI가 같은 파일을 읽도록 했다. API Go·pnpm과 실제 package/skill/DB/버킷 식별자는 유지했다.
+- root/worktree별 암묵적 Compose 프로젝트 이름을 `compose.yaml`의 기본 `chit`으로 통합했다. 이전 이름은 `COMPOSE_PROJECT_NAME`으로 보존하며 volume rename/reset은 실행하지 않는다.
+- Docker Hub의 기존 MinIO 이미지 pull과 공식 Quay 릴리스 조회가 실패했다. MinIO 자체를 교체하지 않고 공식 릴리스 소스를 한 Dockerfile의 두 target으로 빌드한다. 제거된 이미지 참조를 이 빌드로 대체했으며, 작은 build context에 앱/secret을 넣지 않는다. community 유지보수 중단에 따른 로컬 사용 제약은 README에 명시한다.
+- README의 중복 DB URL·object storage export·API env 예제를 `.env.example` 기반의 한 실행 흐름으로 통합했다. 외부 서비스 기본 주소/가짜 key와 로컬 실행에 불필요한 cloud 필수 조건을 제거했다. 연동 키 설명은 env 샘플과 기존 배포 경로에 남아 있으며 별도 wrapper/보고서는 추가하지 않았다.
+- 고유 Mac 지식이 있는 `docs/mobile-agent-testing.md`, provider/adapter, 과거 설계 기록은 이 PR에서 삭제하지 않는다. 자동 검사와 실제 WSL smoke 결과는 실행 계획의 PR 2 기록에 요약한다.
 
 ## 후속 이름 전환 범위
 

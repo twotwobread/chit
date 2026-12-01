@@ -30,6 +30,14 @@ Flow is agent criteria + verified code/configuration -> human README. README is 
 - Do not use production API, database, credentials, or cluster as the implicit development/test target. Do not provision or expose production infrastructure as a side effect of documenting local development.
 - WSL/container/network/iPhone instructions remain unverified until tested on that environment. Linux shell tests are not evidence of Windows or physical-device success.
 
+## Local backend procedure maintenance
+
+- Derive tool pins from `.tool-versions`, package manager selection from `package.json`, and CI setup from `.github/workflows/ci.yml`. Check locked dependency engines before changing the Node pin; CI must consume the same pin.
+- Local lifecycle commands already live in `package.json` and `apps/api/package.json`; reuse them before adding wrappers. `.env.example` must default to local endpoints and require no production credentials for backend smoke.
+- Check the active Docker context, existing Compose projects/volumes and port owners before starting services. Reuse one Docker engine; do not silently install another or alter host networking/firewall.
+- `compose.yaml` owns the default project name so root and linked worktrees reuse the same data. Preserve existing differently named projects through `COMPOSE_PROJECT_NAME`; never rename/delete volumes automatically. Run only one backend checkout on the default ports at a time.
+- Ordinary stop must preserve volumes. Clearly separate volume reset and migration rollback from daily shutdown. Validate PostgreSQL readiness, MinIO bucket initialization, API health/readiness and both DB/object persistence after down/up; `/ready` alone does not verify object storage.
+
 ## Naming
 
 - Use `Chit` when identifying the product (for example the README title). Omit the project name in generic rule/skill headings and procedures where the repository context is already clear.
