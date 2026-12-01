@@ -1,6 +1,6 @@
 ---
 name: i-um-feature-spec-plan
-description: Draft or revise i-um feature specs/plans through the .harness feature-start workflow spec phases.
+description: Draft or revise feature specs/plans through the .harness feature-start workflow spec phases.
 ---
 
 <!--
@@ -15,7 +15,7 @@ pnpm harness:sync
 -->
 
 
-# i-um Feature Spec / Plan
+# Feature Spec / Plan
 
 Use this skill when the user explicitly asks to write, draft, update, or plan a feature spec. This is the spec-focused entry point for `.harness/workflows/feature-start.yml`.
 

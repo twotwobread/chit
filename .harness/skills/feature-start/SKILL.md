@@ -1,9 +1,9 @@
 ---
 name: i-um-feature-start
-description: Start i-um feature, bugfix, debug, or implementation work through the .harness feature-start workflow.
+description: Start feature, bugfix, debug, or implementation work through the .harness feature-start workflow.
 ---
 
-# i-um Feature Start
+# Feature Start
 
 Use this skill when the user asks to implement, fix, debug, resolve an issue, or start feature work. Use `.harness/workflows/feature-start.yml` as the workflow source of truth and `.harness/policies/default.yml` for route, tier, provider, rulepack, check, and approval decisions.
 

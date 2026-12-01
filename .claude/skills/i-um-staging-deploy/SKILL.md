@@ -1,6 +1,6 @@
 ---
 name: i-um-staging-deploy
-description: Deploy, smoke-test, or roll back the i-um staging API and Expo internal builds. Use only when the user asks for Cloud Run staging deploy, EAS internal build, staging smoke verification, DB migration on staging, or rollback.
+description: Deploy, smoke-test, or roll back the staging API and Expo internal builds. Use only when the user asks for Cloud Run staging deploy, EAS internal build, staging smoke verification, DB migration on staging, or rollback.
 ---
 
 <!--
@@ -19,7 +19,7 @@ Use this skill for staging/internal deployment tasks only. Also follow `.harness
 
 Do not use this skill for normal feature implementation, PR creation, or local verification.
 
-# i-um Staging/Internal Deploy
+# Staging/Internal Deploy
 
 Use this skill only for staging API deploy, DB migration, Expo internal build, rollback, or environment smoke tasks.
 
