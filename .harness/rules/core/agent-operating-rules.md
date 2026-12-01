@@ -2,7 +2,7 @@
 
 ## Context discipline
 
-- Do not read broad docs by default.
+- Do not read broad docs or the root human-facing README by default. Read README only for its maintenance/review or human-procedure validation.
 - Classify the task phase before expanding context.
 - Prefer the target file, target feature spec, relevant code, and one small rule file over umbrella documents.
 - Expand context progressively with `rg`/`find` first, then narrow reads.
@@ -16,6 +16,8 @@
 - Do not implement future options or adjacent improvements.
 - Do not overwrite unrelated user changes.
 - Match existing style unless the task explicitly changes it.
+
+For documentation or human-procedure changes, follow `.harness/rules/core/documentation.md`; derive README from canonical criteria and verified implementation, never the reverse.
 
 ## Source-of-truth precedence
 

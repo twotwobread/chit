@@ -24,6 +24,8 @@ i-um/
 ## Always follow
 
 - Keep default context small; read task-specific rules only when needed.
+- Root `README.md` is human-facing derived guidance, not default agent context or an upstream rule source. For documentation/procedure changes, follow `.harness/rules/core/documentation.md`.
+- Development/test targets Windows + WSL2; the miniPC cluster is production-only. Its platform/HA work belongs to `ai-homelab`, not this refactor.
 - Read `.harness/manifest.yaml` and the relevant workflow before non-trivial process work.
 - Use `.harness/workflows` for phase order.
 - Use `.harness/contracts` for phase input/output/done conditions.
@@ -63,4 +65,4 @@ i-um/
 
 ## Completion
 
-Report what changed, what was verified, manual smoke/deploy status when relevant, and remaining gaps or risks.
+Report what changed, what was verified, manual smoke/deploy status when relevant, and remaining gaps or risks. When human setup/run/test/build/deploy procedures change, review README in the same PR and report the update or why none is needed.

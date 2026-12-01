@@ -2,6 +2,14 @@
 
 칫 Chit(구 이음/i-um)은 모임의 일정과 공통 지출·정산을 한 흐름으로 이어주는 Ledger × Memory 앱입니다. 핵심 방향은 Event-first + 모임-backed이며, 브랜드 문장은 “기록은 정확하게, 기억은 다정하게.”입니다.
 
+## 이 문서의 역할과 정리 상태
+
+이 README는 사람이 프로젝트를 이해하고 직접 실행하기 위한 안내입니다. 명령·설정과 에이전트 작업 기준을 확인한 뒤 설명에 반영하며, 에이전트 규칙의 원본으로 사용하지 않습니다.
+
+개발·테스트 환경은 **Windows + WSL2**, 초기 앱 확인 기기는 **iPhone**을 기준으로 정리하고 있습니다. 미니PC Kubernetes는 운영 전용이며, 고가용성·인프라 구성은 별도 `ai-homelab` 프로젝트의 범위입니다. 로컬 테스트에 운영 API·DB·자격 증명을 사용하지 않습니다.
+
+**현재 아래 안내는 기존 실행 경로이며, Windows/WSL과 iPhone에서 전체 검증된 가이드는 아닙니다.** 로컬 환경 검증과 개발 빌드 준비 후 하나의 시작 안내로 통합할 예정입니다. iOS Simulator 절차는 Mac이 있는 경우에만 해당합니다.
+
 ## Monorepo Overview
 
 이 저장소는 `pnpm` workspace 기반 monorepo입니다.
@@ -25,7 +33,7 @@ packages/api-contract   OpenAPI contract and generated TypeScript client
 | Mobile brand/design | `docs/features/0341-chit-brand-design-system.md` |
 | Mobile design tokens | `apps/mobile/lib/design/theme.ts` |
 | Shared mobile primitives | `apps/mobile/lib/design/components.tsx` |
-| Agent workflow rules | `.pi/rules/` |
+| Agent workflow rules | `.harness/` (`.pi/rules/`는 생성된 호환 어댑터) |
 
 
 ## Prerequisites
@@ -53,7 +61,7 @@ pnpm install
 
 ## Mobile UI
 
-모바일 브랜드/디자인 기준은 `docs/features/0341-chit-brand-design-system.md`, 구현 규칙은 `.pi/rules/mobile-ui.md`, 토큰은 `apps/mobile/lib/design/theme.ts`, 공용 primitive는 `apps/mobile/lib/design/components.tsx`를 기준으로 합니다. 브랜드 에셋은 `apps/mobile/assets/brand/`에 있습니다.
+모바일 브랜드/디자인 기준은 `docs/features/0341-chit-brand-design-system.md`, 구현 규칙은 `.harness/rules/code/mobile-ui.md`, 토큰은 `apps/mobile/lib/design/theme.ts`, 공용 primitive는 `apps/mobile/lib/design/components.tsx`를 기준으로 합니다. 브랜드 에셋은 `apps/mobile/assets/brand/`에 있습니다.
 
 ## Route compatibility
 
