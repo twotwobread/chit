@@ -1,6 +1,6 @@
 # 문서·Harness 리팩토링 — 통합 실행 계획
 
-- Status: PR 1 implementation; PRs 2–6 planned, not verified.
+- Status: PR 1 merged; PR 2 implemented and verified, awaiting merge; PRs 3–6 planned.
 - Scope and acceptance: [통합 설계](documentation-onboarding-refactor.spec.md)
 - This is a change record, not a second operating manual.
 
@@ -36,6 +36,16 @@ PR 1 기준 확정
 - 데이터 삭제는 일반 종료와 분리하고 운영 주소·자격 증명을 기본값으로 두지 않는다.
 - 검증: 변경 스크립트 테스트, WSL에서 health/ready, 마이그레이션, 재시작 후 데이터 보존.
 - 인수: 운영 접근 없이 로컬 백엔드 실행 가능.
+
+### PR 2 실행 기록
+
+- 실제 환경: Windows 10 + Ubuntu 26.04.1 WSL2(WSL 3.0.5), NAT. 초기 Docker/볼륨 없음, Windows·WSL의 개발 포트 비어 있음. 승인 후 공식 WSL Docker Engine 29.10.1 / Compose 5.8.1 설치, Desktop 중복 설치 없음.
+- 도구: Node 22.23.3의 lockfile engine 조건 622개 충족, pnpm 9.15.9 frozen install, Go 1.22.5에서 전체 `pnpm verify` 통과(모바일 테스트 881개 포함). Harness sync/validate·기존 Harness 테스트 15개, worktree/UI/bugfix 해당 여부 검사 통과.
+- 실제 WSL smoke: MinIO 공식 릴리스 소스 빌드, DB healthy·MinIO ready·비공개 버킷 init 종료 0, migration 36개 적용 및 재실행, API 최초/재실행 health·ready HTTP 200. 일반 down/up 후 DB 행·객체 내용 보존, 익명 객체 GET 403 확인.
+- 초기화 실패 경로: 정상/연결 재시도 성공/30회 연결 실패/버킷 생성 실패/정책 실패의 셸 검증 통과. 별도 wrapper는 추가하지 않았다.
+- 리소스 관찰: 동작 중 DB 약 22MiB·MinIO 약 64MiB, WSL 사용 약 1.9GiB. 개인 PC의 메모리 상한은 승인에 따라 12GB로 저장했지만 활성 세션 보호를 위해 WSL 재시작은 미수행; 이번 smoke는 기존 약 10GB 상한에서 실행했다.
+- 종료 상태: API와 로컬 컨테이너 종료, 이 run이 만든 확인용 schema/객체만 제거, migration이 적용된 named volume 두 개 보존. root develop과 이전 worktree/run, 기존 환경 파일은 보존했다.
+- 미수행: WSL 전체 재시작 후 12GB 적용 확인, iPhone·Metro·실제 OAuth/파일 기능, staging/운영 배포. 기기 smoke는 PR3 범위다.
 
 ## PR 3 — iPhone 개발 빌드와 연결
 

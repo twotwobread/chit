@@ -8,7 +8,7 @@
 
 개발·테스트 환경은 **Windows + WSL2**, 초기 앱 확인 기기는 **iPhone**을 기준으로 정리하고 있습니다. 미니PC Kubernetes는 운영 전용이며, 고가용성·인프라 구성은 별도 `ai-homelab` 프로젝트의 범위입니다. 로컬 테스트에 운영 API·DB·자격 증명을 사용하지 않습니다.
 
-**현재 아래 안내는 기존 실행 경로이며, Windows/WSL과 iPhone에서 전체 검증된 가이드는 아닙니다.** 로컬 환경 검증과 개발 빌드 준비 후 하나의 시작 안내로 통합할 예정입니다. iOS Simulator 절차는 Mac이 있는 경우에만 해당합니다.
+**로컬 백엔드는 실제 Windows/WSL2에서 DB·MinIO·migration·API health/ready와 종료 후 데이터 보존을 확인했습니다.** iPhone 개발 빌드·Metro·기기 네트워크는 아직 검증하지 않았으며 후속 PR3에서 다룹니다. 전체 README 통합은 PR4 예정이고, iOS Simulator 절차는 Mac이 있는 경우에만 해당합니다.
 
 ## Monorepo Overview
 
@@ -38,26 +38,54 @@ packages/api-contract   OpenAPI contract and generated TypeScript client
 
 ## Prerequisites
 
-asdf를 사용하는 경우 repository root의 `.tool-versions`를 기준으로 도구 버전을 설정합니다.
+로컬 명령은 **WSL2 Ubuntu의 Bash**에서 실행합니다. 저장소도 `/home/<user>/...`에 두세요. Windows PowerShell은 WSL 확인에만 사용하고, 아래 `pnpm`·Go·Docker 명령은 WSL에서 실행합니다.
+
+| 준비 | 기준 / 확인 | 용도 |
+|---|---|---|
+| Node.js | `.tool-versions`의 22.23.3 / `node --version` | 잠긴 React Native·Metro 의존성의 Node 요구 충족 |
+| pnpm | `package.json`의 9.15.9 / `pnpm --version` | workspace 의존성과 공통 명령 |
+| Go | `.tool-versions`의 1.22.5 / `go version` | API·migration·codegen, CI와 동일 |
+| Docker Engine + Compose 플러그인 | `docker version`, `docker compose version` | 로컬 PostgreSQL·MinIO |
+
+이미 사용하는 asdf 또는 mise로 `.tool-versions`의 도구를 준비합니다. 예를 들어 asdf 사용자는 필요한 플러그인이 설치된 상태에서 `asdf install`, mise 사용자는 `mise install` 후 셸 활성화를 확인합니다. 버전 관리자를 추가로 설치할 필요는 없습니다. CI의 Node 버전도 `.tool-versions`에서 읽습니다.
+
+Node에 포함된 Corepack으로 pnpm을 활성화할 수 있습니다. `pnpm` 명령이 없으면 `corepack pnpm`으로도 실행할 수 있습니다.
 
 ```bash
-asdf install
+# WSL, 저장소 루트(또는 작업 중인 worktree 루트)
+corepack enable
+pnpm --version
+pnpm install --frozen-lockfile
 ```
 
-필수 도구:
+성공 기준은 버전 확인과 frozen install 종료 코드 0입니다. Terraform·Google Cloud SDK·EAS CLI·Apple 서명은 로컬 백엔드 실행의 선행 조건이 아닙니다. 기존 staging/internal 배포 때만 별도로 준비합니다.
 
-- Node.js 20+
-- pnpm 9.15.9
-- Go 1.22.5
-- Terraform 1.6+
-- Google Cloud SDK
-- EAS CLI for internal mobile builds
-
-## Install
+로컬 기본 경로는 **WSL Ubuntu의 Docker Engine + Compose 플러그인**입니다. 미설치 상태라면 [Docker 공식 Ubuntu 설치 안내](https://docs.docker.com/engine/install/ubuntu/)로 해당 Ubuntu 버전에 맞는 Engine과 Compose 플러그인을 설치합니다. systemd를 사용하는 WSL에서 서비스를 시작하고, 현재 사용자를 `docker` 그룹에 추가한 뒤 새 WSL 터미널을 열어 권한을 적용합니다.
 
 ```bash
-pnpm install
+# WSL, Engine 설치 후 최초 1회
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+# 새 WSL 터미널에서 docker version으로 Client와 Server가 모두 보이는지 확인
 ```
+
+Docker는 기존 설치를 먼저 확인하고 **한 가지 엔진만** 사용합니다. Docker Desktop을 사용한다면 WSL2 백엔드와 해당 Ubuntu의 WSL integration을 켜고, WSL에 별도 Engine을 중복 설치하지 않습니다. WSL Engine을 사용한다면 해당 Ubuntu의 서비스를 사용합니다. 설치·리소스·방화벽 설정은 저장소 명령이 자동 변경하지 않습니다.
+
+```bash
+# Windows PowerShell: Ubuntu가 VERSION 2인지 확인
+wsl --list --verbose
+
+# WSL: 실제 연결 대상과 기존 데이터 확인
+# 의도한 로컬 엔진인지 확인한 뒤 진행합니다.
+docker context show
+docker version
+docker compose version
+docker compose ls
+docker volume ls
+ss -lnt
+```
+
+5432(DB), 8080(API), 9000(MinIO), 9001(MinIO console)이 이미 사용 중이면 소유자를 확인하세요. 다른 프로젝트·컨테이너를 임의로 종료하지 않습니다. Docker 연결 오류는 Desktop 실행/Ubuntu 통합 또는 선택한 WSL Engine의 서비스·권한부터 확인합니다.
 
 ## Mobile UI
 
@@ -103,124 +131,116 @@ These generated artifacts are read-only, committed, and reviewable. Update them 
 
 ## Local Environment
 
-로컬 secret/env 값은 프로젝트 루트의 `.env`를 source of truth로 둡니다. `.env`는 git ignore 대상이며, 커밋하지 않습니다.
+이 절차는 로컬 백엔드용입니다. 아래 모든 명령의 실행 위치는 **WSL의 저장소/worktree 루트**이며 `.env.stage`나 운영 주소·자격 증명을 사용하지 않습니다.
 
-처음 설정할 때는 샘플을 복사해 실제 값을 채웁니다.
+처음 한 번만 루트에 `.env`를 준비합니다. 기존 파일이 있으면 덮어쓰지 말고 `.env.example`과 필요한 키만 비교하세요.
 
 ```bash
-cp .env.example .env
+# .env가 없을 때만 복사합니다.
+if [ ! -e .env ]; then cp .env.example .env; fi
+# 로컬 서명 키 생성: 출력값을 .env의 AUTH_TOKEN_SECRET= 뒤에 저장합니다.
+node -p "require('node:crypto').randomBytes(32).toString('hex')"
 ```
 
-Go API는 `.env`를 자동 로드하지 않으므로 API, migration, test 명령을 실행하기 전에 현재 shell에 로드합니다.
+DB·MinIO·API health/ready에는 Google·Apple·OpenAI 등의 실제 키가 필요하지 않습니다. 샘플의 외부 연동 키는 비워 두며, 해당 기능을 테스트할 때만 별도로 채웁니다. `AUTH_ALLOW_DEV_OAUTH=true`는 로컬 개발 로그인용입니다. `.env`와 생성한 서명 키를 Git·이슈·채팅에 올리지 않습니다.
+
+Feature worktree는 루트 `.env`를 공유합니다. 저장소 helper `.pi/bin/worktree-create`가 기존 루트 `.env`를 자동 연결하며, 루트에서 `.env`를 나중에 만들었다면 다음으로 보정합니다.
 
 ```bash
-set -a; source .env; set +a
-```
-
-Feature worktree에서는 `.env`를 복사하지 말고 루트 `.env`로 symlink합니다. 이렇게 하면 key rotation이나 local URL 변경이 모든 worktree에 같이 반영됩니다.
-
-Agent workflow 전용 helper는 `.pi/bin/`에 둡니다. `scripts/`는 앱/인프라/CI처럼 agent 밖에서도 쓰는 범용 스크립트에만 사용합니다.
-
-`.pi/bin/worktree-create`는 worktree 생성 후 `.pi/bin/worktree-post-create`를 실행해 루트 `.env`가 있으면 새 worktree의 `.env` symlink를 자동 생성합니다. 이미 worktree에 `.env` 파일이나 symlink가 있으면 덮어쓰지 않습니다.
-
-기존 worktree의 `.env` symlink를 수동으로 보정해야 하면 프로젝트 루트에서 실행합니다.
-
-```bash
+# 저장소 루트에서 실행; 기존 파일/링크는 덮어쓰지 않습니다.
 .pi/bin/worktree-post-create .worktrees/<worktree-name>
 ```
 
-실제 API key, OAuth secret, DB URL은 git, GitHub issue, chat에 붙여넣지 않습니다.
-
-## Local DB and Migration
-
-F-003부터 API 서버는 PostgreSQL `DATABASE_URL`을 사용합니다.
-로컬 기본 DB URL은 다음입니다.
+Go API와 migration은 `.env`를 자동으로 읽지 않습니다. **각 WSL 터미널에서** 실행 전에 로드합니다. Bash로 읽는 파일이므로 공백이 포함된 값은 따옴표로 감싸세요.
 
 ```bash
-export DATABASE_URL='postgres://ium:ium@localhost:5432/ium?sslmode=disable'
+set -a
+source .env
+set +a
 ```
 
-로컬 PostgreSQL만 실행:
+## Local DB, Storage and API
 
-```bash
-pnpm db:up
+```mermaid
+flowchart LR
+    S[WSL Bash: pnpm commands] --> A[Go API :8080]
+    S --> C[Docker Compose: chit]
+    C --> D[PostgreSQL :5432]
+    C --> M[MinIO :9000 / console :9001]
+    A --> D
+    A --> M
+    D --> V[(db-data)]
+    M --> W[(minio-data)]
 ```
 
-로컬 DB와 파일 업로드용 MinIO를 함께 실행:
+Compose의 기본 프로젝트 이름은 `chit`입니다. 루트와 worktree에서 실행해도 같은 볼륨을 사용하며, 동시에 하나의 checkout에서만 백엔드를 실행합니다. 이전에 다른 프로젝트 이름으로 데이터를 만들었다면 `docker compose ls` / `docker volume ls`로 확인한 **기존 이름을 `COMPOSE_PROJECT_NAME`에 지정**하세요. 새 이름을 사용하면 기존 데이터가 삭제되지는 않지만 다른 볼륨을 보게 됩니다.
+
+샘플은 로컬 DB `ium`, 버킷 `ium-dev-objects`, 로컬 전용 자격 증명을 사용합니다. 이 기존 식별자는 이름 이전 작업 전까지 유지합니다. DB와 MinIO 포트는 기본적으로 WSL loopback에만 게시합니다. iPhone의 API·파일 URL·Metro 연결은 후속 PR3에서 별도 검증합니다.
+
+### 시작과 성공 확인
 
 ```bash
+# 터미널 A: .env를 로드한 뒤 실행
 pnpm dev:infra
+docker compose ps -a
 ```
 
-migration 적용/상태 확인/rollback:
+최초 `pnpm dev:infra` 실행은 PostgreSQL 이미지를 받고, `infra/local/minio.Dockerfile`에 고정된 공식 MinIO·mc 소스로 로컬 이미지를 빌드하므로 수분 이상 걸릴 수 있습니다. 기존 Docker Hub community 이미지는 더 이상 받을 수 없어 이 경로를 사용합니다. 빌드는 작은 `infra/local` 디렉터리만 전송하며 앱 소스나 `.env`를 포함하지 않습니다. [MinIO community 소스](https://github.com/minio/minio)는 현재 유지보수가 중단되어 이 구성은 loopback의 로컬 개발에만 사용합니다. MinIO 빌드용 Go는 Dockerfile 안에 고정되어 있으며, 호스트 API용 Go 버전과 독립적입니다. 소스 pin을 바꾼 뒤에는 `docker compose build minio minio-init`로 다시 빌드합니다.
+
+DB가 `healthy`, MinIO가 실행 중이고 `minio-init`이 **Exited (0)** 이면 준비된 것입니다. init은 비공개 버킷을 생성하며, 최대 30회 연결 시도 후 실패를 반환합니다. 처음 이미지를 받는 동안 기다린 뒤 상태를 확인하세요.
 
 ```bash
-DATABASE_URL='postgres://ium:ium@localhost:5432/ium?sslmode=disable' pnpm db:migrate
-DATABASE_URL='postgres://ium:ium@localhost:5432/ium?sslmode=disable' pnpm db:status
-DATABASE_URL='postgres://ium:ium@localhost:5432/ium?sslmode=disable' pnpm db:rollback
+docker compose exec db pg_isready -U ium -d ium
+curl --fail http://localhost:9000/minio/health/ready
+pnpm db:migrate
+pnpm db:status
+pnpm dev:api
 ```
 
-로컬 DB/MinIO 중지:
+첫 migration 실행도 고정된 goose 도구를 내려받아 컴파일하므로 수분 걸릴 수 있습니다. migration은 정상 종료하고 status에 `Pending` 없이 각 파일의 적용 시각이 표시되어야 합니다. API 명령은 실행 상태로 유지합니다. MinIO console은 `http://localhost:9001`이며 샘플의 로컬 MinIO 계정으로 버킷을 확인할 수 있습니다.
+
+```bash
+# 터미널 B: WSL에서 API 응답 확인
+curl --fail http://localhost:8080/health
+# {"status":"ok"}
+curl --fail http://localhost:8080/ready
+# {"checks":{"database":{"status":"ok"},"metadata":{"schema":"initialized","status":"ok"}},"status":"ok"}
+```
+
+`/health`는 API 프로세스, `/ready`는 DB 연결과 초기 schema metadata를 확인합니다. 파일 저장소의 성공까지 보장하지 않으므로 위 MinIO readiness와 init 종료 상태도 함께 확인합니다.
+
+| 필요한 작업 | 기존 명령 |
+|---|---|
+| DB·MinIO 함께 시작 | `pnpm dev:infra` |
+| DB만 시작 | `pnpm db:up` |
+| MinIO·버킷 초기화만 실행 | `pnpm storage:up` |
+| migration 적용 / 조회 | `pnpm db:migrate` / `pnpm db:status` |
+| API 실행 | `pnpm dev:api` |
+
+### 종료·재시작과 데이터 보존
+
+API 터미널에서 `Ctrl+C`로 API를 종료한 뒤 다음을 실행합니다. 이름은 `db:down`이지만 **같은 Compose 프로젝트의 DB와 MinIO 모두** 종료하며 named volume은 남깁니다.
 
 ```bash
 pnpm db:down
+# 다음 실행: 같은 .env와 Compose 프로젝트 이름을 사용합니다.
+pnpm dev:infra
+docker compose ps -a  # 앞의 시작 성공 기준(DB healthy, init Exited 0)을 확인
+pnpm db:status
+pnpm dev:api
 ```
 
-## Local Object Storage
+재시작 뒤 기존 DB 데이터와 MinIO 객체가 남아 있어야 합니다. 개발 중 생성한 데이터와 console의 기존 객체를 확인하세요. **데이터를 버리고 초기화할 때만** `docker compose down --volumes`를 사용합니다. 이 명령은 DB·MinIO 데이터를 모두 삭제하며 복구를 보장하지 않습니다. `pnpm db:rollback`도 마지막 migration을 되돌리는 별도 작업이므로 일반 종료에 사용하지 않습니다.
 
-Local dev file uploads use docker-compose MinIO instead of real GCS credentials. `.env.example` defaults to:
+### 문제 확인
 
-```bash
-export OBJECT_STORAGE_PROVIDER=minio
-export OBJECT_STORAGE_BUCKET=ium-dev-objects
-export OBJECT_STORAGE_ENDPOINT=http://localhost:9000
-export OBJECT_STORAGE_ACCESS_KEY=minioadmin
-export OBJECT_STORAGE_SECRET_KEY=minioadmin
-export OBJECT_STORAGE_REGION=us-east-1
-export OBJECT_STORAGE_FORCE_PATH_STYLE=true
-```
-
-Start only MinIO and bucket initialization when PostgreSQL is already running:
-
-```bash
-pnpm storage:up
-```
-
-MinIO console is available at `http://localhost:9001`. If a mobile client cannot open signed URLs from `localhost`, set `OBJECT_STORAGE_PUBLIC_ENDPOINT` to a client-reachable origin such as `http://10.0.2.2:9000` for Android Emulator.
-
-Staging/prod keep using GCS with `OBJECT_STORAGE_PROVIDER=gcs`, `OBJECT_STORAGE_BUCKET`, `GCS_SIGNING_ACCESS_ID`, and `GCS_SIGNING_PRIVATE_KEY`.
-
-## Run API
-
-```bash
-DATABASE_URL='postgres://ium:ium@localhost:5432/ium?sslmode=disable' pnpm dev:api
-```
-
-F-005부터 auth 기능은 다음 env를 사용합니다.
-
-```bash
-export AUTH_TOKEN_SECRET='<long-random-secret>'
-export APPLE_CLIENT_ID='com.twotwobread.ium.staging'
-export AUTH_ALLOW_DEV_OAUTH=true                    # local/internal smoke only
-```
-
-`AUTH_ALLOW_DEV_OAUTH=true`일 때만 Apple/Kakao provider token 대신 `devSubject` credential을 local/internal smoke test에 사용할 수 있습니다. 실제 provider access token이나 identity token은 저장하지 않습니다.
-
-F-027부터 Google Places/Routes 호출은 API 서버가 수행하며 다음 shared server-side env를 사용합니다. 모바일 앱에 노출되는 Android Maps SDK key는 `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY`로 별도 관리합니다.
-
-```bash
-export GOOGLE_MAPS_API_KEY='<server-side-google-maps-api-key>'
-```
-
-기본 주소는 `http://localhost:8080`입니다.
-
-```bash
-curl http://localhost:8080/health
-# {"status":"ok"}
-
-curl http://localhost:8080/ready
-# {"checks":{"database":{"status":"ok"},"metadata":{"schema":"initialized","status":"ok"}},"status":"ok"}
-```
+| 증상 | 확인할 것 |
+|---|---|
+| Docker daemon 연결 실패 | 선택한 엔진 실행 여부, `docker context show`, Desktop WSL integration 또는 WSL 서비스 권한 |
+| 포트 사용 중 | `ss -lnt`, `docker compose ls`; 기존 프로세스/프로젝트 소유자 확인 |
+| init 비정상 종료 | `docker compose logs minio-init minio`; `.env`의 MinIO 키와 기존 볼륨의 설정 확인 후 `pnpm storage:up` 재실행 |
+| API DB 연결 실패 / ready 503 | 현재 터미널의 `.env` 로드, DB healthy, `pnpm db:migrate`, `pnpm db:status` |
+| 재시작 후 데이터가 안 보임 | `COMPOSE_PROJECT_NAME`과 볼륨 이름이 이전과 같은지 확인; reset부터 실행하지 않기 |
 
 ## Run Mobile
 
@@ -267,9 +287,11 @@ pnpm verify
 `pnpm verify`는 다음을 실행합니다.
 
 - `pnpm verify:generated`로 generated artifact 재생성 전/후 checksum 비교
-- Go API tests
-- Go API build
-- mobile TypeScript typecheck
+- 배포·로컬 iOS 도구·package script의 기존 Node 테스트
+- Go vet와 모바일 ESLint
+- Go·모바일 포맷 검사
+- Go API 테스트·빌드
+- 모바일 테스트와 TypeScript typecheck
 
 Generated artifact가 current source와 drift되거나, regenerated artifact가 server/mobile consumer와 맞지 않으면 실패해야 합니다.
 
