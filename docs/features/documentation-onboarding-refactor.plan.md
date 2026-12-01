@@ -21,7 +21,8 @@ PR 1 기준 확정
 
 - 변경: AGENTS, 문서 소유권 규칙, context/cleanup/completion 규칙, 필요한 생성 어댑터.
 - 산출물: 이 계획과 통합 설계, 근거 있는 정리 후보 목록.
-- README: 독자·Windows/WSL 목표·미검증 상태 표시 및 원본 경로 수정만 수행.
+- README: 독자·Windows/WSL 목표·미검증 상태 표시 및 원본 경로 수정. 제품명은 Chit, 일반 규칙·skill 제목에서는 불필요한 이름 제거.
+- 추가 승인 범위: 완료된 migration 체크리스트 제거. 참조/현재 대체 원본/Git 보존 근거는 통합 설계에 기록. 고유 지식이 있는 문서는 이전 계획 없이 삭제하지 않음.
 - 제외: 대규모 문서 이동, provider 삭제, 실행 환경/앱 설정 변경.
 - 검증: docs-cleanup blocking checks, worktree isolation, diff whitespace, 신규 링크와 규칙 참조 확인.
 - 인수: 원본과 독자 경계가 일관되고 후속 PR 범위를 미리 구현하지 않음.
@@ -72,6 +73,27 @@ PR 1 기준 확정
 - 기존 혼합 문서는 일괄 분할하지 않으며 대량 이동이면 6A 정책/현재 문서, 6B 나머지 이동으로 분리한다.
 - 검증: 링크·오래된 경로·주요 명령 일치, 어댑터 동기화, README 탐색.
 - 인수: current 기준을 과거 계획과 혼동하지 않고 참조가 유효함. 전환 중 이중 위치에는 종료 조건을 둠.
+
+## 이름 전환 후속 PR
+
+원래 6개 작업에 다음을 독립적인 PR로 추가한다. PR 1에서는 기술 식별자나 실행 명령을 바꾸지 않는다.
+
+### PR N1 — 저장소 내부 식별자와 잔여 문구 정리
+
+- PR 1 이후 별도로 진행하며, PR 2–6에서 변경하는 명령/어댑터 경로와 충돌하지 않도록 순차 merge한다. README 최종 편집 전에 진행하는 것이 바람직하다.
+- root/workspace packages, Go module/imports, OpenAPI 생성 입력/출력, scripts/tests/CI, skill discovery IDs와 sync/validate 소비자를 함께 변경한다.
+- 제품명은 Chit, namespace는 chit, 스킬 ID는 chit-*을 기준으로 하되 실제 모듈 저장소 URL을 먼저 확인한다.
+- 일반 문서·과거 설계의 잔여 제품명과 명령도 점검한다. 외부 리소스 URL과 앱 ID를 허위 값으로 치환하지 않는다.
+- 로컬 DB/버킷 변경은 기존 볼륨을 자동 삭제하지 않고 명시적인 이전 또는 신규 환경 선택을 제공한다.
+- 검증: frozen install, generate, full verify, harness sync/validate 및 discovery, 잔여 이름 분류, 로컬 데이터 보존.
+
+### PR N2 — 외부 앱·서비스 식별자 이전 설계 및 승인된 변경
+
+- N1과 독립적으로 외부 자원 목록/소유권/실제 배포 상태를 조사한다.
+- bundle ID, Android application ID, scheme/deep links, Apple/Kakao, EAS, cloud resource와 Terraform state의 매핑·이전·rollback을 설계한다.
+- `ai-homelab` 운영 책임과의 접점은 별도 합의한다. 조사/설계가 인프라 변경 승인을 뜻하지 않는다.
+- 기존 사용자 앱·서명·로그인·초대 링크·데이터 보존을 확인한 뒤 명시적 승인 아래 변경한다. 큰 범위면 설계와 각 자원 이전을 별도 PR로 분할한다.
+- 인수: 실제 등록 값과 문서가 일치하며, 확인된 호환성과 잔여 blocker를 기록한다. 외부 권한이 없으면 미완료로 남긴다.
 
 ## 후속 / 별도 승인
 

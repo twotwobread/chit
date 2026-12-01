@@ -46,7 +46,7 @@ README에서 규칙을 역으로 도출하지 않는다. README에만 필수 지
 
 ### 제외
 
-- 앱 기능·도메인 재설계, 코드 디렉터리 대규모 이동, 기술 식별자 일괄 변경.
+- 앱 기능·도메인 재설계, 코드 디렉터리 대규모 이동, 검증 없는 기술 식별자 일괄 변경. 문서의 옛 제품명은 제거하고 기술 식별자는 아래 후속 PR에서 소비자와 함께 전환한다.
 - miniPC Kubernetes, 운영 네트워크·공개 도메인·HA·데이터 이전: `ai-homelab` 범위.
 - 외부 위키 도입, 모든 과거 문서 재작성, 모든 PR의 spec/plan 강제.
 - 유료 클라우드 시뮬레이터 및 Android 실행 환경의 필수 도입.
@@ -99,6 +99,28 @@ README에서 규칙을 역으로 도출하지 않는다. README에만 필수 지
 | `.harness/history`, `.harness/evals` | recorder와 정책 평가 소비자 존재 | 무조건 삭제하지 않고 실제 활용·유지 비용 검토 / 5 |
 | `scripts/deploy.mjs`, staging skill | Cloud Run·알림 워커 경로가 실제로 존재 | 보존; README는 기존 경로와 미래 운영 결정을 구분 / 4 |
 
+## PR 1 추가 정리 및 보존 판단
+
+- 완료된 `.harness/MIGRATION.md`를 삭제한다. 모든 단계가 done이고 tracked 문서/스크립트의 참조가 없으며, 현재 구조·생성·검증 안내는 `.harness/README.md`, manifest, sync/validate 스크립트에 이미 있다. 이전 adapter 중심 구조에서 provider-neutral 구조로 전환한 경위는 Git 이력에 보존한다. 이 완료 체크리스트를 현재 작업 계획처럼 유지할 필요가 없다.
+- `CLAUDE.md`는 `AGENTS.md` symlink이므로 중복 원본이 아니다. 유지한다.
+- `docs/mobile-agent-testing.md`는 Mac smoke의 고유한 명령·문제 해결 지식이 있으므로 바로 삭제하지 않는다. PR 3–4에서 실행 범위를 검증하고 사람 안내는 README, 에이전트 제약은 testing rule로 옮긴 뒤 원본을 제거하고 참조를 갱신한다.
+- 기존 `docs/superpowers/{specs,plans}` 11개 문서는 역사적 설계 기록이다. 신규 도구 종속 경로는 금지하되, 기존 기록은 PR 6에서 도구 중립 위치로 이동하고 참조를 함께 갱신한다. 삭제로 역사 자체를 잃지 않는다.
+- README 제품명은 Chit으로 정리하고 일반 skill 제목/설명과 프로젝트 지도에서는 불필요한 이름을 제거한다. frontmatter `name`, 실행 명령, 배포 리소스 값은 아직 실재 식별자이므로 유지한다.
+
+## 후속 이름 전환 범위
+
+최종 목표는 현재 제품 설명과 저장소 소유 기술 식별자를 Chit/chit으로 통일하는 것이다. 단순 검색 치환 대신 종류별로 검증한다. 제3자 문서·실제 과거 URL·외부 식별자를 새 값으로 날조하지 않는다.
+
+| 범주 / 확인한 대상 | 후속 변경 및 검증 |
+|---|---|
+| 내부 package/module: root 및 workspace package.json, pnpm-lock, Go go.mod/import, OpenAPI 및 생성물, scripts, CI | PR N1: `chit`/`@chit/*`와 실제 repository module 경로 확정, 소비자·generator 함께 수정; frozen install, generate, full verify |
+| skill IDs: `.harness/skills` frontmatter, sync/validate 스크립트, AGENTS와 escalation rules, adapters | PR N1: `chit-*`로 discovery ID/경로 동시 전환, 옛 어댑터 제거·재생성, sync/validate 및 실제 스킬 탐색 확인 |
+| 기존 기능·계획·결정 문서의 prose 및 명령 예제 | PR N1 및 PR 6: 불필요한 이름은 생략, 제품명은 Chit; 실행 예제는 실제 rename과 동시 변경. 당시 요구사항·상태는 이름 변경만으로 완료 처리하지 않음 |
+| 로컬 DB/사용자/버킷·테스트 fixture: compose, env samples, deploy-env tests | PR N1: 신규 기본값을 chit으로 변경; 기존 로컬 볼륨의 보존/명시적 이전 절차 제공, 무단 초기화 금지 |
+| 앱 bundle/package/scheme, Apple/Kakao 연결, EAS project, cloud resources, Terraform state | PR N2: 실재 자원과 앱 배포 이력 조사, 이전/교체·호환·rollback 설계 및 승인 후 변경. 앱 ID 변경은 기존 앱의 단순 이름 변경이 아닐 수 있음 |
+
+남은 `i-um`, `ium`, `이음`은 위 범주로 분류한다. `ium` 부분 문자열은 `medium` 같은 무관한 단어에도 있으므로 결과를 검토하고 실행 식별자/일반 문구/제3자 자료를 구별한다. 외부 ID의 최종 매핑이 확정될 때까지 명령과 문서는 실제 값을 유지하며 이를 완료로 주장하지 않는다.
+
 ## 삭제 및 이동 원칙
 
-PR 1은 어떤 workflow/provider/기능 문서도 삭제하지 않는다. PR 5는 소비자·보호하던 오류·대체 검사·rollback 범위를 확인한 뒤 중복/미사용 항목만 제거한다. PR 6은 기존 혼합 명세를 기계적으로 두 문서로 분해하지 않는다. 현재 rule/tier/run 계약은 해당 후속 PR에서 변경하기 전까지 유효하다.
+PR 1은 workflow/provider/기능 설계를 삭제하지 않고, 위에서 근거를 확인한 완료 체크리스트만 제거한다. PR 5는 소비자·보호하던 오류·대체 검사·rollback 범위를 확인한 뒤 중복/미사용 항목만 제거한다. PR 6은 기존 혼합 명세를 기계적으로 두 문서로 분해하지 않는다. 현재 rule/tier/run 계약은 해당 후속 PR에서 변경하기 전까지 유효하다.
