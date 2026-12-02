@@ -27,6 +27,9 @@ const requiredDirs = [
 ];
 
 const expectedGeneratedAdapters = [
+  ['.harness/skills/local-env/SKILL.md', '.pi/skills/i-um-local-env/SKILL.md'],
+  ['.harness/skills/local-env/SKILL.md', '.claude/skills/i-um-local-env/SKILL.md'],
+  ['.harness/skills/local-env/SKILL.md', '.agents/skills/i-um-local-env/SKILL.md'],
   ['.harness/skills/feature-start/SKILL.md', '.pi/skills/i-um-feature-start/SKILL.md'],
   ['.harness/skills/feature-start/SKILL.md', '.claude/skills/i-um-feature-start/SKILL.md'],
   ['.harness/skills/feature-start/SKILL.md', '.agents/skills/i-um-feature-start/SKILL.md'],
