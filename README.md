@@ -136,8 +136,10 @@ These generated artifacts are read-only, committed, and reviewable. Update them 
 처음 한 번만 루트에 `.env`를 준비합니다. 기존 파일이 있으면 덮어쓰지 말고 `.env.example`과 필요한 키만 비교하세요.
 
 ```bash
-# .env가 없을 때만 복사합니다.
-if [ ! -e .env ]; then cp .env.example .env; fi
+# 저장소 루트에서 실행합니다. 기존 파일/링크는 덮어쓰지 않습니다.
+umask 077
+if [ ! -e .env ] && [ ! -L .env ]; then cp .env.example .env; fi
+chmod 600 .env
 # 로컬 서명 키 생성: 출력값을 .env의 AUTH_TOKEN_SECRET= 뒤에 저장합니다.
 node -p "require('node:crypto').randomBytes(32).toString('hex')"
 ```
@@ -158,6 +160,35 @@ set -a
 source .env
 set +a
 ```
+
+### 실제 외부 기능에 필요한 키
+
+로컬 DB·파일 저장에는 클라우드 비밀값이 필요하지 않습니다. 외부 기능 검증에는 기존 GCP Secret Manager의 **개발용으로 재사용 가능한 키만** 가져옵니다. 프로젝트나 secret 이름이 설정에 있다는 사실만으로 실제 존재·접근 권한·API 사용 가능 여부가 보장되지는 않습니다.
+
+| 로컬 설정 | 출처 / 사용 범위 |
+|---|---|
+| `DATABASE_URL` | `.env.example`의 localhost PostgreSQL. staging DB URL을 복사하지 않음 |
+| `AUTH_TOKEN_SECRET` | 로컬에서 최초 한 번 생성하고 재사용. staging 서명 키를 복사하지 않음 |
+| `OBJECT_STORAGE_*` | `.env.example`의 로컬 MinIO 설정. GCS 서명키 불필요 |
+| `GOOGLE_PLACES_API_KEY` | 프로젝트 `i-um-488511`의 `i-um-staging-google-places-api-key`; 실제 장소 검색·상세 호출용 |
+| `GOOGLE_ROUTES_API_KEY` | 같은 프로젝트의 `i-um-staging-google-routes-api-key`; 실제 경로 호출용 |
+| `OPENAI_API_KEY` | 같은 프로젝트의 `i-um-staging-openai-api-key`; 서버 영수증 추출용 (`RECEIPT_OPENAI_MODEL=gpt-4o-mini`) |
+
+실제 조회에서 Google 키는 위 두 secret으로 분리되어 있었습니다. `.env.example`의 `GOOGLE_MAPS_API_KEY`는 공통 키를 쓰는 경우의 fallback이며, 개별 설정이 우선합니다. 기존 프로젝트에는 통합 이름 `i-um-staging-google-maps-api-key`가 없어 이를 그대로 조회하면 실패합니다.
+
+[공식 Google Cloud CLI 설치 안내](https://cloud.google.com/sdk/docs/install)를 따라 WSL에 CLI를 준비한 뒤 사용자 터미널에서 인증합니다. CLI를 `~/.local/google-cloud-sdk`에 설치했다면 해당 디렉터리의 `bin/gcloud`를 직접 실행하거나 PATH에 추가합니다.
+
+```bash
+gcloud auth login --no-launch-browser
+# 아래는 값이 아닌 secret 메타데이터만 읽습니다.
+gcloud secrets describe i-um-staging-google-places-api-key --project=i-um-488511
+gcloud secrets describe i-um-staging-google-routes-api-key --project=i-um-488511
+gcloud secrets describe i-um-staging-openai-api-key --project=i-um-488511
+```
+
+브라우저 인증 코드는 요청한 터미널에만 입력합니다. 메타데이터 조회와 secret payload 읽기 권한은 별개입니다. 값은 터미널에 출력하지 말고, 권한이 확인된 사용자 환경에서 `gcloud secrets versions access latest --out-file=<보호된 파일>`로 받아 저장소 루트 `.env`의 해당 키만 갱신하세요. 임시 파일도 `0600`으로 보호하고 반영 후 삭제합니다. 기존 `.env` 전체를 덮어쓰거나 키를 Git·채팅·로그에 남기지 않습니다. 에이전트 도구가 비밀파일 접근을 차단하면 우회하지 않고 사용자 터미널에서 설정·로드합니다.
+
+**키를 가져오기 위해 `pnpm deploy`를 실행하지 마세요.** 배포 스크립트는 secret 버전 추가 및 Cloud Run 설정 변경을 수행합니다. 로컬 재사용은 기존 secret 읽기만 하며 IAM·결제·API 활성화·배포 변경을 포함하지 않습니다. 로그인/읽기 권한, Google 키 제한, 외부 API 쿼터는 각각 별도로 확인해야 합니다.
 
 ## Local DB, Storage and API
 
@@ -209,6 +240,24 @@ curl --fail http://localhost:8080/ready
 
 `/health`는 API 프로세스, `/ready`는 DB 연결과 초기 schema metadata를 확인합니다. 파일 저장소의 성공까지 보장하지 않으므로 위 MinIO readiness와 init 종료 상태도 함께 확인합니다.
 
+**이 결과는 실제 기능 테스트 완료를 뜻하지 않습니다.** 기능 검증은 OpenAPI 계약에 따라 개발 로그인 → 합성 모임/일정/지출 생성·조회 → 정산 금액 확인 → 파일 업로드·열람 내용 확인을 수행합니다. Google 장소 검색·상세·경로와 OpenAI 영수증 분석은 실제 외부 응답까지 별도로 확인해야 합니다. `credential.devSubject`를 사용하는 개발 로그인은 Apple/Kakao 실제 provider 인증이나 iPhone 검증을 대체하지 않습니다. 토큰과 서명 URL을 출력하지 않고, 검증 후에는 자신이 만든 데이터만 정리합니다.
+
+WSL 실제 기능 검증(2026-12-02): 개발 계정 두 개의 모임 생성·초대·참여, 일정/여행·지출 생성·조회, KRW 정산 계산을 확인했습니다. 12,000원 지출은 6,000원 송금, 18,000원 지출은 9,000원 송금으로 검증했습니다. 로컬 MinIO 업로드와 서명 URL의 원본 바이트 일치·익명 접근 403, 실제 Google 경복궁 검색·상세·일정 저장 및 경로 응답, 실제 OpenAI의 한국어 영수증 텍스트 정규화(상호·날짜·KRW 18,000원)도 확인했습니다. 영수증 분석은 합성 PNG와 제공된 OCR 텍스트를 사용했으며 기기 카메라/OCR 검증은 아닙니다. 초안 생성만으로 지출이 생기지 않는 것도 확인했습니다.
+
+MinIO 영수증 첨부 삭제·분석 초안 취소에서 발견한 HTTP 500은, generation이 없는 객체를 삭제 작업에 기록할 때 SQL `NULL`로 전달하도록 수정했습니다. 실제 로컬 PostgreSQL·MinIO HTTP 재검증에서 두 경로 모두 204, 실제 객체 조회 200 → 404, 반복 삭제 204를 확인했습니다. generation이 있는 경우의 값 보존과 실패 시 transaction rollback은 DB 회귀 테스트로 확인했으며, 실제 GCS 삭제 호출은 하지 않았습니다. 재검증의 초안은 분석 완료 fixture이므로 OpenAI 재호출 없이 삭제 경로만 검증했습니다.
+
+생성한 합성 데이터와 객체만 정리했고 기존 데이터·볼륨은 보존했습니다. Apple/Kakao 실제 로그인, iPhone·기기 OCR은 미검증입니다. 수동 장소 생성의 기존 endpoint는 구현상 410 `MANUAL_PLACE_CREATION_DISABLED`를 반환하므로 Google 검색 기반 일정 추가를 사용합니다.
+
+삭제 회귀 검사를 다시 실행하려면 로컬 DB·MinIO가 실행되고 migration이 적용된 상태에서 다음을 실행합니다. 첫 검사는 현재 터미널의 로컬 `DATABASE_URL`을 사용합니다. 두 번째 검사는 클라우드 자격 증명 없이 Compose 샘플의 localhost DB·MinIO와 임시 HTTP 서버를 사용하는 명시적 로컬 전용 검사입니다. 로컬 주소·계정을 변경했다면 해당 테스트 구성을 먼저 확인하세요.
+
+```bash
+# 저장소/worktree 루트, Go와 pnpm 사용 가능한 WSL 터미널
+pnpm --filter @i-um/api exec go test ./internal/storage -run '^TestReceiptDeletionGeneration$' -count=1 -v
+CHIT_LOCAL_RECEIPT_SMOKE=1 pnpm --filter @i-um/api exec go test ./internal/storage -run '^TestLocalReceiptDeletionHTTP$' -count=1 -v
+```
+
+명시적인 환경 설정이 없으면 이 두 integration test는 일반 `go test`에서 skip됩니다. 실제 실행 여부는 위 명령의 `PASS`/`SKIP` 출력을 구분해 확인하세요.
+
 | 필요한 작업 | 기존 명령 |
 |---|---|
 | DB·MinIO 함께 시작 | `pnpm dev:infra` |
@@ -237,6 +286,7 @@ pnpm dev:api
 | 증상 | 확인할 것 |
 |---|---|
 | Docker daemon 연결 실패 | 선택한 엔진 실행 여부, `docker context show`, Desktop WSL integration 또는 WSL 서비스 권한 |
+| Docker 소켓 permission denied | `id -nG`, `getent group docker` 확인. 그룹에 등록됐지만 현재 셸에 없으면 PowerShell에서 `wsl.exe -d Ubuntu -u user`로 새 프로세스를 열고 설정을 다시 로드. 소켓을 `chmod 666`으로 열거나 엔진을 재설치하지 않기 |
 | 포트 사용 중 | `ss -lnt`, `docker compose ls`; 기존 프로세스/프로젝트 소유자 확인 |
 | init 비정상 종료 | `docker compose logs minio-init minio`; `.env`의 MinIO 키와 기존 볼륨의 설정 확인 후 `pnpm storage:up` 재실행 |
 | API DB 연결 실패 / ready 503 | 현재 터미널의 `.env` 로드, DB healthy, `pnpm db:migrate`, `pnpm db:status` |
