@@ -4397,7 +4397,10 @@ func (s *Store) GetExpenseReceiptObject(ctx context.Context, tripID string, expe
 }
 
 func createExpenseReceiptStorageObjectDeletionJob(ctx context.Context, queries *db.Queries, object trip.ExpenseReceiptObject, reason string) error {
-	_, err := queries.CreateStorageObjectDeletionJob(ctx, db.CreateStorageObjectDeletionJobParams{Bucket: object.Bucket, ObjectKey: object.ObjectKey, ObjectGeneration: textPtrToSQL(&object.Generation), Reason: reason})
+	// Unversioned stores (for example MinIO) have no generation. The queue
+	// accepts SQL NULL, not an empty string; preserve versioned GCS values.
+	generation := strings.TrimSpace(object.Generation)
+	_, err := queries.CreateStorageObjectDeletionJob(ctx, db.CreateStorageObjectDeletionJobParams{Bucket: object.Bucket, ObjectKey: object.ObjectKey, ObjectGeneration: pgtype.Text{String: generation, Valid: generation != ""}, Reason: reason})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
