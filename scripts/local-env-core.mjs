@@ -114,7 +114,7 @@ function snapshot(target) {
 
 // Explicit dependency injection is for synthetic tests, not a CLI path override.
 // This module is not a sandbox against modified code or hostile same-user processes.
-export function createSession({ root, target, alias }) {
+export function openLocalDocument({ root, target, alias }) {
   try {
     if (process.platform !== 'linux' || !path.isAbsolute(root) || path.dirname(target) !== root) fail('PATH');
     const rootIdentity = directoryIdentity(root);
@@ -127,7 +127,6 @@ export function createSession({ root, target, alias }) {
     checkAlias();
     const original = snapshot(target);
     const document = parseDocument(original.content);
-    const plan = makePlan(document);
     const assertUnchanged = () => {
       try {
         if (directoryIdentity(root) !== rootIdentity) fail('CHANGED');
@@ -136,6 +135,19 @@ export function createSession({ root, target, alias }) {
         if (current.identity !== original.identity || !current.bytes.equals(original.bytes)) fail('CHANGED');
       } catch { fail('CHANGED'); }
     };
+    // Secret-bearing document stays inside trusted runtime code, never a tool result.
+    return { document, verify: assertUnchanged };
+  } catch (error) {
+    if (error instanceof LocalEnvError) throw error;
+    fail('PATH');
+  }
+}
+
+export function createSession(repository) {
+  const { root, target } = repository;
+  try {
+    const { document, verify: assertUnchanged } = openLocalDocument(repository);
+    const plan = makePlan(document);
     return {
       plan: () => plan.map((entry) => ({ ...entry })),
       verify: assertUnchanged,
