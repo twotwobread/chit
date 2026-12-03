@@ -8,6 +8,14 @@ const repoRoot = path.resolve(path.dirname(__filename), '..', '..');
 
 const skillMappings = [
   {
+    source: '.harness/skills/local-dev/SKILL.md',
+    targets: [
+      '.pi/skills/i-um-local-dev/SKILL.md',
+      '.claude/skills/i-um-local-dev/SKILL.md',
+      '.agents/skills/i-um-local-dev/SKILL.md',
+    ],
+  },
+  {
     source: '.harness/skills/local-env/SKILL.md',
     targets: [
       '.pi/skills/i-um-local-env/SKILL.md',
