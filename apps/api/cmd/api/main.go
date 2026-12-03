@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -110,6 +111,27 @@ func expenseReceiptGCSConfigFromEnv() gcsObjectStoreEnvConfig {
 	}
 }
 
+// A launcher-owned, non-credential nonce keeps unrelated processes on the same
+// port from satisfying startup probes. It is not an authentication mechanism.
+func localDevIdentityHandler(next http.Handler, instance string) http.Handler {
+	if instance == "" {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/health" || r.URL.Path == "/ready" {
+			w.Header().Set("X-Chit-Local-Instance", instance)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func apiListenAddress(host, port string) string {
+	if port == "" {
+		port = "8080"
+	}
+	return net.JoinHostPort(host, port)
+}
+
 func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -162,14 +184,11 @@ func run() error {
 		return fmt.Errorf("unsupported OBJECT_STORAGE_PROVIDER %q", provider)
 	}
 
-	addr := ":8080"
-	if port := os.Getenv("PORT"); port != "" {
-		addr = ":" + port
-	}
+	addr := apiListenAddress(os.Getenv("API_LISTEN_HOST"), os.Getenv("PORT"))
 
 	httpServer := &http.Server{
 		Addr:    addr,
-		Handler: server.NewRouterWithConfig(store, config),
+		Handler: localDevIdentityHandler(server.NewRouterWithConfig(store, config), os.Getenv("CHIT_LOCAL_DEV_INSTANCE")),
 	}
 
 	errCh := make(chan error, 1)

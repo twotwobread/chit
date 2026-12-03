@@ -153,7 +153,7 @@ Feature worktree는 루트 `.env`를 공유합니다. 저장소 helper `.pi/bin/
 .pi/bin/worktree-post-create .worktrees/<worktree-name>
 ```
 
-Go API와 migration은 `.env`를 자동으로 읽지 않습니다. **각 WSL 터미널에서** 실행 전에 로드합니다. Bash로 읽는 파일이므로 공백이 포함된 값은 따옴표로 감싸세요.
+기존 `pnpm dev:api`와 migration은 `.env`를 자동으로 읽지 않습니다. 아래 수동 경로에서는 **각 WSL 터미널에서** 실행 전에 로드합니다. Bash로 읽는 파일이므로 공백이 포함된 값은 따옴표로 감싸세요. API만 실행할 때는 [설정을 함께 로드하는 `local:dev`](#설정을-함께-로드하는-localdev)를 사용할 수 있으며, 이 경로에는 `source`가 필요 없습니다.
 
 ```bash
 set -a
@@ -212,6 +212,29 @@ node scripts/local-env.mjs apply
 - 자동 검증은 `node --test scripts/local-env*.test.mjs`의 가짜 공급자/승인 UI/임시 파일 기반입니다. 실제 root 적용·GCP payload 권한·Pi/Paseo 승인 UI·사용자 터미널 흐름·기능 smoke는 별도 수동 검증 대상입니다.
 
 에이전트 지침은 `.harness/skills/local-env/SKILL.md`에서 관리합니다. Pi에서는 어댑터 반영 및 reload 후 `/skill:i-um-local-env`로 안내받을 수 있습니다. 스킬은 접근 권한을 부여하지 않습니다. 이 도구는 우선 Chit 전용이며, 검증된 공통 처리와 프로젝트 매핑의 향후 분리는 [설계 기록](docs/features/secure-local-env.md)에 정리합니다.
+
+### 설정을 함께 로드하는 local:dev
+
+공유 root `.env`가 준비되어 있고 **로컬 DB·MinIO 및 migration이 이미 완료된 상태**에서, 구현 checkout의 WSL 루트에서 실행합니다. 기존 서버/다른 worktree와 실행 담당을 먼저 확인하세요. 이 명령은 인프라·migration을 자동 실행하지 않습니다.
+
+```bash
+pnpm local:dev start
+pnpm local:dev status
+pnpm local:dev stop
+```
+
+- `start`: 제한된 데이터 파서로 공유 설정을 읽고 필수 키/로컬 주소/포트를 검사합니다. 고정 Go build 후 필요한 설정만 API 자식 프로세스에 전달하며, `/health`와 `/ready`가 성공하면 `running`을 반환합니다. API는 백그라운드에서 유지됩니다.
+- `status`: 실행 상태, 소유 checkout 여부, health/readiness boolean만 반환합니다. `.env`를 읽지 않습니다.
+- `stop`: **이 checkout이 시작한 API만** 종료합니다. `.env`를 읽지 않고 다른 worktree나 임의 PID를 종료하지 않습니다.
+- 설정 파일과 현재 셸 환경은 변경하지 않습니다. 누락 시 `missing_settings`와 키 이름만 반환하며 자동 생성/secret 조회는 하지 않습니다. 이미 실행 중이면 start는 유지(no-op)하고, 설정 변경 반영은 `stop` 후 `start`로 합니다.
+- API는 `API_LISTEN_HOST=127.0.0.1`, DB·MinIO 및 선택적 public endpoint/invite base는 loopback으로 제한합니다. 이 명령은 **WSL 로컬 API용**이며 휴대폰/LAN 공개 실행용은 아닙니다. 기존 `dev:api` 경로의 바인딩 기본값은 그대로입니다.
+- build/API 원문 로그와 환경값은 출력·저장하지 않습니다. 상태만으로 상세 오류를 알 수 없는 제한이 있습니다. readiness 성공은 Google/OpenAI 기능이나 파일 저장 검증을 뜻하지 않습니다.
+- 제어 소켓과 실행 binary는 공유 root `.git/chit-local-dev`의 private 디렉터리에 둡니다. root 설정의 기존 소유권/링크 검사에 더해 root 디렉터리와 `.git`은 현재 사용자 소유이며 그룹/다른 사용자 쓰기가 금지되어야 합니다. 상태 디렉터리는 0700, socket은 0600으로 관리합니다. Go 1.22.5 mise 설치가 있으면 사용하고 없으면 PATH의 go가 필요합니다.
+- `port_busy`/`busy`면 기존 실행 담당을 확인하고, `stale_state`면 강제 종료 후 남은 상태인지 사람이 확인해야 합니다. 자동 kill/상태 삭제를 하지 않습니다. `build_failed`/`start_failed`면 Go/의존성, 로컬 DB·MinIO 준비 상태와 설정을 확인하세요. 값을 채팅에 붙이지 마세요.
+
+Pi 에이전트에는 **`chit_local_dev`**를 사용합니다. 매 호출 대상 작업에 대한 UI 승인을 받고, 승인 전에는 설정/제어 상태에 접근하지 않습니다. 승인 대기에는 시간제한이 없고, 거절·취소·오류 시 자동 재시도나 CLI 우회는 하지 않습니다. 시작 중 취소는 새 실행을 정리하지만, **시작 완료된 API는 세션 종료 후에도 유지**되므로 필요 없으면 `stop`을 요청하세요. 새 확장은 TUI reload 또는 같은 worktree의 호스트 세션 재시작 후 노출됩니다.
+
+설정 준비는 `chit_local_env`, 실행 관리는 `chit_local_dev`가 담당하며 스킬은 권한을 부여하지 않습니다. [실행 설계](docs/features/secure-local-dev.md)와 `.harness/skills/local-dev/SKILL.md`를 기준으로 관리합니다. 자동 검증은 합성 설정과 테스트 API 프로세스만 사용하며 실제 프로젝트 API/DB/MinIO/Paseo 연결 성공을 뜻하지 않습니다.
 
 ### 실제 외부 기능에 필요한 키
 

@@ -46,7 +46,7 @@ function makeProvider() {
 // No approval deadline: users may switch sessions before answering. Still race
 // against cancellation even if the RPC host ignores the signal; a late response
 // must never revive a cancelled request. Only an explicit true authorizes work.
-function confirmOnce(ctx, title, message, signal) {
+export function confirmOnce(ctx, title, message, signal) {
   if (signal?.aborted) return Promise.resolve(false);
   return new Promise((resolve) => {
     let done = false;
