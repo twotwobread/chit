@@ -370,17 +370,34 @@ pnpm dev:api
 
 ## Run Mobile
 
-Expo 앱은 API base URL을 `EXPO_PUBLIC_API_BASE_URL`에서 읽습니다.
-코드에 `localhost`를 고정하지 않습니다.
-
-F-005/F-007 auth 화면은 다음 public env를 사용합니다.
+WSL/Linux의 구현 checkout 루트에서 실행합니다. 의존성 설치와 기존 공유 root `.env` 및 worktree의 root 연결 symlink가 준비되어 있어야 합니다. 명령은 안전한 경로/소유권/파서/변경 검사를 거쳐 **모바일에 허용된 공개 설정만** Expo 프로세스에 전달하므로 `source .env`가 필요 없습니다. 설정 파일을 만들거나 수정하지 않습니다.
 
 ```bash
-export EXPO_PUBLIC_AUTH_DEV_MODE=true                 # local/internal smoke only
-export EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY='<native-key>' # real iOS Kakao Native SDK flow; do not commit the value
+pnpm dev:mobile
+pnpm dev:mobile --clear --port 8082
+pnpm dev:mobile --help
 ```
 
-Apple login은 iOS에서 `expo-apple-authentication`을 사용합니다. Kakao login은 iOS internal/development build에서 `@react-native-seoul/kakao-login` Native SDK를 사용하며, native scheme은 `kakao${EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY}`로 주입됩니다. Expo Go에서는 Native SDK 로그인을 검증할 수 없습니다.
+| 허용된 공개 키 | 누락/빈 값 정책 |
+|---|---|
+| `EXPO_PUBLIC_API_BASE_URL` | 필수. 비어 있으면 시작 거부. HTTP(S) URL만 허용하며 자격증명·query·fragment는 금지 |
+| `EXPO_PUBLIC_AUTH_DEV_MODE` | 선택. 비어 있거나 없으면 앱의 기존 비개발 인증 동작 유지. 값이 있으면 `true`/`false`만 허용 |
+| `EXPO_PUBLIC_RECEIPT_OCR_MODE` | 선택. 비어 있으면 실제 OCR, 설정할 경우 `fixture-img-8925`만 허용 |
+| `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY` | 선택. 실제 Kakao 네이티브 로그인에 필요한 public native key |
+| `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY` | 선택. Android Maps SDK 전용 public key. 서버 Google 키로 대체하지 않음 |
+| `EXPO_PUBLIC_INVITE_LINK_HOST` | 선택. 앱 링크/associated domain 설정용 host |
+
+**우선순위는 같은 허용 키의 명시적 셸/inline 값 → 공유 파일 값**입니다. 빈 inline 값은 파일 값으로 되돌아가지 않고 비우므로, API URL을 비우면 실패합니다. 나머지 키의 누락/빈 값은 자동 생성·secret 조회·다른 키 fallback 없이 유지합니다. 기존 inline URL override는 아래 예시처럼 계속 사용할 수 있습니다.
+
+`EXPO_PUBLIC_*` 접두사 전체를 전달하지 않습니다. 서버 `OPENAI_API_KEY`, `AUTH_TOKEN_SECRET`, DB/스토리지 자격증명, Google Maps/Places/Routes 키는 Expo 환경에 전달되지 않습니다. 부모 환경도 OS/터미널/SDK 경로 지원 목록과 위 6개 키로 다시 구성하며, `NODE_OPTIONS`, `NODE_PATH`, 임의 Expo 설정과 EAS profile/token 등은 상속하지 않습니다. **`EXPO_NO_DOTENV=1`을 강제**하므로 `apps/mobile/.env*`의 값은 이 명령으로 추가/대체 로드되지 않습니다. 해당 파일 대신 공유 설정 또는 허용된 inline override를 사용하세요.
+
+**모든 EXPO_PUBLIC 값은 앱 번들에서 읽을 수 있는 공개 값**입니다. 서버 비밀키를 넣지 말고 Kakao/Android Maps 키는 해당 플랫폼·앱 제한을 적용하세요. 실행기는 설정값/환경 dump/원문 준비 오류를 출력하지 않지만, Expo의 QR·터미널 메뉴·로그는 그대로 연결됩니다. 앱 코드가 직접 값을 출력하지 않도록 해야 하며 동일 OS 사용자나 수정된 앱 코드를 격리하는 sandbox는 아닙니다.
+
+`--clear`, `--port`, `--host`, `--scheme`, `--max-workers`, `--go`, `--dev-client`, `--android`, `--ios`, `--web`, `--offline` 등 현재 Expo start의 지원 옵션과 별칭은 전달됩니다 (`--help` 참고). 별도 프로젝트 경로/명령, `--private-key-path`는 허용하지 않습니다. Ctrl+C/종료 신호는 시작한 Expo 자식에 전달하고 종료 코드를 유지합니다. `--android`/`--ios`는 기존 클라이언트를 여는 옵션이지 네이티브 빌드가 아닙니다.
+
+Apple login은 iOS에서 `expo-apple-authentication`을 사용합니다. Kakao login은 iOS internal/development build에서 `@react-native-seoul/kakao-login` Native SDK를 사용하며, native scheme은 `kakao${EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY}`로 주입됩니다. Expo Go에서는 Native SDK 로그인을 검증할 수 없습니다. 이 명령으로 네이티브 키를 바꿔도 설치된 앱의 native 설정을 다시 빌드하지는 않습니다. Android/iOS 빌드와 EAS/배포, 직접 `pnpm --filter @i-um/mobile start` 경로는 기존 동작을 유지하며 이번 공유 로더의 범위 밖입니다.
+
+에이전트에게 실제 공유 설정 실행 권한을 부여하는 명령은 아닙니다. 현재 승인된 모바일 실행 도구는 없으므로 에이전트의 검증은 합성 파일/가짜 Expo 자식까지입니다. 실제 Expo·Windows/WSL 장치 연결·물리 기기 smoke는 별도 사용자 검증이 필요합니다. 현재 공유 파일 검사기는 Linux/WSL2 전용이며 아래 Simulator URL은 네트워크 참고값이지 macOS 실행 지원 검증이 아닙니다.
 
 ### iOS Simulator
 
@@ -398,11 +415,13 @@ EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8080 pnpm dev:mobile
 
 ### Physical Device optional
 
-같은 네트워크에 있는 실제 기기에서는 host machine의 LAN IP를 사용합니다.
+같은 네트워크에 있는 실제 기기에서는 host machine의 LAN IP를 사용합니다. 기기의 `localhost`는 개발 PC가 아니라 기기 자신입니다.
 
 ```bash
-EXPO_PUBLIC_API_BASE_URL=http://<your-lan-ip>:8080 pnpm dev:mobile
+EXPO_PUBLIC_API_BASE_URL='http://<your-lan-ip>:8080' pnpm dev:mobile
 ```
+
+위 URL만 바꾼다고 API가 기기에서 접근 가능해지는 것은 아닙니다. 기존 `local:dev`는 API를 `127.0.0.1`에만 바인딩합니다. 이 모바일 명령은 API 바인딩·WSL 포트 전달·방화벽·기존 서버를 자동 변경하지 않습니다. 기기에서 접근할 개발 API와 네트워크 준비는 별도 담당자와 확인하세요. Expo tunnel도 API 접근 경로를 자동으로 열어주지 않습니다.
 
 ## Verify
 
