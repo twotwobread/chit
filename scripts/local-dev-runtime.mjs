@@ -141,8 +141,10 @@ export async function serveLocalDev({ repository, checkout, signal, report = () 
             socket.end(JSON.stringify({ status: owner ? 'stopping' : 'blocked', owner }) + '\n');
             if (owner) shutdown.abort();
           } else {
-            const healthy = status === 'running' && await probe(port, '/health', instance);
-            const ready = status === 'running' && await probe(port, '/ready', instance);
+            // Keep both probe deadlines within the control connection deadline.
+            const [healthy, ready] = status === 'running'
+              ? await Promise.all([probe(port, '/health', instance), probe(port, '/ready', instance)])
+              : [false, false];
             socket.end(JSON.stringify({ status, owner, healthy, ready }) + '\n');
           }
         } catch { socket.end('{"status":"failed"}\n'); }
@@ -250,15 +252,15 @@ export async function runLocalDev(action, { checkout, repository, signal, launch
   if (!['start', 'status', 'stop'].includes(action)) return { status: 'invalid_input' };
   try {
     active(signal);
-    const current = await control(repository, 'status', checkout);
-    active(signal);
-    if (action === 'status') return current;
-    if (action === 'start') {
+    if (action !== 'stop') {
+      const current = await control(repository, 'status', checkout);
+      active(signal);
+      if (action === 'status') return current;
       if (current.status !== 'stopped') return current.status === 'running' && current.owner ? current : { status: current.status === 'stale_state' ? 'stale_state' : 'busy' };
       return safeDevResult(await launch(checkout, signal));
     }
-    if (current.status === 'stopped') return current;
-    if (current.owner !== true) return { status: current.status === 'stale_state' ? 'stale_state' : 'blocked' };
+    // The supervisor checks checkout ownership. Never gate termination on
+    // HTTP availability: a paused or wedged API must still be stoppable.
     const response = await control(repository, 'stop', checkout);
     if (response.status !== 'stopping') return response;
     // Cancellation never reverses an already requested graceful stop.

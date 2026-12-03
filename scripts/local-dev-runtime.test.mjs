@@ -115,6 +115,54 @@ test('settings changed while building are not silently used to launch', async (t
   assert.equal(fs.readFileSync(f.target, 'utf8').endsWith('# external change\n'), true);
 });
 
+test('stop sends its ownership-checked command without a preliminary status query', async (t) => {
+  const f = await fixture(t);
+  const location = controlLocation(f.repository, true);
+  const actions = [];
+  const server = net.createServer((socket) => {
+    socket.on('error', () => {});
+    socket.on('data', (chunk) => {
+      const request = JSON.parse(chunk.toString());
+      actions.push(request.action);
+      if (request.action === 'stop' && request.checkout === f.root) {
+        socket.end('{"status":"stopping","owner":true}\n');
+        server.close();
+      } else socket.end('{"status":"failed"}\n');
+    });
+  });
+  await new Promise((resolve) => server.listen(location.socket, resolve));
+  fs.chmodSync(location.socket, 0o600);
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  assert.equal((await runLocalDev('stop', { checkout: f.root, repository: f.repository })).status, 'stopped');
+  assert.deepEqual(actions, ['stop']);
+});
+
+test('owner can stop a paused API independently of health probes', { timeout: 20000 }, async (t) => {
+  const f = await fixture(t);
+  let child;
+  const launch = f.options.launch;
+  f.options.launch = (...args) => { child = launch(...args); return child; };
+  assert.equal((await f.start()).status, 'running');
+  child.kill('SIGSTOP'); // Only the synthetic child retained by this fixture.
+  const result = await runLocalDev('stop', { checkout: f.root, repository: f.repository });
+  assert.equal(result.status, 'stopped');
+  await f.finished();
+  assert.equal(child.exitCode !== null || child.signalCode !== null, true);
+});
+
+test('status preserves ownership when both API health probes time out', async (t) => {
+  const f = await fixture(t);
+  let child;
+  const launch = f.options.launch;
+  f.options.launch = (...args) => { child = launch(...args); return child; };
+  assert.equal((await f.start()).status, 'running');
+  child.kill('SIGSTOP');
+  let result;
+  try { result = await runLocalDev('status', { checkout: f.root, repository: f.repository }); }
+  finally { child.kill('SIGCONT'); }
+  assert.deepEqual(result, { status: 'running', owner: true, healthy: false, ready: false });
+});
+
 test('occupied port never builds or kills another service', async (t) => {
   const f = await fixture(t);
   const other = net.createServer();
