@@ -385,19 +385,30 @@ pnpm dev:mobile --help
 | `EXPO_PUBLIC_RECEIPT_OCR_MODE` | 선택. 비어 있으면 실제 OCR, 설정할 경우 `fixture-img-8925`만 허용 |
 | `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY` | 선택. 실제 Kakao 네이티브 로그인에 필요한 public native key |
 | `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY` | 선택. Android Maps SDK 전용 public key. 서버 Google 키로 대체하지 않음 |
+| `EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY` | 로더에서는 선택, iOS 네이티브 Google 지도 빌드에는 필수. iOS SDK 전용 public key |
 | `EXPO_PUBLIC_INVITE_LINK_HOST` | 선택. 앱 링크/associated domain 설정용 host |
 
 **우선순위는 같은 허용 키의 명시적 셸/inline 값 → 공유 파일 값**입니다. 빈 inline 값은 파일 값으로 되돌아가지 않고 비우므로, API URL을 비우면 실패합니다. 나머지 키의 누락/빈 값은 자동 생성·secret 조회·다른 키 fallback 없이 유지합니다. 기존 inline URL override는 아래 예시처럼 계속 사용할 수 있습니다.
 
-`EXPO_PUBLIC_*` 접두사 전체를 전달하지 않습니다. 서버 `OPENAI_API_KEY`, `AUTH_TOKEN_SECRET`, DB/스토리지 자격증명, Google Maps/Places/Routes 키는 Expo 환경에 전달되지 않습니다. 부모 환경도 OS/터미널/SDK 경로 지원 목록과 위 6개 키로 다시 구성하며, `NODE_OPTIONS`, `NODE_PATH`, 임의 Expo 설정과 EAS profile/token 등은 상속하지 않습니다. **`EXPO_NO_DOTENV=1`을 강제**하므로 `apps/mobile/.env*`의 값은 이 명령으로 추가/대체 로드되지 않습니다. 해당 파일 대신 공유 설정 또는 허용된 inline override를 사용하세요.
+`EXPO_PUBLIC_*` 접두사 전체를 전달하지 않습니다. 서버 `OPENAI_API_KEY`, `AUTH_TOKEN_SECRET`, DB/스토리지 자격증명, Google Maps/Places/Routes 키는 Expo 환경에 전달되지 않습니다. 부모 환경도 OS/터미널/SDK 경로 지원 목록과 위 7개 키로 다시 구성하며, `NODE_OPTIONS`, `NODE_PATH`, 임의 Expo 설정과 EAS profile/token 등은 상속하지 않습니다. **`EXPO_NO_DOTENV=1`을 강제**하므로 `apps/mobile/.env*`의 값은 이 명령으로 추가/대체 로드되지 않습니다. 해당 파일 대신 공유 설정 또는 허용된 inline override를 사용하세요.
 
-**모든 EXPO_PUBLIC 값은 앱 번들에서 읽을 수 있는 공개 값**입니다. 서버 비밀키를 넣지 말고 Kakao/Android Maps 키는 해당 플랫폼·앱 제한을 적용하세요. 실행기는 설정값/환경 dump/원문 준비 오류를 출력하지 않지만, Expo의 QR·터미널 메뉴·로그는 그대로 연결됩니다. 앱 코드가 직접 값을 출력하지 않도록 해야 하며 동일 OS 사용자나 수정된 앱 코드를 격리하는 sandbox는 아닙니다.
+**모든 EXPO_PUBLIC 값은 앱 번들에서 읽을 수 있는 공개 값**입니다. 서버 비밀키를 넣지 말고 Kakao/Android·iOS Maps 키는 해당 플랫폼·앱 제한을 적용하세요. 실행기는 설정값/환경 dump/원문 준비 오류를 출력하지 않지만, Expo의 QR·터미널 메뉴·로그는 그대로 연결됩니다. 앱 코드가 직접 값을 출력하지 않도록 해야 하며 동일 OS 사용자나 수정된 앱 코드를 격리하는 sandbox는 아닙니다.
 
 `--clear`, `--port`, `--host`, `--scheme`, `--max-workers`, `--go`, `--dev-client`, `--android`, `--ios`, `--web`, `--offline` 등 현재 Expo start의 지원 옵션과 별칭은 전달됩니다 (`--help` 참고). 별도 프로젝트 경로/명령, `--private-key-path`는 허용하지 않습니다. Ctrl+C/종료 신호는 시작한 Expo 자식에 전달하고 종료 코드를 유지합니다. `--android`/`--ios`는 기존 클라이언트를 여는 옵션이지 네이티브 빌드가 아닙니다.
 
 Apple login은 iOS에서 `expo-apple-authentication`을 사용합니다. Kakao login은 iOS internal/development build에서 `@react-native-seoul/kakao-login` Native SDK를 사용하며, native scheme은 `kakao${EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY}`로 주입됩니다. Expo Go에서는 Native SDK 로그인을 검증할 수 없습니다. 이 명령으로 네이티브 키를 바꿔도 설치된 앱의 native 설정을 다시 빌드하지는 않습니다. Android/iOS 빌드와 EAS/배포, 직접 `pnpm --filter @i-um/mobile start` 경로는 기존 동작을 유지하며 이번 공유 로더의 범위 밖입니다.
 
 에이전트에게 실제 공유 설정 실행 권한을 부여하는 명령은 아닙니다. 현재 승인된 모바일 실행 도구는 없으므로 에이전트의 검증은 합성 파일/가짜 Expo 자식까지입니다. 실제 Expo·Windows/WSL 장치 연결·물리 기기 smoke는 별도 사용자 검증이 필요합니다. 현재 공유 파일 검사기는 Linux/WSL2 전용이며 아래 Simulator URL은 네트워크 참고값이지 macOS 실행 지원 검증이 아닙니다.
+
+### 앱 내 Google 지도 (Android / iOS)
+
+앱 내 장소 검색 지도와 일정 지도는 모두 Google Maps를 사용합니다. 외부 지도 열기/길찾기의 네이버·Google 선택은 유지합니다.
+
+- Android는 `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY`, iOS는 별도의 `EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY`를 빌드 환경에 설정합니다. 서버 Places/Routes 키를 재사용하지 않습니다.
+- iOS 키에는 **Maps SDK for iOS** API 제한과 앱의 iOS bundle identifier 제한을 적용합니다. Expo `ios.config.googleMapsApiKey`로 네이티브 SDK에 주입됩니다. EAS 환경 동기화도 새 키를 지원하며, iOS EAS 빌드에서 키가 누락되면 값 노출 없이 실패합니다.
+- iOS provider 전환과 SDK 키 변경은 **새 development/internal 네이티브 빌드 설치**가 필요합니다. Metro 재시작·OTA 업데이트·Expo Go만으로 검증할 수 없습니다. macOS 로컬 네이티브 빌드에서도 키를 명시적으로 준비해야 합니다.
+- 기기에서 기본 지도 가게 탭 → 상세/일정 추가, 지도 이동 → 검색, 일정 상세 → 앱 내 지도 보기, 일정 길게 누르기 → 순서 변경 → 저장/취소를 확인합니다. 길게 누르면 편집 모드가 열리고, 이후 핸들을 드래그합니다. 좌표가 없는 일정은 외부 지도 검색 안내를 표시합니다.
+- 이 변경의 Android/iOS 실기기·네이티브 빌드 검증은 아직 수행하지 않았습니다. 실제 키 설정·API 활성화·EAS 동기화·배포는 별도 승인/사용자 작업입니다.
 
 ### iOS Simulator
 

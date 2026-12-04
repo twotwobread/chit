@@ -4,12 +4,17 @@ import appJson from './app.json' with { type: 'json' };
 
 const kakaoNativeAppKey = process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY?.trim();
 const googleMapsAndroidApiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY?.trim();
+const googleMapsIosApiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY?.trim();
 const inviteLinkHost = process.env.EXPO_PUBLIC_INVITE_LINK_HOST?.trim();
 const usesRealProviderAuth = process.env.EXPO_PUBLIC_AUTH_DEV_MODE !== 'true';
 const isPreviewBuild = process.env.EAS_BUILD_PROFILE === 'preview';
 
 if (isPreviewBuild && usesRealProviderAuth && !kakaoNativeAppKey) {
   throw new Error('EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY is required for EAS preview Kakao native login builds.');
+}
+
+if (process.env.EAS_BUILD_PLATFORM === 'ios' && !googleMapsIosApiKey) {
+  throw new Error('EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY is required for iOS Google Maps native builds.');
 }
 
 export default ({ config }: ConfigContext): ExpoConfig => {
@@ -65,6 +70,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     plugins,
     ios: {
       ...iosConfig,
+      config: {
+        ...iosConfig.config,
+        ...(googleMapsIosApiKey ? { googleMapsApiKey: googleMapsIosApiKey } : {}),
+      },
       associatedDomains: inviteLinkHost
         ? unique([...(iosConfig.associatedDomains ?? []), `applinks:${inviteLinkHost}`])
         : iosConfig.associatedDomains,
