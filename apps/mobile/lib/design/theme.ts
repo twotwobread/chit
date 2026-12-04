@@ -11,7 +11,7 @@ const chit = {
   ticketYellow: '#FFC845',
   warmLine: '#E7E1D7',
   paperLine: '#E5E6E8',
-  mutedInk: '#74777F',
+  mutedInk: '#62656D',
   faintInk: '#A7A8AD',
   creamPressed: '#F4EBDD',
   paperPressed: '#F8F8F9',
@@ -126,6 +126,7 @@ export const color = {
   primarySoft: chit.coralSoft,
   onPrimary: chit.paperWhite,
   brandAccent: chit.coral,
+  textAccentOnDark: chit.coral,
   actionPrimary: chit.actionCoral,
   actionPrimaryPressed: '#A93631',
   onActionPrimary: chit.paperWhite,
@@ -168,8 +169,8 @@ export const color = {
   warning: chit.ticketYellow,
   info: chit.infoBlue,
 
-  credit: chit.clearGreen,
-  debit: chit.alertRed,
+  credit: green[600],
+  debit: red[600],
 } as const;
 
 export const providerColor = {

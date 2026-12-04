@@ -36,7 +36,7 @@ export function TabButton({
   selected?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const iconColor = selected ? theme.color.brandAccent : theme.color.textFaint;
+  const iconColor = selected ? theme.color.actionPrimary : theme.color.textMuted;
   const strokeWidth = selected ? 2.2 : 2;
 
   return (
@@ -56,7 +56,10 @@ export function TabButton({
       ]}
     >
       {icon({ color: iconColor, size: 24, strokeWidth })}
-      <ResponsiveLabel fontSize={theme.font.size.micro} style={[styles.label, selected ? styles.labelSelected : null]}>
+      <ResponsiveLabel
+        fontSize={theme.font.size.caption}
+        style={[styles.label, selected ? styles.labelSelected : null]}
+      >
         {label}
       </ResponsiveLabel>
     </InteractiveSurface>
@@ -65,9 +68,9 @@ export function TabButton({
 
 const styles = StyleSheet.create({
   label: {
-    color: theme.color.textFaint,
+    color: theme.color.textMuted,
     fontFamily: theme.font.family.semibold,
-    fontSize: theme.font.size.micro,
+    fontSize: theme.font.size.caption,
     fontWeight: theme.font.weight.semibold,
   },
   labelSelected: {
