@@ -18,6 +18,48 @@ export type ContrastAuditResult = {
 
 export const auditedContrastPairs: ContrastAuditPair[] = [
   {
+    background: theme.color.surfaceSunken,
+    foreground: theme.color.textMuted,
+    minimumRatio: 4.5,
+    name: 'secondary text on sunken surface',
+  },
+  {
+    background: theme.color.shellElevated,
+    foreground: theme.color.textMuted,
+    minimumRatio: 4.5,
+    name: 'inactive tab label',
+  },
+  {
+    background: theme.color.surfaceSoft,
+    foreground: theme.color.actionPrimary,
+    minimumRatio: 3,
+    name: 'selected tab icon',
+  },
+  {
+    background: theme.color.shellHighest,
+    foreground: theme.color.textAccentOnDark,
+    minimumRatio: 4.5,
+    name: 'settlement explanation on dark surface',
+  },
+  {
+    background: theme.color.surface,
+    foreground: theme.color.credit,
+    minimumRatio: 4.5,
+    name: 'small credit amount on surface',
+  },
+  {
+    background: theme.color.surfaceSunken,
+    foreground: theme.color.credit,
+    minimumRatio: 4.5,
+    name: 'small credit amount on sunken surface',
+  },
+  {
+    background: theme.color.surfaceSunken,
+    foreground: theme.color.debit,
+    minimumRatio: 4.5,
+    name: 'small debit amount on sunken surface',
+  },
+  {
     background: theme.color.surface,
     foreground: theme.color.textStrong,
     minimumRatio: 4.5,
@@ -32,7 +74,7 @@ export const auditedContrastPairs: ContrastAuditPair[] = [
   {
     background: theme.color.surface,
     foreground: theme.color.textMuted,
-    minimumRatio: 3,
+    minimumRatio: 4.5,
     name: 'secondary text on surface',
   },
   {
@@ -44,7 +86,7 @@ export const auditedContrastPairs: ContrastAuditPair[] = [
   {
     background: theme.color.shell,
     foreground: theme.color.textOnShellMuted,
-    minimumRatio: 3,
+    minimumRatio: 4.5,
     name: 'secondary text on shell',
   },
   {

@@ -63,5 +63,5 @@ test('Ledger Memory shared components default to paper, ink, and action coral su
   assert.match(button, /primaryButtonCoral:[\s\S]*backgroundColor: theme\.color\.actionPrimary/);
   assert.match(button, /export type PrimaryButtonTone = 'coral' \| 'ink'/);
   assert.match(card, /screenBackground:[\s\S]*backgroundColor: theme\.color\.bg/);
-  assert.match(tabButton, /selected \? theme\.color\.brandAccent : theme\.color\.textFaint/);
+  assert.match(tabButton, /selected \? theme\.color\.actionPrimary : theme\.color\.textMuted/);
 });

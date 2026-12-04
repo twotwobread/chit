@@ -3,7 +3,22 @@ import { describe, it } from 'node:test';
 
 import { auditedContrastPairs, contrastRatio, runContrastAudit, type ContrastAuditPair } from './contrast-audit';
 
+import { theme } from './theme';
+
 describe('mobile contrast audit', () => {
+  it('Given small navigation and financial text, When displayed on its actual surface, Then meets 4.5:1', () => {
+    for (const [foreground, background] of [
+      [theme.color.textMuted, theme.color.surface],
+      [theme.color.textMuted, theme.color.shell],
+      [theme.color.textMuted, theme.color.surfaceSunken],
+      [theme.color.credit, theme.color.surface],
+      [theme.color.credit, theme.color.surfaceSunken],
+    ]) {
+      assert.ok(contrastRatio(foreground, background) >= 4.5, `${foreground} on ${background}`);
+    }
+    const secondaryPairs = auditedContrastPairs.filter((pair) => pair.name.startsWith('secondary text'));
+    assert.ok(secondaryPairs.every((pair) => pair.minimumRatio === 4.5));
+  });
   it('computes WCAG contrast ratios for hex and alpha-over-background colors', () => {
     assert.equal(Number(contrastRatio('#22242A', '#FFFFFF').toFixed(2)), 15.51);
     assert.equal(Number(contrastRatio('rgba(34,36,42,0.72)', '#FFF8ED').toFixed(2)), 6.02);

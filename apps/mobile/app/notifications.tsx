@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,103 +10,34 @@ import { EmptyState, ErrorState, ScreenBackground, SecondaryButton, SkeletonCard
 import { BottomMenu } from '../lib/navigation/BottomMenu';
 import { getRootScreenContentTopPadding } from '../lib/navigation/root-screen-layout';
 import { listNotifications, markNotificationRead } from '../lib/notifications/api';
+import { createNotificationController } from '../lib/notifications/notification-controller';
 import {
   buildNotificationsViewModel,
   type NotificationRowViewModel,
 } from '../lib/notifications/notifications-view-model';
 
-type NotificationScreenState =
-  | { status: 'loading' }
-  | {
-      status: 'ready';
-      notifications: UserNotificationListItem[];
-      nextCursor: string | null;
-      refreshing: boolean;
-      loadingMore: boolean;
-    }
-  | { status: 'auth' }
-  | { status: 'error' };
-
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
-  const [state, setState] = useState<NotificationScreenState>({ status: 'loading' });
-  const [pendingReadId, setPendingReadId] = useState<string | null>(null);
-
-  const load = useCallback(async (refreshing = false) => {
-    setState((current) =>
-      current.status === 'ready' && refreshing
-        ? { ...current, refreshing: true }
-        : current.status === 'ready'
-          ? current
-          : { status: 'loading' },
-    );
-
-    try {
-      const response = await listNotifications();
-      setState({
-        status: 'ready',
-        notifications: response.notifications,
-        nextCursor: response.nextCursor ?? null,
-        refreshing: false,
-        loadingMore: false,
-      });
-    } catch (error) {
-      setState(isAuthFailure(error) ? { status: 'auth' } : { status: 'error' });
-    }
-  }, []);
+  const controller = useMemo(
+    () =>
+      createNotificationController({
+        list: (cursor) => listNotifications(20, cursor),
+        markRead: markNotificationRead,
+        navigate: (route) => router.push(route),
+        isAuthFailure,
+        now: () => new Date().toISOString(),
+      }),
+    [],
+  );
+  const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
 
   useFocusEffect(
     useCallback(() => {
-      void load(false);
-    }, [load]),
+      controller.resetNavigation();
+      void controller.load();
+      return controller.cancelLoads;
+    }, [controller]),
   );
-
-  const loadMore = useCallback(async () => {
-    const cursor = state.status === 'ready' ? state.nextCursor : null;
-    if (!cursor || (state.status === 'ready' && state.loadingMore)) {
-      return;
-    }
-    setState((current) => (current.status === 'ready' ? { ...current, loadingMore: true } : current));
-    try {
-      const response = await listNotifications(20, cursor);
-      setState((current) =>
-        current.status === 'ready'
-          ? {
-              ...current,
-              notifications: [...current.notifications, ...response.notifications],
-              nextCursor: response.nextCursor ?? null,
-              loadingMore: false,
-            }
-          : current,
-      );
-    } catch {
-      setState((current) => (current.status === 'ready' ? { ...current, loadingMore: false } : current));
-    }
-  }, [state]);
-
-  const handleNotificationPress = useCallback(async (row: NotificationRowViewModel) => {
-    setPendingReadId(row.id);
-    try {
-      await markNotificationRead(row.id);
-      setState((current) =>
-        current.status === 'ready'
-          ? {
-              ...current,
-              notifications: current.notifications.map((notification) =>
-                notification.id === row.id && !notification.readAt
-                  ? { ...notification, readAt: new Date().toISOString() }
-                  : notification,
-              ),
-            }
-          : current,
-      );
-    } finally {
-      setPendingReadId(null);
-      if (row.actionRoute) {
-        router.push(row.actionRoute);
-      }
-    }
-  }, []);
 
   return (
     <ScreenBackground style={styles.screen}>
@@ -115,7 +46,7 @@ export default function NotificationsScreen() {
         refreshControl={
           state.status === 'ready' ? (
             <RefreshControl
-              onRefresh={() => void load(true)}
+              onRefresh={() => void controller.load(true)}
               refreshing={state.refreshing}
               tintColor={theme.color.primary}
             />
@@ -140,20 +71,30 @@ export default function NotificationsScreen() {
 
         {state.status === 'error' ? (
           <ErrorState
-            action={{ label: '다시 시도', onPress: () => void load(false) }}
+            action={{ label: '다시 시도', onPress: () => void controller.load() }}
             body="잠시 후 다시 시도해주세요."
             title="알림을 불러오지 못했어요."
+          />
+        ) : null}
+
+        {state.status === 'ready' && state.refreshError ? (
+          <ErrorState
+            action={{ label: '다시 시도', onPress: () => void controller.load(true) }}
+            body={state.refreshError}
+            title="새 소식을 확인하지 못했어요."
           />
         ) : null}
 
         {state.status === 'ready' ? (
           <NotificationsContent
             loadingMore={state.loadingMore}
+            loadMoreError={state.loadMoreError}
+            refreshing={state.refreshing}
             nextCursor={state.nextCursor}
             notifications={state.notifications}
-            onLoadMore={loadMore}
-            onPressNotification={handleNotificationPress}
-            pendingReadId={pendingReadId}
+            onLoadMore={() => void controller.loadMore()}
+            onPressNotification={(row) => void controller.open(row)}
+            pendingReadId={state.pendingReadId}
           />
         ) : null}
       </ScrollView>
@@ -164,6 +105,8 @@ export default function NotificationsScreen() {
 
 function NotificationsContent({
   loadingMore,
+  loadMoreError,
+  refreshing,
   nextCursor,
   notifications,
   onLoadMore,
@@ -171,6 +114,8 @@ function NotificationsContent({
   pendingReadId,
 }: {
   loadingMore: boolean;
+  loadMoreError: string | null;
+  refreshing: boolean;
   nextCursor: string | null;
   notifications: UserNotificationListItem[];
   onLoadMore: () => void;
@@ -188,7 +133,12 @@ function NotificationsContent({
       {viewModel.rows.map((row, index) => (
         <Pressable
           accessibilityRole="button"
-          disabled={pendingReadId === row.id}
+          accessibilityLabel={`${row.read ? '읽은 알림' : '읽지 않은 알림'}. ${row.title}. ${row.body}. ${row.createdAtLabel}`}
+          accessibilityState={{
+            busy: pendingReadId === row.id,
+            disabled: pendingReadId === row.id && !row.actionRoute,
+          }}
+          disabled={pendingReadId === row.id && !row.actionRoute}
           key={row.id}
           onPress={() => onPressNotification(row)}
           style={({ pressed }) => [
@@ -212,9 +162,14 @@ function NotificationsContent({
       ))}
       {nextCursor ? (
         <View style={styles.loadMoreRow}>
+          {loadMoreError ? (
+            <Text accessibilityLiveRegion="polite" style={styles.errorTitle}>
+              {loadMoreError}
+            </Text>
+          ) : null}
           <SecondaryButton
-            disabled={loadingMore}
-            label={loadingMore ? '불러오는 중...' : '더 보기'}
+            disabled={loadingMore || refreshing}
+            label={loadingMore ? '불러오는 중...' : loadMoreError ? '다시 시도' : '더 보기'}
             onPress={onLoadMore}
           />
         </View>

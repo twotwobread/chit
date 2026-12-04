@@ -37,8 +37,9 @@ test('maps semantic mobile tokens to the approved Ledger Memory Chit palette', (
   assert.equal(color.info, color.chit.infoBlue);
   assert.equal(color.success, color.chit.clearGreen);
   assert.equal(color.danger, color.chit.alertRed);
-  assert.equal(color.credit, color.chit.clearGreen);
-  assert.equal(color.debit, color.chit.alertRed);
+  // Small monetary text uses darker semantic shades; brand/state fills remain unchanged.
+  assert.equal(color.credit, color.green[600]);
+  assert.equal(color.debit, color.red[600]);
   assert.notEqual(color.brandAccent, color.success, 'Coral should not double as completion state');
   assert.notEqual(color.brandAccent, color.danger, 'Coral should not double as alert/unpaid state');
 });

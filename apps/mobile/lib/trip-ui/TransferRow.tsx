@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ArrowRight } from 'lucide-react-native';
 
 import { AmountText, Avatar, theme } from '../design';
+import { formatAmountText } from '../design/components/amount-text';
 
 export type TransferRowProps = {
   fromName: string;
@@ -13,30 +14,42 @@ export type TransferRowProps = {
 };
 
 export function TransferRow({ amount, currency = 'JPY', fromColor, fromName, toColor, toName }: TransferRowProps) {
+  const amountLabel = formatAmountText({ currency, value: amount });
   return (
-    <View style={styles.row}>
-      <Avatar color={fromColor} name={fromName} size={32} />
-      <View style={styles.names}>
-        <Text accessibilityLabel={fromName} numberOfLines={2} style={styles.name}>
-          {fromName}
-        </Text>
-        <ArrowRight color={theme.color.textMuted} size={18} strokeWidth={2.4} />
-        <Text accessibilityLabel={toName} numberOfLines={2} style={styles.name}>
-          {toName}
-        </Text>
-      </View>
-      <Avatar color={toColor} name={toName} size={32} />
-      <View style={styles.amount}>
-        <AmountText currency={currency} size="md" value={amount} />
+    <View accessible accessibilityLabel={`${fromName}님이 ${toName}님에게 ${amountLabel} 보내요.`} style={styles.row}>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.visualContent}>
+        <View style={styles.names}>
+          <Avatar color={fromColor} name={fromName} size={32} />
+          <Text accessibilityLabel={fromName} numberOfLines={2} style={styles.name}>
+            {fromName}
+          </Text>
+          <ArrowRight color={theme.color.textMuted} size={18} strokeWidth={2.4} />
+          <Text accessibilityLabel={toName} numberOfLines={2} style={styles.name}>
+            {toName}
+          </Text>
+          <Avatar color={toColor} name={toName} size={32} />
+        </View>
+        <View style={styles.amount}>
+          <AmountText currency={currency} size="lg" value={amount} style={styles.amountText} />
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  visualContent: {
+    gap: theme.space[3],
+    width: '100%',
+  },
   amount: {
     alignItems: 'flex-end',
-    flex: 1,
+    width: '100%',
+  },
+  amountText: {
+    flexShrink: 1,
+    textAlign: 'right',
+    maxWidth: '100%',
   },
   name: {
     color: theme.color.textBody,
@@ -44,7 +57,8 @@ const styles = StyleSheet.create({
     fontSize: theme.font.size.body,
     fontWeight: theme.font.weight.semibold,
     lineHeight: theme.font.size.body * theme.font.leading.snug,
-    maxWidth: 88,
+    flex: 1,
+    flexShrink: 1,
   },
   names: {
     alignItems: 'center',
@@ -57,7 +71,6 @@ const styles = StyleSheet.create({
     borderColor: theme.color.borderSubtle,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    flexDirection: 'row',
     gap: theme.space[3],
     paddingHorizontal: theme.space[4],
     paddingVertical: theme.space[4],
