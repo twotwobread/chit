@@ -186,7 +186,7 @@ test('selected bottom and trip tab surfaces use soft paper with a Coral edge', (
   assert.match(tabButtonSource, /tabButtonSelected:[\s\S]*backgroundColor: theme\.color\.surfaceSoft/);
   assert.match(tabButtonSource, /tabButtonSelected:[\s\S]*borderBottomColor: theme\.color\.brandAccent/);
   assert.doesNotMatch(tabButtonSource, /tabButtonSelected:[\s\S]*backgroundColor: theme\.color\.primary/);
-  assert.match(tabButtonSource, /iconColor = selected \? theme\.color\.brandAccent : theme\.color\.textFaint/);
+  assert.match(tabButtonSource, /iconColor = selected \? theme\.color\.actionPrimary : theme\.color\.textMuted/);
   assert.match(tabButtonSource, /labelSelected:[\s\S]*color: theme\.color\.textStrong/);
   assert.match(bottomMenuSource, /<TabButton/);
   assert.match(tripTabBarSource, /<TabButton/);

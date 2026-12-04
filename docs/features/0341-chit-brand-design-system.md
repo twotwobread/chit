@@ -71,6 +71,8 @@ Chit은 모임의 일정, 공동 장부, 정산, 지난 기록을 연결하는 `
 - Ledger Ink는 금액과 제목의 신뢰감을 담당한다.
 - Ticket Yellow와 receipt/ticket motif는 장식 포인트이며 반복 UI의 주색이 아니다.
 - Raw hex는 `apps/mobile/lib/design/theme.ts` 같은 token source에만 둔다.
+- 작은 텍스트는 역할별 대비를 보장한다. 보조 문구와 비선택 탭은 `textMuted`, 작은 받을/보낼 금액은 더 진한 `credit`/`debit`, Ledger Ink 배경의 강조 문구는 `textAccentOnDark`를 사용한다. 브랜드/상태 fill 색상과 텍스트 색상을 반드시 같게 만들지 않는다.
+- 일반 텍스트는 실제 배경에서 4.5:1 이상으로 검사한다. 보조 문구라는 이유로 3:1 기준을 적용하지 않는다. 대비 검사의 실제 조합은 `apps/mobile/lib/design/contrast-audit.ts`에서 관리한다.
 
 ## Logo and Motifs
 
