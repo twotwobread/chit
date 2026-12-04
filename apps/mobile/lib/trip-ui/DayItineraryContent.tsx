@@ -8,7 +8,7 @@ import {
   type DayItineraryRowViewModel,
   type DayItineraryViewModel,
 } from '../trips/day-itinerary';
-import { buildDayItineraryDetailPanel } from '../trips/day-itinerary-detail-panel';
+import { buildDayItineraryDetailMapPlace, buildDayItineraryDetailPanel } from '../trips/day-itinerary-detail-panel';
 import { DAY_ITINERARY_EDIT_SHEET_KEYBOARD_MIN_CLEARANCE } from '../trips/day-itinerary-sheet-layout';
 import {
   buildDayItineraryEditSubmitState,
@@ -52,6 +52,7 @@ import type {
 } from './DayItineraryEditorTypes';
 import type { MoveState } from './DayItineraryEditorControllerTypes';
 import { ItineraryTimeline, type ItineraryTimelineItem } from './ItineraryTimeline';
+import { RouteMap } from './RouteMap';
 
 export function DayItineraryContent({
   canMovePlaces,
@@ -417,6 +418,11 @@ export function DayItineraryContent({
               onItemNameRef={(timelineItem, node) => {
                 rowRefs.current[timelineItem.id] = node;
               }}
+              onLongPressItem={
+                reorderAction.status === 'enabled' && !isMoveActive && editState.status === 'idle'
+                  ? () => onEnterReorderMode()
+                  : undefined
+              }
               onPressItem={handlePressTimelineItem}
               onPressLodgingBadge={openLodgingSheet}
               renderSwipeAction={renderTimelineSwipeAction}
@@ -577,6 +583,9 @@ function DayItineraryItemSheet({
   onUpdateEditValues: (values: DayItineraryEditFormValues) => void;
   sheetMode: ReturnType<typeof resolveDayItinerarySheetMode>;
 }) {
+  const [mapVisible, setMapVisible] = useState(false);
+  useEffect(() => setMapVisible(false), [item?.id]);
+
   if (sheetMode.kind === 'closed') {
     return null;
   }
@@ -626,6 +635,7 @@ function DayItineraryItemSheet({
   }
 
   const panel = buildDayItineraryDetailPanel(item);
+  const mapPlace = buildDayItineraryDetailMapPlace(item);
 
   return (
     <BottomSheet onClose={onClose} scrollable visible>
@@ -652,6 +662,29 @@ function DayItineraryItemSheet({
             <Text style={styles.detailAddressText}>{panel.memo}</Text>
           </View>
         ) : null}
+
+        {mapPlace ? (
+          <>
+            <SecondaryButton
+              label={mapVisible ? '지도 접기' : '지도에서 보기'}
+              accessibilityLabel={`${item.placeName} 앱 내 지도 ${mapVisible ? '접기' : '보기'}`}
+              onPress={() => setMapVisible((visible) => !visible)}
+            />
+            {mapVisible ? (
+              <RouteMap
+                key={mapPlace.id}
+                places={[mapPlace]}
+                polylines={[]}
+                selectedPlaceId={mapPlace.id}
+                style={styles.detailMap}
+              />
+            ) : null}
+          </>
+        ) : (
+          <Text style={styles.detailSheetMeta}>
+            위치 정보가 없어 앱 내 지도에 표시할 수 없어요. 외부 지도에서 검색해 주세요.
+          </Text>
+        )}
 
         <View style={styles.detailActionGroup}>
           {panel.actions.copyAddress ? (

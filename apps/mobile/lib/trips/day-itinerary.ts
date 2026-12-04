@@ -21,6 +21,8 @@ export type DayItineraryRowViewModel = {
   placeTypeLabel: string;
   address: string;
   placeMemo?: string;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export type DayItineraryViewModel =
@@ -123,6 +125,12 @@ function scheduleItemToDayItineraryRow(
     placeType: item.place.placeType,
     placeTypeLabel: getPlaceTypeLabel(item.place.placeType),
     address: item.place.address,
+    ...(item.place.routablePlace
+      ? {
+          latitude: item.place.routablePlace.latitude,
+          longitude: item.place.routablePlace.longitude,
+        }
+      : {}),
     ...(placeScheduleMemo ? { placeMemo: placeScheduleMemo } : {}),
   };
 }

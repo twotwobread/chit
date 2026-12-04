@@ -566,6 +566,11 @@ export const styles = StyleSheet.create({
     fontWeight: theme.font.weight.bold,
     textAlign: 'center',
   },
+  detailMap: {
+    height: 260,
+    borderRadius: theme.radius.lg,
+    overflow: 'hidden',
+  },
   detailSheetBody: {
     gap: theme.space[5],
     paddingBottom: theme.space[2],

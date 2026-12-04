@@ -28,6 +28,7 @@ export type InteractiveSurfaceProps = {
   minHeight?: number;
   minWidth?: number;
   onPress?: PressableProps['onPress'];
+  onLongPress?: PressableProps['onLongPress'];
   selected?: boolean;
   style?: StyleProp<ViewStyle> | ((state: InteractiveSurfaceState) => StyleProp<ViewStyle>);
 };
@@ -45,6 +46,7 @@ export function InteractiveSurface({
   minHeight,
   minWidth,
   onPress,
+  onLongPress,
   selected,
   style,
 }: InteractiveSurfaceProps) {
@@ -60,6 +62,7 @@ export function InteractiveSurface({
       disabled={isDisabled}
       hitSlop={hitSlop}
       onPress={onPress}
+      onLongPress={onLongPress}
       style={({ pressed }) => {
         const state = { busy, disabled: isDisabled, pressed, selected: isSelected };
         return [
