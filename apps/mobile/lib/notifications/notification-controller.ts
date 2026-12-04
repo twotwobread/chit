@@ -74,9 +74,21 @@ export function createNotificationController(deps: {
       try {
         const response = await deps.list();
         if (request !== generation) return;
+        // A read receipt can succeed after this list request captured an unread row.
+        // Read state is monotonic: keep confirmed reads, never pending/failed ones.
+        const confirmedReads = new Map(
+          state.status === 'ready'
+            ? state.notifications
+                .filter((notification) => notification.readAt)
+                .map((notification) => [notification.id, notification.readAt])
+            : [],
+        );
         set({
           status: 'ready',
-          notifications: response.notifications,
+          notifications: response.notifications.map((notification) => ({
+            ...notification,
+            readAt: notification.readAt ?? confirmedReads.get(notification.id) ?? null,
+          })),
           nextCursor: response.nextCursor ?? null,
           refreshing: false,
           loadingMore: false,

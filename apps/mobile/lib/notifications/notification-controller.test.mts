@@ -163,6 +163,60 @@ test('Given the first request fails, When retry succeeds, Then replace error wit
   assert.equal(controller.getSnapshot().status, 'ready');
 });
 
+test('Given refresh overlaps a successful read, When the old unread response arrives last, Then preserve read status', async () => {
+  const receipt = deferred<void>();
+  const refresh = deferred<ListNotificationsResponse>();
+  let first = true;
+  const { controller } = setup(
+    async () => {
+      if (first) {
+        first = false;
+        return page;
+      }
+      return refresh.promise;
+    },
+    () => receipt.promise,
+  );
+  await controller.load();
+  const read = controller.open({ id: 'a', actionRoute: '/trips/a/settle' });
+  controller.resetNavigation();
+  const load = controller.load();
+  receipt.resolve();
+  await read;
+  refresh.resolve(page);
+  await load;
+  const state = controller.getSnapshot();
+  assert.equal(state.status, 'ready');
+  if (state.status === 'ready') assert.equal(state.notifications[0].readAt, '2026-07-20T00:00:00Z');
+});
+
+test('Given refresh overlaps a failed read, When the unread response arrives, Then do not invent read status', async () => {
+  const receipt = deferred<void>();
+  const refresh = deferred<ListNotificationsResponse>();
+  let first = true;
+  const { controller } = setup(
+    async () => {
+      if (first) {
+        first = false;
+        return page;
+      }
+      return refresh.promise;
+    },
+    () => receipt.promise,
+  );
+  await controller.load();
+  const read = controller.open({ id: 'a', actionRoute: '/trips/a/settle' });
+  controller.resetNavigation();
+  const load = controller.load();
+  receipt.reject(Error('offline'));
+  await read;
+  refresh.resolve(page);
+  await load;
+  const state = controller.getSnapshot();
+  assert.equal(state.status, 'ready');
+  if (state.status === 'ready') assert.equal(state.notifications[0].readAt, null);
+});
+
 test('Given a successful read, When sync completes, Then update the read timestamp', async () => {
   const { controller } = setup(async () => page);
   await controller.load();
