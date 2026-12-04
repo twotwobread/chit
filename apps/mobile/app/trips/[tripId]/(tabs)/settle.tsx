@@ -1,10 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ArrowDownLeft, ArrowUpRight, CircleCheck, type LucideIcon } from 'lucide-react-native';
 import KakaoShareLink from 'react-native-kakao-share-link';
 
-import { SecondaryButton, theme } from '../../../../lib/design';
+import { PrimaryButton, theme } from '../../../../lib/design';
+import { createSettlementShareAction } from '../../../../lib/trips/settlement-share';
 import { TransferRow } from '../../../../lib/trip-ui/TransferRow';
 import { TripListCard, TripScreen, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
 import { getTripSettlement } from '../../../../lib/trips/settlement-api';
@@ -109,6 +110,32 @@ function SettlementContent({
 }) {
   return (
     <>
+      {viewModel.sections.map((section) => (
+        <TripListCard key={`transfer-${section.currency}`}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <Text style={styles.sectionHelper}>{section.helper}</Text>
+          </View>
+          <View style={styles.transferList}>
+            {section.transfers.map((transfer, index) => (
+              <TransferRow
+                amount={transfer.amountMinor}
+                currency={section.currency}
+                fromName={transfer.fromName}
+                key={`${section.currency}-${index}-${transfer.fromName}-${transfer.toName}-${transfer.amountMinor}`}
+                toName={transfer.toName}
+              />
+            ))}
+          </View>
+        </TripListCard>
+      ))}
+
+      <SettlementRequestButton
+        detailLink={tripSettlementDetailDeepLink(tripId)}
+        tripName={tripName}
+        viewModel={viewModel}
+      />
+
       <TripListCard>
         <View style={styles.heroCard}>
           <Text style={styles.heroEyebrow}>정산 장부</Text>
@@ -152,32 +179,6 @@ function SettlementContent({
           </View>
         </TripListCard>
       ))}
-
-      {viewModel.sections.map((section) => (
-        <TripListCard key={`transfer-${section.currency}`}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
-            <Text style={styles.sectionHelper}>{section.helper}</Text>
-          </View>
-          <View style={styles.transferList}>
-            {section.transfers.map((transfer, index) => (
-              <TransferRow
-                amount={transfer.amountMinor}
-                currency={section.currency}
-                fromName={transfer.fromName}
-                key={`${section.currency}-${index}-${transfer.fromName}-${transfer.toName}-${transfer.amountMinor}`}
-                toName={transfer.toName}
-              />
-            ))}
-          </View>
-        </TripListCard>
-      ))}
-
-      <SettlementRequestButton
-        detailLink={tripSettlementDetailDeepLink(tripId)}
-        tripName={tripName}
-        viewModel={viewModel}
-      />
     </>
   );
 }
@@ -193,30 +194,52 @@ function SettlementRequestButton({
 }) {
   const message = buildSettlementRequestMessage(viewModel, tripName, detailLink);
   const disabled = viewModel.requestAction.disabled || !message;
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState(false);
+  const lock = useRef(false);
+  const share = useMemo(
+    () =>
+      createSettlementShareAction({
+        kakao: (text) => KakaoShareLink.sendText(buildKakaoSettlementRequestTemplate(text)),
+        system: async (text) => {
+          const result = await Share.share({ message: text });
+          return result.action === Share.dismissedAction ? 'dismissed' : 'opened';
+        },
+      }),
+    [],
+  );
+
+  const handleShare = async () => {
+    if (!message || lock.current) return;
+    lock.current = true;
+    setSharing(true);
+    setShareError(false);
+    try {
+      const outcome = await share(message);
+      setShareError(outcome === 'failed');
+    } finally {
+      lock.current = false;
+      setSharing(false);
+    }
+  };
 
   return (
-    <SecondaryButton
-      accessibilityLabel={
-        disabled ? '보낼 정산 내역이 없어 정산 요청을 보낼 수 없어요.' : viewModel.requestAction.label
-      }
-      disabled={disabled}
-      label={viewModel.requestAction.label}
-      onPress={() => {
-        if (!message) {
-          return;
-        }
-        void shareSettlementRequest(message);
-      }}
-    />
+    <View style={styles.shareSection}>
+      <PrimaryButton
+        accessibilityLabel={disabled ? '공유할 정산 내역이 없어요.' : undefined}
+        disabled={disabled}
+        label={shareError ? '다시 공유하기' : '정산 내역 공유'}
+        loading={sharing}
+        loadingLabel="공유 준비 중..."
+        onPress={() => void handleShare()}
+      />
+      {shareError ? (
+        <Text accessibilityLiveRegion="polite" style={styles.shareError}>
+          공유 화면을 열지 못했어요. 다시 시도해주세요.
+        </Text>
+      ) : null}
+    </View>
   );
-}
-
-async function shareSettlementRequest(message: string) {
-  try {
-    await KakaoShareLink.sendText(buildKakaoSettlementRequestTemplate(message));
-  } catch {
-    await Share.share({ message });
-  }
 }
 
 function BalanceMetric({
@@ -305,6 +328,16 @@ function settleFailureState(error: unknown): TripSettleState {
 }
 
 const styles = StyleSheet.create({
+  shareSection: {
+    gap: theme.space[3],
+    maxWidth: theme.layout.cardMaxW,
+    width: '100%',
+  },
+  shareError: {
+    color: theme.color.debit,
+    fontFamily: theme.font.family.regular,
+    fontSize: theme.font.size.body,
+  },
   balanceList: {
     gap: theme.space[3],
     paddingBottom: theme.space[4],
@@ -352,6 +385,7 @@ const styles = StyleSheet.create({
     gap: theme.space[1],
   },
   balanceMetricValue: {
+    fontVariant: ['tabular-nums'],
     color: theme.color.textStrong,
     fontFamily: theme.font.family.bold,
     fontSize: theme.font.size.label,
@@ -393,14 +427,14 @@ const styles = StyleSheet.create({
     paddingVertical: theme.space[5],
   },
   heroEyebrow: {
-    color: theme.color.actionPrimary,
+    color: theme.color.textAccentOnDark,
     fontFamily: theme.font.family.bold,
     fontSize: theme.font.size.micro,
     fontWeight: theme.font.weight.bold,
     letterSpacing: 0.8,
   },
   heroFormula: {
-    color: theme.color.actionPrimary,
+    color: theme.color.textAccentOnDark,
     fontFamily: theme.font.family.bold,
     fontSize: theme.font.size.label,
     fontWeight: theme.font.weight.bold,
