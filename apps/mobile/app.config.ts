@@ -42,6 +42,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     'expo-router',
     'expo-secure-store',
     'expo-notifications',
+    ['expo-build-properties', { ios: { deploymentTarget: '15.5' } }],
     [
       'expo-location',
       {

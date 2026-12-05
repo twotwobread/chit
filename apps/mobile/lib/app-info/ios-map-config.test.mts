@@ -17,6 +17,8 @@ function evaluateConfig(key?: string, shared = false, androidKey?: string) {
     const imported = await import('./app.config.ts');
     const configure = typeof imported.default === 'function' ? imported.default : imported.default.default;
     const config = configure({ config: {} });
+    const buildProperties = config.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-build-properties');
+    assert.equal(buildProperties?.[1]?.ios?.deploymentTarget, '15.5');
     assert.equal(config.ios.config.googleMapsApiKey, ${JSON.stringify(key ?? androidKey)});
     assert.equal(config.android.config?.googleMaps?.apiKey, ${JSON.stringify(androidKey)});
   `,
