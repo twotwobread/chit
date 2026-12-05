@@ -4,7 +4,7 @@ export type DayItinerarySheetStatus = 'idle' | 'editing' | 'saving' | 'error';
 
 export type DayItinerarySheetCloseAction = { kind: 'blocked' } | { kind: 'close' } | { kind: 'promptSave' };
 
-export type DayItineraryTimelineItemPressAction = { kind: 'none' } | { kind: 'openEdit'; itemId: string };
+export type DayItineraryTimelineItemPressAction = { kind: 'none' } | { kind: 'openDetail'; itemId: string };
 
 export type DayItineraryDirtyClosePrompt = {
   title: string;
@@ -52,7 +52,7 @@ export function resolveDayItineraryTimelineItemPress(input: {
     return { kind: 'none' };
   }
 
-  return { kind: 'openEdit', itemId: input.itemId };
+  return { kind: 'openDetail', itemId: input.itemId };
 }
 
 export function resolveDayItinerarySheetCloseAction(input: {

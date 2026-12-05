@@ -67,7 +67,8 @@ export function DayItineraryEditor({
     moveState,
     moveReorderItem,
     openLodgingSearchRegister,
-    openPlaceMap,
+    openDirections,
+    clearMapActionFeedback,
     reorderFeedback,
     reorderState,
     requestReorderAutoScroll,
@@ -201,7 +202,8 @@ export function DayItineraryEditor({
               onCancelLodgingPicker={cancelLodgingPicker}
               onClearCurrentLodging={() => void submitClearCurrentLodging()}
               onMoveReorderItem={moveReorderItem}
-              onOpenMap={(item) => void openPlaceMap(item)}
+              onDirections={(item) => void openDirections(item, defaultTravelMode)}
+              onClearMapFeedback={clearMapActionFeedback}
               onReorderDragActiveChange={(active) => {
                 if (active) measureViewport();
                 setReorderDragActive(active);

@@ -225,41 +225,44 @@ export function useDayItineraryEditorController({
   }, [setReorderDragActive]);
 
   const mapProvider = resolveMapProvider(tripDestinations);
-  const { clearMapActionFeedback, copyPlaceAddress, mapActionFeedback, openPlaceMap } = useDayItineraryMapActions({
+  const { clearMapActionFeedback, copyPlaceAddress, mapActionFeedback, openDirections } = useDayItineraryMapActions({
     discardReorder,
     mapProvider,
   });
 
-  const load = useCallback(async () => {
-    if (!tripId || !date) {
-      const notFound = dayItineraryFailureState(404);
-      updateSharedUpdateState({ baselineSignature: null, pendingSignature: null });
-      setState({ status: 'notFound', title: notFound.title, helper: notFound.helper });
-      return;
-    }
-
-    const requestSequence = nextItineraryRequestSequence();
-    clearMapActionFeedback();
-    setState({ status: 'loading' });
-    try {
-      const response = await getTripDayItinerary(tripId, date);
-      applyItineraryResponse(response, requestSequence);
-    } catch (error) {
-      if (requestSequence < latestHandledItineraryRequestRef.current) {
+  const load = useCallback(
+    async (keepViewport = false) => {
+      if (!tripId || !date) {
+        const notFound = dayItineraryFailureState(404);
+        updateSharedUpdateState({ baselineSignature: null, pendingSignature: null });
+        setState({ status: 'notFound', title: notFound.title, helper: notFound.helper });
         return;
       }
-      latestHandledItineraryRequestRef.current = requestSequence;
-      handleItineraryFetchError(error, { background: false });
-    }
-  }, [
-    applyItineraryResponse,
-    clearMapActionFeedback,
-    date,
-    handleItineraryFetchError,
-    nextItineraryRequestSequence,
-    tripId,
-    updateSharedUpdateState,
-  ]);
+
+      const requestSequence = nextItineraryRequestSequence();
+      clearMapActionFeedback();
+      if (!keepViewport) setState({ status: 'loading' });
+      try {
+        const response = await getTripDayItinerary(tripId, date);
+        applyItineraryResponse(response, requestSequence);
+      } catch (error) {
+        if (requestSequence < latestHandledItineraryRequestRef.current) {
+          return;
+        }
+        latestHandledItineraryRequestRef.current = requestSequence;
+        handleItineraryFetchError(error, { background: false });
+      }
+    },
+    [
+      applyItineraryResponse,
+      clearMapActionFeedback,
+      date,
+      handleItineraryFetchError,
+      nextItineraryRequestSequence,
+      tripId,
+      updateSharedUpdateState,
+    ],
+  );
 
   const refetchSharedItinerary = useCallback(async () => {
     if (!tripId || !date || sharedUpdatePollInFlightRef.current) {
@@ -481,7 +484,7 @@ export function useDayItineraryEditorController({
     discardReorder,
     editState,
     handleRecoverableMutationError,
-    load,
+    load: () => load(true),
     setDeleteState,
     setEditState,
     setLodgingState,
@@ -695,7 +698,8 @@ export function useDayItineraryEditorController({
     moveReorderItem,
     openLodgingPlaceSelection,
     openLodgingSearchRegister,
-    openPlaceMap,
+    openDirections,
+    clearMapActionFeedback,
     reorderFeedback,
     reorderState,
     requestReorderAutoScroll,
