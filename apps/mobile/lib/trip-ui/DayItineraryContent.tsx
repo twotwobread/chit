@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, findNodeHandle, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Alert, findNodeHandle, Linking, Pressable, Text, View } from 'react-native';
 import { ArrowRight, Trash2 } from 'lucide-react-native';
 
-import { Badge, FilterChip, IconButton, InlineAction, PrimaryButton, SecondaryButton, theme } from '../design';
+import { FilterChip, IconButton, InlineAction, PrimaryButton, SecondaryButton, theme } from '../design';
 import {
   buildDayItineraryPlaceAccessibilityLabel,
   type DayItineraryRowViewModel,
@@ -55,6 +55,7 @@ import { ItineraryTimeline, type ItineraryTimelineItem } from './ItineraryTimeli
 import { RouteMap } from './RouteMap';
 
 export function DayItineraryContent({
+  renderScrollBody,
   canMovePlaces,
   editState,
   focusRequest,
@@ -73,7 +74,8 @@ export function DayItineraryContent({
   onExitReorderMode,
   onMoveReorderItem,
   onOpenLodgingSearchRegister,
-  onOpenMap,
+  onDirections,
+  onClearMapFeedback,
   onReorderDragActiveChange,
   onReorderDragMove,
   onSaveReorder,
@@ -92,6 +94,7 @@ export function DayItineraryContent({
   sharedUpdateReloadDisabled,
   viewModel,
 }: {
+  renderScrollBody: (body: ReactNode) => ReactNode;
   canMovePlaces: boolean;
   editState: { status: 'idle' } | EditPlacePanelState;
   focusRequest: DayItineraryContentFocusRequest | null;
@@ -110,7 +113,8 @@ export function DayItineraryContent({
   onExitReorderMode: () => void;
   onMoveReorderItem: (fromIndex: number, toIndex: number) => void;
   onOpenLodgingSearchRegister: () => void;
-  onOpenMap: (item: DayItineraryRowViewModel) => void;
+  onDirections: (item: DayItineraryRowViewModel) => void;
+  onClearMapFeedback: () => void;
   onReorderDragActiveChange: (isActive: boolean) => void;
   onReorderDragMove: (pointerY: number) => void;
   onSaveReorder: () => void;
@@ -221,6 +225,7 @@ export function DayItineraryContent({
   const discardActiveSheetChanges = () => {
     if (editState.status !== 'idle') {
       onCancelEdit();
+      return;
     }
     setSelectedDetailItemId(null);
   };
@@ -262,9 +267,9 @@ export function DayItineraryContent({
       itemId: item?.id ?? null,
     });
 
-    if (action.kind === 'openEdit' && item) {
-      setSelectedDetailItemId(null);
-      onEditPlace(item);
+    if (action.kind === 'openDetail') {
+      onClearMapFeedback();
+      setSelectedDetailItemId(action.itemId);
     }
   };
 
@@ -332,74 +337,54 @@ export function DayItineraryContent({
     });
 
   return (
-    <View style={styles.card}>
-      <DayLodgingPanel
-        highlighted={isLodgingSummaryHighlighted}
-        isSheetVisible={isLodgingSheetVisible}
-        lodgingState={lodgingState}
-        onCancelPicker={onCancelLodgingPicker}
-        onClear={onClearCurrentLodging}
-        onCloseSheet={closeLodgingSheet}
-        onCopyAddress={copyCurrentLodgingAddress}
-        onOpenSearchRegister={openLodgingSearchRegisterFromSheet}
-        onOpenSheet={openLodgingSheet}
-        onSummaryRef={(node) => {
-          lodgingSummaryRef.current = node;
-        }}
-        onSelectPlace={onSelectLodgingPlace}
-        pickerState={lodgingPickerState}
-        viewModel={buildDayLodgingPanel(viewModel.lodgingPlace)}
-      />
-
-      {viewModel.status === 'empty' ? (
-        <View
-          ref={emptyStateRef}
-          accessible
-          accessibilityLabel={`${ITINERARY_TAB_EMPTY_TITLE}. ${ITINERARY_TAB_EMPTY_HELPER}`}
-        >
-          <ItineraryTimeline
-            emptyHelper={ITINERARY_TAB_EMPTY_HELPER}
-            emptyTitle={ITINERARY_TAB_EMPTY_TITLE}
-            items={timelineItems}
-          />
+    <View style={styles.planner}>
+      <View style={styles.placeListHeader}>
+        <View style={styles.plannerTitle}>
+          <Text style={styles.sectionTitle}>{viewModel.formattedDate || '일정 목록'}</Text>
+          <Text style={styles.detailSheetMeta}>장소 {timelineItems.length}곳</Text>
         </View>
-      ) : null}
-
-      {viewModel.status === 'success' ? (
-        <View style={styles.placeList}>
-          <View style={styles.placeListHeader}>
-            <Text style={styles.sectionTitle}>일정 목록</Text>
-            {isReorderMode ? (
-              <View style={styles.placeListHeaderActions}>
-                <InlineAction
-                  disabled={reorderState.status === 'saving'}
-                  label="취소"
-                  onPress={onExitReorderMode}
-                  style={styles.headerActionButton}
-                />
-                <InlineAction
-                  disabled={reorderSubmitState?.disabled ?? true}
-                  label={reorderSubmitState?.label ?? '저장'}
-                  leading={
-                    reorderState.status === 'saving' ? (
-                      <ActivityIndicator color={theme.color.onActionPrimary} size="small" />
-                    ) : undefined
-                  }
-                  onPress={onSaveReorder}
-                  style={styles.headerActionButton}
-                  tone="primary"
-                />
-              </View>
-            ) : reorderAction.status === 'enabled' ? (
-              <InlineAction
-                label={reorderAction.label}
-                onPress={onEnterReorderMode}
-                style={styles.headerActionButton}
-              />
-            ) : null}
+        {isReorderMode ? (
+          <View style={styles.placeListHeaderActions}>
+            <InlineAction
+              disabled={reorderState.status === 'saving'}
+              label="취소"
+              onPress={onExitReorderMode}
+              style={styles.headerActionButton}
+            />
+            <InlineAction
+              disabled={reorderSubmitState?.disabled ?? true}
+              label={reorderSubmitState?.label ?? '저장'}
+              leading={
+                reorderState.status === 'saving' ? (
+                  <ActivityIndicator color={theme.color.onActionPrimary} size="small" />
+                ) : undefined
+              }
+              onPress={onSaveReorder}
+              style={styles.headerActionButton}
+              tone="primary"
+            />
           </View>
+        ) : reorderAction.status === 'enabled' ? (
+          <InlineAction label={reorderAction.label} onPress={onEnterReorderMode} style={styles.headerActionButton} />
+        ) : null}
+      </View>
 
-          {isReorderMode ? (
+      {renderScrollBody(
+        <>
+          {viewModel.status === 'empty' ? (
+            <View
+              style={styles.emptyBody}
+              ref={emptyStateRef}
+              accessible
+              accessibilityLabel={`${ITINERARY_TAB_EMPTY_TITLE}. ${ITINERARY_TAB_EMPTY_HELPER}`}
+            >
+              <ItineraryTimeline
+                emptyHelper={ITINERARY_TAB_EMPTY_HELPER}
+                emptyTitle={ITINERARY_TAB_EMPTY_TITLE}
+                items={timelineItems}
+              />
+            </View>
+          ) : isReorderMode ? (
             <ReorderPlaceList
               draft={reorderState.draft}
               getScrollOffsetY={getReorderScrollOffsetY}
@@ -429,61 +414,77 @@ export function DayItineraryContent({
               swipeActionWidth={canMovePlaces ? 116 : undefined}
             />
           )}
-        </View>
-      ) : null}
 
-      <View style={styles.actionGroup}>
-        {sharedUpdateBanner ? (
-          <View style={styles.sharedUpdateNotice}>
-            <Text style={styles.message}>{sharedUpdateBanner.message}</Text>
-            <InlineAction
-              disabled={sharedUpdateReloadDisabled}
-              label={sharedUpdateBanner.actionLabel}
-              onPress={onReloadSharedUpdate}
-            />
-          </View>
-        ) : null}
-
-        {mapActionFeedback && sheetMode.kind === 'closed' ? (
-          <View style={mapActionFeedback.kind === 'error' ? styles.errorBox : styles.reorderNotice}>
-            <Text style={styles.message}>{mapActionFeedback.message}</Text>
-          </View>
-        ) : null}
-
-        {lodgingState.status === 'error' ? (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorTitle}>{lodgingState.error.title}</Text>
-            <Text style={styles.message}>{lodgingState.error.helper}</Text>
-          </View>
-        ) : null}
-
-        {moveFeedback ? (
-          <View style={styles.reorderNotice}>
-            <Text style={styles.message}>{moveFeedback}</Text>
-          </View>
-        ) : null}
-
-        {reorderFeedback ? (
-          <View style={styles.reorderNotice}>
-            <Text style={styles.message}>{reorderFeedback}</Text>
-          </View>
-        ) : null}
-
-        {isReorderMode ? (
-          <>
-            <View style={styles.reorderNotice}>
-              <Text style={styles.message}>{reorderState.draft.helper}</Text>
-            </View>
-            {reorderState.error ? (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorTitle}>{reorderState.error.title}</Text>
-                <Text style={styles.message}>{reorderState.error.helper}</Text>
+          <DayLodgingPanel
+            highlighted={isLodgingSummaryHighlighted}
+            isSheetVisible={isLodgingSheetVisible}
+            lodgingState={lodgingState}
+            onCancelPicker={onCancelLodgingPicker}
+            onClear={onClearCurrentLodging}
+            onCloseSheet={closeLodgingSheet}
+            onCopyAddress={copyCurrentLodgingAddress}
+            onOpenSearchRegister={openLodgingSearchRegisterFromSheet}
+            onOpenSheet={openLodgingSheet}
+            onSummaryRef={(node) => {
+              lodgingSummaryRef.current = node;
+            }}
+            onSelectPlace={onSelectLodgingPlace}
+            pickerState={lodgingPickerState}
+            viewModel={buildDayLodgingPanel(viewModel.lodgingPlace)}
+          />
+          <View style={styles.actionGroup}>
+            {sharedUpdateBanner ? (
+              <View style={styles.sharedUpdateNotice}>
+                <Text style={styles.message}>{sharedUpdateBanner.message}</Text>
+                <InlineAction
+                  disabled={sharedUpdateReloadDisabled}
+                  label={sharedUpdateBanner.actionLabel}
+                  onPress={onReloadSharedUpdate}
+                />
               </View>
             ) : null}
-          </>
-        ) : null}
-      </View>
 
+            {mapActionFeedback && sheetMode.kind === 'closed' ? (
+              <View style={mapActionFeedback.kind === 'error' ? styles.errorBox : styles.reorderNotice}>
+                <Text style={styles.message}>{mapActionFeedback.message}</Text>
+              </View>
+            ) : null}
+
+            {lodgingState.status === 'error' ? (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorTitle}>{lodgingState.error.title}</Text>
+                <Text style={styles.message}>{lodgingState.error.helper}</Text>
+              </View>
+            ) : null}
+
+            {moveFeedback ? (
+              <View style={styles.reorderNotice}>
+                <Text style={styles.message}>{moveFeedback}</Text>
+              </View>
+            ) : null}
+
+            {reorderFeedback ? (
+              <View style={styles.reorderNotice}>
+                <Text style={styles.message}>{reorderFeedback}</Text>
+              </View>
+            ) : null}
+
+            {isReorderMode ? (
+              <>
+                <View style={styles.reorderNotice}>
+                  <Text style={styles.message}>{reorderState.draft.helper}</Text>
+                </View>
+                {reorderState.error ? (
+                  <View style={styles.errorBox}>
+                    <Text style={styles.errorTitle}>{reorderState.error.title}</Text>
+                    <Text style={styles.message}>{reorderState.error.helper}</Text>
+                  </View>
+                ) : null}
+              </>
+            ) : null}
+          </View>
+        </>,
+      )}
       <DayItineraryMoveTargetSheet moveState={moveState} onCancel={onCancelMove} onSelectTarget={onSelectMoveTarget} />
 
       <DayItineraryItemSheet
@@ -492,10 +493,9 @@ export function DayItineraryContent({
         mapActionFeedback={mapActionFeedback}
         onCancelEdit={onCancelEdit}
         onClose={closeActiveSheet}
-        onCloseDetail={closeDetailSheet}
         onCopyAddress={onCopyAddress}
         onEdit={handleEditFromDetail}
-        onOpenMap={onOpenMap}
+        onDirections={onDirections}
         onSubmitEdit={onSubmitEdit}
         onUpdateEditValues={onUpdateEditValues}
         sheetMode={sheetMode}
@@ -562,10 +562,9 @@ function DayItineraryItemSheet({
   mapActionFeedback,
   onCancelEdit,
   onClose,
-  onCloseDetail,
   onCopyAddress,
   onEdit,
-  onOpenMap,
+  onDirections,
   onSubmitEdit,
   onUpdateEditValues,
   sheetMode,
@@ -575,10 +574,9 @@ function DayItineraryItemSheet({
   mapActionFeedback: DayItineraryMapActionFeedback | null;
   onCancelEdit: () => void;
   onClose: () => void;
-  onCloseDetail: () => void;
   onCopyAddress: (input: DayItineraryMapActionInput) => void;
   onEdit: (item: DayItineraryRowViewModel) => void;
-  onOpenMap: (item: DayItineraryRowViewModel) => void;
+  onDirections: (item: DayItineraryRowViewModel) => void;
   onSubmitEdit: () => void;
   onUpdateEditValues: (values: DayItineraryEditFormValues) => void;
   sheetMode: ReturnType<typeof resolveDayItinerarySheetMode>;
@@ -638,86 +636,89 @@ function DayItineraryItemSheet({
   const mapPlace = buildDayItineraryDetailMapPlace(item);
 
   return (
-    <BottomSheet onClose={onClose} scrollable visible>
-      <View style={styles.detailSheetBody}>
-        <View style={styles.detailSheetHeader}>
+    <BottomSheet
+      onClose={mapVisible ? () => setMapVisible(false) : onClose}
+      presentation={mapVisible ? 'map' : !mapPlace && !panel.memo ? 'shortDetail' : 'detail'}
+      scrollable={!mapVisible}
+      visible
+      showCloseButton={!mapVisible}
+      footer={!mapVisible ? <PrimaryButton label="여기로 길찾기" onPress={() => onDirections(item)} /> : undefined}
+    >
+      {mapVisible && mapPlace ? (
+        <>
+          <InlineAction label="‹ 일정 상세" onPress={() => setMapVisible(false)} />
           <Text style={styles.detailSheetTitle}>{panel.title}</Text>
-          <View style={styles.detailMetaRow}>
-            <Badge label={panel.categoryLabel} tone="neutral" />
-            {item.isLodging ? <Badge label="대표 숙소" tone="neutral" /> : null}
-          </View>
-          {panel.detailLabel ? <Text style={styles.detailSheetMeta}>{panel.detailLabel}</Text> : null}
-        </View>
-
-        {panel.address ? (
-          <View style={styles.detailAddressBox}>
-            <Text style={styles.label}>주소</Text>
-            <Text style={styles.detailAddressText}>{panel.address}</Text>
-          </View>
-        ) : null}
-
-        {panel.memo ? (
-          <View style={styles.detailAddressBox}>
-            <Text style={styles.label}>메모</Text>
-            <Text style={styles.detailAddressText}>{panel.memo}</Text>
-          </View>
-        ) : null}
-
-        {mapPlace ? (
-          <>
-            <SecondaryButton
-              label={mapVisible ? '지도 접기' : '지도에서 보기'}
-              accessibilityLabel={`${item.placeName} 앱 내 지도 ${mapVisible ? '접기' : '보기'}`}
-              onPress={() => setMapVisible((visible) => !visible)}
+          <RouteMap places={[mapPlace]} polylines={[]} selectedPlaceId={mapPlace.id} style={styles.expandedDetailMap} />
+        </>
+      ) : (
+        <View style={styles.detailReadBody}>
+          <View style={styles.detailTopRow}>
+            <Text style={styles.detailSheetMeta}>일정 상세</Text>
+            <InlineAction
+              label="수정"
+              accessibilityLabel={panel.actions.edit.accessibilityLabel}
+              onPress={() => onEdit(item)}
             />
-            {mapVisible ? (
-              <RouteMap
-                key={mapPlace.id}
-                places={[mapPlace]}
-                polylines={[]}
-                selectedPlaceId={mapPlace.id}
-                style={styles.detailMap}
-              />
-            ) : null}
-          </>
-        ) : (
+          </View>
+          <Text style={styles.detailSheetTitle}>{panel.title}</Text>
           <Text style={styles.detailSheetMeta}>
-            위치 정보가 없어 앱 내 지도에 표시할 수 없어요. 외부 지도에서 검색해 주세요.
+            {[panel.detailLabel || '시간 미정', panel.categoryLabel, item.isLodging && '대표 숙소']
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
-        )}
-
-        <View style={styles.detailActionGroup}>
+          {mapPlace ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${panel.title} 칫 지도에서 확대`}
+              onPress={() => setMapVisible(true)}
+              style={styles.mapPreview}
+            >
+              <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                <RouteMap
+                  key={mapPlace.id}
+                  places={[mapPlace]}
+                  polylines={[]}
+                  selectedPlaceId={mapPlace.id}
+                  style={styles.detailMap}
+                />
+              </View>
+              <Text style={styles.expandMapLabel}>지도 확대</Text>
+            </Pressable>
+          ) : null}
           {panel.actions.copyAddress ? (
-            <InlineAction
-              accessibilityLabel={panel.actions.copyAddress.accessibilityLabel}
-              label={panel.actions.copyAddress.label}
-              onPress={() => onCopyAddress(item)}
-            />
+            <View style={styles.addressRow}>
+              <Text style={styles.addressValue}>{panel.address}</Text>
+              <InlineAction
+                label="복사"
+                accessibilityLabel={panel.actions.copyAddress.accessibilityLabel}
+                onPress={() => onCopyAddress(item)}
+              />
+            </View>
           ) : null}
-          {panel.actions.openMap ? (
-            <InlineAction
-              accessibilityLabel={panel.actions.openMap.accessibilityLabel}
-              label={panel.actions.openMap.label}
-              onPress={() => onOpenMap(item)}
-            />
-          ) : null}
-        </View>
-
-        {mapActionFeedback ? (
-          <View style={mapActionFeedback.kind === 'error' ? styles.errorBox : styles.inlineSuccessNotice}>
-            <Text style={styles.message}>{mapActionFeedback.message}</Text>
-          </View>
-        ) : null}
-
-        <View style={styles.detailFooterActions}>
-          <PrimaryButton
-            accessibilityLabel={panel.actions.edit.accessibilityLabel}
-            label={panel.actions.edit.label}
-            onPress={() => onEdit(item)}
+          <InlineAction
+            label={`${panel.actions.openMap.label} ↗`}
+            accessibilityLabel={panel.actions.openMap.accessibilityLabel}
+            trailing={<Text style={styles.detailSheetMeta}>리뷰·사진 확인</Text>}
+            onPress={() => {
+              void Linking.openURL(panel.actions.openMap.url).catch(() =>
+                Alert.alert('Google 지도를 열 수 없어요.', '잠시 후 다시 시도해 주세요.'),
+              );
+            }}
           />
-          <SecondaryButton label="취소" onPress={onCloseDetail} />
+          {panel.memo ? (
+            <View style={styles.detailAddressBox}>
+              <Text style={styles.label}>우리 메모</Text>
+              <Text style={styles.detailAddressText}>{panel.memo}</Text>
+            </View>
+          ) : null}
+
+          {mapActionFeedback ? (
+            <View style={mapActionFeedback.kind === 'error' ? styles.errorBox : styles.inlineSuccessNotice}>
+              <Text style={styles.message}>{mapActionFeedback.message}</Text>
+            </View>
+          ) : null}
         </View>
-      </View>
+      )}
     </BottomSheet>
   );
 }

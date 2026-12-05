@@ -16,6 +16,7 @@ export type DayItineraryRowViewModel = {
   endTime?: string | null;
   timeLabel?: string;
   placeId?: string;
+  googlePlaceId?: string;
   placeName: string;
   placeType: TripPlaceType;
   placeTypeLabel: string;
@@ -127,6 +128,7 @@ function scheduleItemToDayItineraryRow(
     address: item.place.address,
     ...(item.place.routablePlace
       ? {
+          googlePlaceId: item.place.routablePlace.googlePlaceId,
           latitude: item.place.routablePlace.latitude,
           longitude: item.place.routablePlace.longitude,
         }

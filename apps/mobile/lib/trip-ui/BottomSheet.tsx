@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,6 +9,7 @@ import { StickyActionFooter, useStickyActionFooterLayout } from './StickyActionF
 
 export type BottomSheetProps = {
   visible: boolean;
+  presentation?: 'standard' | 'detail' | 'shortDetail' | 'map';
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -25,10 +26,22 @@ export function BottomSheet({
   footerKeyboardMinClearance,
   onClose,
   scrollable = false,
+  presentation = 'standard',
   showCloseButton = true,
   visible,
 }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
+  const { height, fontScale } = useWindowDimensions();
+  const isDetail = presentation === 'detail' || presentation === 'shortDetail';
+  const detailHeight = height < 670 || fontScale > 1.2 ? '86%' : presentation === 'shortDetail' ? '55%' : '68%';
+  const swipe = isDetail
+    ? PanResponder.create({
+        onMoveShouldSetPanResponder: (_, { dx, dy }) => dy > 8 && dy > Math.abs(dx),
+        onPanResponderRelease: (_, { dy }) => {
+          if (dy > 44) onClose();
+        },
+      }).panHandlers
+    : undefined;
   const footerLayout = useStickyActionFooterLayout({
     actionCount: footerActionCount,
     minClearance: footerKeyboardMinClearance,
@@ -42,6 +55,10 @@ export function BottomSheet({
           style={[
             styles.sheet,
             scrollable ? styles.scrollableSheet : null,
+            isDetail ? { height: detailHeight } : null,
+            presentation === 'map'
+              ? { height: '100%', maxHeight: '100%', paddingTop: Math.max(insets.top, theme.space[5]) }
+              : null,
             { paddingBottom: footer ? 0 : Math.max(insets.bottom, theme.space[6]) },
           ]}
         >
@@ -56,7 +73,13 @@ export function BottomSheet({
               <X color={theme.color.textMuted} size={19} strokeWidth={2.2} />
             </Pressable>
           ) : null}
-          <View style={styles.grabber} />
+          {isDetail ? (
+            <View style={styles.dragArea} {...swipe}>
+              <View style={styles.grabber} />
+            </View>
+          ) : (
+            <View style={styles.grabber} />
+          )}
           {scrollable ? (
             <KeyboardAwareFormScrollView
               bounces={false}
@@ -98,6 +121,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
     ...theme.shadow.xs,
   },
+  dragArea: { paddingTop: theme.space[2], justifyContent: 'center' },
   grabber: {
     alignSelf: 'center',
     backgroundColor: theme.color.borderStrong,

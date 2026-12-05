@@ -17,8 +17,9 @@ export type DayItineraryDetailPanelViewModel = {
       label: '수정';
       accessibilityLabel: string;
     };
-    openMap?: {
-      label: '외부 지도 열기';
+    openMap: {
+      label: 'Google 지도에서 장소 보기' | 'Google 지도에서 검색';
+      url: string;
       accessibilityLabel: string;
     };
   };
@@ -31,6 +32,9 @@ export function buildDayItineraryDetailPanel(item: DayItineraryRowViewModel): Da
   const address = normalizeOptionalText(item.address);
   const detailLabel = normalizeOptionalText(item.timeLabel);
   const memo = normalizeOptionalText(item.placeMemo);
+  const googleId = item.googlePlaceId?.trim();
+  const mapLabel = googleId ? 'Google 지도에서 장소 보기' : 'Google 지도에서 검색';
+  const query = encodeURIComponent([item.placeName, address].filter(Boolean).join(' '));
 
   return {
     title: item.placeName,
@@ -52,8 +56,9 @@ export function buildDayItineraryDetailPanel(item: DayItineraryRowViewModel): Da
         accessibilityLabel: `${item.placeName} 수정`,
       },
       openMap: {
-        label: '외부 지도 열기',
-        accessibilityLabel: `${item.placeName} 외부 지도 열기`,
+        label: mapLabel,
+        accessibilityLabel: `${item.placeName} ${mapLabel}, 리뷰와 사진 확인`,
+        url: `https://www.google.com/maps/search/?api=1&query=${query}${googleId ? `&query_place_id=${encodeURIComponent(googleId)}` : ''}`,
       },
     },
     excludedActions,
