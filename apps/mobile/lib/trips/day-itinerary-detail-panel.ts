@@ -18,7 +18,7 @@ export type DayItineraryDetailPanelViewModel = {
       accessibilityLabel: string;
     };
     openMap?: {
-      label: '지도에서 보기';
+      label: '외부 지도 열기';
       accessibilityLabel: string;
     };
   };
@@ -52,11 +52,33 @@ export function buildDayItineraryDetailPanel(item: DayItineraryRowViewModel): Da
         accessibilityLabel: `${item.placeName} 수정`,
       },
       openMap: {
-        label: '지도에서 보기',
-        accessibilityLabel: `${item.placeName} 지도에서 보기`,
+        label: '외부 지도 열기',
+        accessibilityLabel: `${item.placeName} 외부 지도 열기`,
       },
     },
     excludedActions,
+  };
+}
+
+export function buildDayItineraryDetailMapPlace(item: DayItineraryRowViewModel) {
+  const { latitude, longitude } = item;
+  if (
+    latitude == null ||
+    longitude == null ||
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    Math.abs(latitude) > 90 ||
+    Math.abs(longitude) > 180
+  ) {
+    return null;
+  }
+  return {
+    id: item.id,
+    order: Number(item.orderLabel),
+    type: item.placeType,
+    name: item.placeName,
+    latitude,
+    longitude,
   };
 }
 

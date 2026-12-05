@@ -39,8 +39,8 @@ describe('day itinerary detail panel helpers', () => {
             accessibilityLabel: '우메다 공중정원 수정',
           },
           openMap: {
-            label: '지도에서 보기',
-            accessibilityLabel: '우메다 공중정원 지도에서 보기',
+            label: '외부 지도 열기',
+            accessibilityLabel: '우메다 공중정원 외부 지도 열기',
           },
         },
         excludedActions: ['delete', 'lodging'],

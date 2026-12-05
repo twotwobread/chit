@@ -19,6 +19,7 @@ export type ItineraryTimelineProps = {
   items: ItineraryTimelineItem[];
   emptyTitle?: string;
   emptyHelper?: string;
+  onLongPressItem?: (item: ItineraryTimelineItem) => void;
   onPressItem?: (item: ItineraryTimelineItem) => void;
   onPressLodgingBadge?: (item: ItineraryTimelineItem) => void;
   getItemAccessibilityLabel?: (item: ItineraryTimelineItem) => string;
@@ -33,6 +34,7 @@ export function ItineraryTimeline({
   emptyTitle = '아직 등록된 일정이 없어요',
   getItemAccessibilityLabel,
   items,
+  onLongPressItem,
   onItemNameRef,
   onPressItem,
   onPressLodgingBadge,
@@ -58,6 +60,7 @@ export function ItineraryTimeline({
           item={segment.item}
           key={segment.id}
           markerTone={segment.kind === 'anchor' ? 'timed' : 'untimed'}
+          onLongPressItem={onLongPressItem}
           onItemNameRef={onItemNameRef}
           onPressItem={onPressItem}
           onPressLodgingBadge={onPressLodgingBadge}
@@ -76,6 +79,7 @@ function TimelineRow({
   getItemAccessibilityLabel,
   item,
   markerTone,
+  onLongPressItem,
   onItemNameRef,
   onPressItem,
   onPressLodgingBadge,
@@ -85,6 +89,7 @@ function TimelineRow({
 }: {
   item: ItineraryTimelineItem;
   markerTone: TimelineMarkerTone;
+  onLongPressItem?: (item: ItineraryTimelineItem) => void;
   onPressItem?: (item: ItineraryTimelineItem) => void;
   onPressLodgingBadge?: (item: ItineraryTimelineItem) => void;
   getItemAccessibilityLabel?: (item: ItineraryTimelineItem) => string;
@@ -114,6 +119,7 @@ function TimelineRow({
         </View>
         <TimelineCard
           done={done}
+          onLongPressItem={onLongPressItem}
           getItemAccessibilityLabel={getItemAccessibilityLabel}
           item={item}
           onItemNameRef={onItemNameRef}
@@ -166,6 +172,7 @@ function TimelineMarker({
 }
 
 function TimelineCard({
+  onLongPressItem,
   done,
   getItemAccessibilityLabel,
   item,
@@ -177,6 +184,7 @@ function TimelineCard({
   swipeActionWidth,
 }: {
   done: boolean;
+  onLongPressItem?: (item: ItineraryTimelineItem) => void;
   item: ItineraryTimelineItem;
   onPressItem?: (item: ItineraryTimelineItem) => void;
   onPressLodgingBadge?: (item: ItineraryTimelineItem) => void;
@@ -229,6 +237,8 @@ function TimelineCard({
 
   const card = (
     <CompactActionRow
+      accessibilityHint={onLongPressItem ? '길게 누르면 순서 변경을 시작해요.' : undefined}
+      onLongPress={onLongPressItem ? () => onLongPressItem(item) : undefined}
       accessibilityLabel={accessibilityLabel}
       onPress={onPressItem ? () => onPressItem(item) : undefined}
       pressedStyle={styles.pressed}

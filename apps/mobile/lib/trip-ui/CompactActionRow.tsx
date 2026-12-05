@@ -12,6 +12,7 @@ export function CompactActionRow({
   disabled = false,
   minHeight = theme.layout.tapMin,
   onPress,
+  onLongPress,
   pressedStyle,
   selected = false,
   style,
@@ -23,13 +24,14 @@ export function CompactActionRow({
   disabled?: boolean;
   minHeight?: number;
   onPress?: PressableProps['onPress'];
+  onLongPress?: PressableProps['onLongPress'];
   pressedStyle?: StyleProp<ViewStyle>;
   selected?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const rowStyle: StyleProp<ViewStyle> = [styles.row, { minHeight }, style];
 
-  if (onPress) {
+  if (onPress || onLongPress) {
     return (
       <InteractiveSurface
         accessibilityHint={accessibilityHint}
@@ -38,6 +40,7 @@ export function CompactActionRow({
         disabled={disabled}
         minHeight={minHeight}
         onPress={onPress}
+        onLongPress={onLongPress}
         selected={selected}
         style={({ pressed }) => [rowStyle, pressed && !disabled ? (pressedStyle ?? styles.pressed) : null]}
       >

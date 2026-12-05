@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import MapView, { Marker, Polyline, type LatLng, type Region } from 'react-native-maps';
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE, type LatLng, type Region } from 'react-native-maps';
 
 import { theme } from '../design';
 import { buildRouteWaypointMarkerChrome, buildRouteWaypointMarkerStyle } from '../trips/route-map-marker';
@@ -58,7 +58,12 @@ export function RouteMap({
   const region = initialRegion ?? fitRegion(validPlaces);
 
   return (
-    <MapView initialRegion={region} showsMyLocationButton={false} style={[styles.map, style]}>
+    <MapView
+      provider={PROVIDER_GOOGLE}
+      initialRegion={region}
+      showsMyLocationButton={false}
+      style={[styles.map, style]}
+    >
       <RouteMapOverlay
         onPlacePress={onPlacePress}
         places={validPlaces}
