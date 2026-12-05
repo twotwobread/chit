@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SavedMeetingsSection } from '../lib/account-ui/SavedMeetingsSection';
 import { ProfileCard, SettingRow, SettingsList } from '../lib/account-ui/AccountRows';
 import { EmptyState, ErrorState, ScreenBackground, SkeletonCard } from '../lib/design';
-import { BottomMenu } from '../lib/navigation/BottomMenu';
 import { getRootScreenContentTopPadding } from '../lib/navigation/root-screen-layout';
 import {
   AppInfoLegalRows,
@@ -94,8 +93,6 @@ export default function MyPageScreen() {
           </>
         ) : null}
       </ScrollView>
-
-      {state.status === 'ready' ? <BottomMenu selected="my" textOnly /> : null}
     </ScreenBackground>
   );
 }

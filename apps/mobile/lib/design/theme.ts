@@ -15,6 +15,8 @@ const chit = {
   faintInk: '#A7A8AD',
   creamPressed: '#F4EBDD',
   albumSand: '#F1DDBB',
+  albumPeach: '#F6D7C6',
+  dockHighlight: '#FFE1BD',
   albumSage: '#E1E9D8',
   albumDateInk: '#823A2E',
   paperPressed: '#F8F8F9',

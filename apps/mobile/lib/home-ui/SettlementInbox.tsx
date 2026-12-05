@@ -37,7 +37,7 @@ export function SettlementInbox({
   const direction = sending ?? (rows?.some((r) => r.sending) || !rows?.length);
   const filtered = rows?.filter((r) => r.sending === direction) ?? [];
   return (
-    <View style={{ gap: theme.space[2] }}>
+    <View style={[{ gap: theme.space[1] }, !full && { flex: 1.08 }]}>
       <View style={styles.heading}>
         <Text style={styles.title} accessibilityRole="header">
           내 정산
@@ -54,46 +54,60 @@ export function SettlementInbox({
           </Pressable>
         )}
       </View>
-      {error ? (
-        <SecondaryButton label="정산 요청 다시 불러오기" onPress={() => void load()} />
-      ) : !rows ? (
-        <Text>정산 요청을 불러오는 중…</Text>
-      ) : (
-        <>
-          <View style={{ flexDirection: 'row', gap: theme.space[2] }}>
-            {[true, false].map((d) => (
-              <Pressable
-                key={String(d)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: direction === d }}
-                onPress={() => setSending(d)}
-                style={[
-                  styles.tab,
-                  { backgroundColor: direction === d ? theme.color.shellHighest : theme.color.chit.creamPressed },
-                ]}
-              >
-                <Text style={{ color: direction === d ? theme.color.surface : theme.color.textStrong }}>
-                  {d ? '보낼 돈' : '받을 돈'}
+      <View style={{ flexDirection: 'row', gap: theme.space[2] }}>
+        {[true, false].map((d) => (
+          <Pressable
+            key={String(d)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: direction === d }}
+            onPress={() => setSending(d)}
+            style={[
+              styles.tab,
+              { backgroundColor: direction === d ? theme.color.shellHighest : theme.color.chit.creamPressed },
+            ]}
+          >
+            <Text style={{ color: direction === d ? theme.color.surface : theme.color.textStrong }}>
+              {d ? '보낼 돈' : '받을 돈'}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={!full && styles.box}>
+        {error ? (
+          <SecondaryButton label="정산 요청 다시 불러오기" onPress={() => void load()} />
+        ) : !rows ? (
+          <Text style={styles.message}>정산 요청을 불러오는 중…</Text>
+        ) : !filtered.length ? (
+          <Text style={styles.message}>요청된 정산이 없습니다.</Text>
+        ) : (
+          <>
+            {(full ? filtered : filtered.slice(0, 3)).map((r) => (
+              <View key={r.id} style={[styles.row, !full && styles.slot]}>
+                <Text numberOfLines={1} style={{ flexShrink: 1 }}>
+                  {r.counterpart}
                 </Text>
-              </Pressable>
+                <Text style={{ fontWeight: 'bold' }}>{ledgerMoney(r.amountMinor, r.currency)}</Text>
+              </View>
             ))}
-          </View>
-          {(full ? filtered : filtered.slice(0, 3)).map((r) => (
-            <View key={r.id} style={styles.row}>
-              <Text style={{ flexShrink: 1 }}>
-                {r.counterpart}
-                {direction ? '에게 보낼 돈' : '에게서 받을 돈'}
-              </Text>
-              <Text style={{ fontWeight: 'bold' }}>{ledgerMoney(r.amountMinor, r.currency)}</Text>
-            </View>
-          ))}
-          {!filtered.length ? <Text>아직 정산 요청이 없어요.</Text> : null}
-        </>
-      )}
+            {!full && filtered.length < 3 ? <View style={{ flex: 3 - filtered.length }} /> : null}
+          </>
+        )}
+      </View>
     </View>
   );
 }
 const styles = StyleSheet.create({
+  box: {
+    flex: 1,
+    justifyContent: 'center',
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.color.surface,
+    borderColor: theme.color.borderDefault,
+    borderWidth: 1,
+    paddingHorizontal: theme.space[4],
+  },
+  message: { textAlign: 'center', color: theme.color.textMuted },
+  slot: { flex: 1, paddingVertical: 0 },
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: theme.font.size.title, fontWeight: '700', color: theme.color.textStrong },
   control: { minHeight: theme.layout.tapMin, justifyContent: 'center' },
