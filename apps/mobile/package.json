@@ -5,8 +5,8 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
     "test": "node --import tsx --test lib/design/*.test.mts lib/trip-ui/*.test.mts lib/trips/*.test.mts lib/flights/*.test.mts lib/places/*.test.mts lib/app-info/*.test.mts lib/auth/*.test.mts lib/navigation/*.test.mts lib/notifications/*.test.mts",
     "contrast:audit": "node --import tsx lib/design/contrast-audit-cli.ts",
     "typecheck": "tsc --noEmit",
