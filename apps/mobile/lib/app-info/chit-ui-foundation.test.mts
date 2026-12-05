@@ -137,7 +137,7 @@ test('Issue 385 core screens adopt shared shell and brand stamp primitives', () 
     'EmptyState',
     'ErrorState',
     'ScreenBackground',
-    'SecondaryButton',
+    'ScheduleAlbum',
     'SkeletonCard',
   ]) {
     assert.match(homeSource, new RegExp(expected));

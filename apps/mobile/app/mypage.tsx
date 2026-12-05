@@ -2,6 +2,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SavedMeetingsSection } from '../lib/account-ui/SavedMeetingsSection';
 import { ProfileCard, SettingRow, SettingsList } from '../lib/account-ui/AccountRows';
 import { EmptyState, ErrorState, ScreenBackground, SkeletonCard } from '../lib/design';
 import { BottomMenu } from '../lib/navigation/BottomMenu';
@@ -72,6 +73,11 @@ export default function MyPageScreen() {
 
             <MySettlementSummarySection state={settlementSummaryState} onRetry={loadSettlementSummary} />
 
+            <SettingsList title="일정 만들기">
+              <SettingRow first label="약속 만들기" onPress={() => router.push('/events/new')} />
+              <SettingRow label="여행 일정 만들기" onPress={() => router.push('/trips/new')} />
+            </SettingsList>
+            <SavedMeetingsSection />
             <MyTripsSection state={tripState} onRetry={loadTrips} />
 
             <SettingsList title="설정">
@@ -89,7 +95,7 @@ export default function MyPageScreen() {
         ) : null}
       </ScrollView>
 
-      {state.status === 'ready' ? <BottomMenu selected="my" /> : null}
+      {state.status === 'ready' ? <BottomMenu selected="my" textOnly /> : null}
     </ScreenBackground>
   );
 }

@@ -9,6 +9,7 @@ import { BOTTOM_MENU_TABS, type BottomMenuIcon, type BottomMenuTab } from './bot
 
 type BottomMenuProps = {
   selected: BottomMenuTab;
+  textOnly?: boolean;
 };
 
 const ICONS: Record<BottomMenuIcon, typeof House> = {
@@ -16,17 +17,20 @@ const ICONS: Record<BottomMenuIcon, typeof House> = {
   'user-round': UserRound,
 };
 
-export function BottomMenu({ selected }: BottomMenuProps) {
+export function BottomMenu({ selected, textOnly = false }: BottomMenuProps) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, theme.space[3]) }]}>
+    <View
+      style={[styles.container, textOnly && styles.footer, { paddingBottom: Math.max(insets.bottom, theme.space[3]) }]}
+    >
       {BOTTOM_MENU_TABS.map((tab) => {
         const focused = selected === tab.id;
         const Icon = ICONS[tab.icon];
 
         return (
           <TabButton
+            textOnly={textOnly}
             accessibilityLabel={tab.label}
             accessibilityRole="button"
             icon={({ color, size, strokeWidth }) => <Icon color={color} size={size} strokeWidth={strokeWidth} />}
@@ -52,6 +56,13 @@ export function BottomMenu({ selected }: BottomMenuProps) {
 }
 
 const styles = StyleSheet.create({
+  footer: {
+    backgroundColor: theme.color.bg,
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    justifyContent: 'space-between',
+    minHeight: theme.layout.tapMin,
+  },
   container: {
     backgroundColor: theme.color.shellElevated,
     borderTopColor: theme.color.borderDefault,
