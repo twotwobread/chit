@@ -23,6 +23,8 @@ import {
   firstEventParticipantId,
 } from '../../../lib/trips/event-ledger';
 
+import { LedgerClosePanel } from '../../../lib/trip-ui/LedgerClosePanel';
+
 export default function EventExpensesScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ eventId?: string }>();
@@ -34,6 +36,7 @@ export default function EventExpensesScreen() {
   const [amountInput, setAmountInput] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [closed, setClosed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -145,28 +148,31 @@ export default function EventExpensesScreen() {
           </View>
         </SectionCard>
 
-        <SectionCard title="지출 추가">
-          <View style={styles.formStack}>
-            <TextInput
-              accessibilityLabel="지출 제목"
-              onChangeText={setTitleInput}
-              placeholder="예: 저녁 식사"
-              placeholderTextColor={theme.color.textMuted}
-              style={styles.input}
-              value={titleInput}
-            />
-            <TextInput
-              accessibilityLabel="지출 금액"
-              keyboardType="number-pad"
-              onChangeText={setAmountInput}
-              placeholder="금액"
-              placeholderTextColor={theme.color.textMuted}
-              style={styles.input}
-              value={amountInput}
-            />
-            <PrimaryButton disabled={!canSave} label="지출 저장" loading={saving} onPress={onSave} />
-          </View>
-        </SectionCard>
+        <LedgerClosePanel eventId={eventId} onClosed={setClosed} />
+        {!closed && (
+          <SectionCard title="지출 추가">
+            <View style={styles.formStack}>
+              <TextInput
+                accessibilityLabel="지출 제목"
+                onChangeText={setTitleInput}
+                placeholder="예: 저녁 식사"
+                placeholderTextColor={theme.color.textMuted}
+                style={styles.input}
+                value={titleInput}
+              />
+              <TextInput
+                accessibilityLabel="지출 금액"
+                keyboardType="number-pad"
+                onChangeText={setAmountInput}
+                placeholder="금액"
+                placeholderTextColor={theme.color.textMuted}
+                style={styles.input}
+                value={amountInput}
+              />
+              <PrimaryButton disabled={!canSave} label="지출 저장" loading={saving} onPress={onSave} />
+            </View>
+          </SectionCard>
+        )}
 
         <SectionCard title="지출 내역">
           {viewModel.rows.length === 0 ? (

@@ -26,7 +26,17 @@ import { StickyActionFooter, useStickyActionFooterLayout } from '../../../../../
 import { styles } from '../../../../../../lib/trip-ui/QuickExpenseEntryStyles';
 import { useQuickExpenseController } from '../../../../../../lib/trip-ui/useQuickExpenseController';
 
+import { TripExpenseWriteGate } from '../../../../../../lib/trip-ui/TripExpenseWriteGate';
+
 export default function QuickExpenseScreen() {
+  return (
+    <TripExpenseWriteGate>
+      <QuickExpenseEntry />
+    </TripExpenseWriteGate>
+  );
+}
+
+function QuickExpenseEntry() {
   const {
     acceptReceiptDraft,
     amountInput,

@@ -11,9 +11,10 @@ import {
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ApiError } from '@i-um/api-contract';
+import { ApiError, EventsService, type HomeOuting } from '@i-um/api-contract';
+import { localDateString } from '../lib/trips/status';
 
-import { MobileAuthError } from '../lib/auth/client';
+import { MobileAuthError, runAuthenticatedRequest } from '../lib/auth/client';
 import { clearStoredSession, readStoredSession } from '../lib/auth/session';
 import {
   BrandStamp,
@@ -29,7 +30,7 @@ import { BottomMenu } from '../lib/navigation/BottomMenu';
 import { getRootScreenContentTopPadding } from '../lib/navigation/root-screen-layout';
 import { registerDeviceForPushNotifications } from '../lib/notifications/runtime';
 import { listMeetings } from '../lib/trips/meeting-api';
-import { getMySettlementSummary } from '../lib/trips/settlement-api';
+import { SettlementInbox } from '../lib/home-ui/SettlementInbox';
 import { listMyTrips } from '../lib/trips/trip-api';
 import {
   buildHomeRootRefreshFailureViewModel,
@@ -38,7 +39,6 @@ import {
   type HomeCurrentTripViewModel,
   type HomeRootViewModel,
   type HomeSavedMeetingViewModel,
-  type HomeSettlementTaskViewModel,
   type HomeTripCardViewModel,
   type HomeTripStatusSectionViewModel,
   type HomeViewModel,
@@ -49,6 +49,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const explicitHomeVisitRef = useRef(false);
   const pushRegistrationAttemptedRef = useRef(false);
+  const [outings, setOutings] = useState<HomeOuting[]>([]);
   const [state, setState] = useState<HomeRootViewModel>(() => buildHomeRootViewModel({ status: 'loading' }));
 
   const resolveExplicitHomeIntent = useCallback(() => {
@@ -82,15 +83,15 @@ export default function HomeScreen() {
         void registerDeviceForPushNotifications();
       }
 
-      const [tripsResponse, meetingsResponse, settlementSummary] = await Promise.all([
+      const [tripsResponse, meetingsResponse, nextOutings] = await Promise.all([
         listMyTrips(),
         listMeetings(),
-        getMySettlementSummary(),
+        runAuthenticatedRequest(() => EventsService.listMyUpcomingOutings(localDateString())),
       ]);
+      setOutings(nextOutings);
       const nextState = buildHomeRootViewModel({
         explicitHomeIntent,
         meetings: meetingsResponse.meetings,
-        settlementSummary,
         status: 'ready',
         trips: tripsResponse.trips,
       });
@@ -121,7 +122,7 @@ export default function HomeScreen() {
         contentContainerStyle={[styles.content, { paddingTop: getRootScreenContentTopPadding(insets.top) }]}
         style={styles.scroll}
       >
-        <HomeScreenContent state={state} onRetry={load} />
+        <HomeScreenContent state={state} outings={outings} onRetry={load} />
       </ScrollView>
 
       {state.showBottomMenu ? <BottomMenu selected="home" /> : null}
@@ -129,7 +130,15 @@ export default function HomeScreen() {
   );
 }
 
-function HomeScreenContent({ onRetry, state }: { onRetry: () => void; state: HomeRootViewModel }) {
+function HomeScreenContent({
+  onRetry,
+  state,
+  outings,
+}: {
+  onRetry: () => void;
+  state: HomeRootViewModel;
+  outings: HomeOuting[];
+}) {
   if (state.status === 'loading') {
     return (
       <>
@@ -162,7 +171,7 @@ function HomeScreenContent({ onRetry, state }: { onRetry: () => void; state: Hom
     return (
       <>
         <HomeHeader />
-        <HomeContent viewModel={state.home} />
+        <HomeContent viewModel={state.home} outings={outings} />
       </>
     );
   }
@@ -184,14 +193,17 @@ function HomeHeader() {
   );
 }
 
-function HomeContent({ viewModel }: { viewModel: HomeViewModel }) {
-  if (viewModel.isEmpty) {
+function HomeContent({ viewModel, outings }: { viewModel: HomeViewModel; outings: HomeOuting[] }) {
+  if (viewModel.isEmpty && !outings.length) {
     return (
-      <EmptyState
-        action={{ label: '약속 만들기', onPress: () => router.push('/events/new'), variant: 'primary' }}
-        body="약속이나 여행 일정을 만들면 장부와 정산까지 함께 이어져요."
-        title="아직 일정이나 모임이 없어요."
-      />
+      <>
+        <EmptyState
+          action={{ label: '약속 만들기', onPress: () => router.push('/events/new'), variant: 'primary' }}
+          body="약속이나 여행 일정을 만들면 장부와 정산까지 함께 이어져요."
+          title="아직 일정이나 모임이 없어요."
+        />
+        <SettlementInbox />
+      </>
     );
   }
 
@@ -202,13 +214,40 @@ function HomeContent({ viewModel }: { viewModel: HomeViewModel }) {
     <View style={styles.homeBody}>
       <HomeSection title="다가오는 일정">
         {viewModel.ongoingTrips.length > 0 ? <OngoingTripCarousel trips={viewModel.ongoingTrips} /> : null}
-        <TripSections sections={upcomingSections} showTitles={false} />
-        {!viewModel.hasVisibleTrips ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.space[3] }}>
+          {[
+            ...upcomingSections.flatMap((section) =>
+              section.trips.map((trip) => ({
+                id: trip.id,
+                date: trip.startDate,
+                card: <TripRow first section={section} trip={trip} />,
+              })),
+            ),
+            ...outings.map((e) => ({
+              id: e.id,
+              date: e.startDate,
+              card: (
+                <UpcomingTripRow
+                  name={e.title}
+                  dateLabel={[e.startDate, e.startTime].filter(Boolean).join(' · ')}
+                  onPress={() => router.push(`/events/${e.id}`)}
+                />
+              ),
+            })),
+          ]
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .map((item) => (
+              <View key={item.id} style={{ width: 280 }}>
+                {item.card}
+              </View>
+            ))}
+        </ScrollView>
+        {!viewModel.ongoingTrips.length && !upcomingSections.length && !outings.length ? (
           <HomeInfoCard body="새 일정을 만들거나 초대를 받으면 여기에 보여요." title="다가오는 일정이 없어요." />
         ) : null}
       </HomeSection>
 
-      <SettlementTasksSection tasks={viewModel.settlementTasks} />
+      <SettlementInbox />
       <SavedMeetingsSection meetings={viewModel.savedMeetings} />
 
       {pastSections.length > 0 ? (
@@ -238,46 +277,6 @@ function HomeInfoCard({ body, title }: { body: string; title: string }) {
       <Text style={styles.infoTitle}>{title}</Text>
       <Text style={styles.infoBody}>{body}</Text>
     </View>
-  );
-}
-
-function SettlementTasksSection({ tasks }: { tasks: HomeSettlementTaskViewModel[] }) {
-  return (
-    <HomeSection title="정산할 일">
-      {tasks.length === 0 ? (
-        <HomeInfoCard body="보내거나 받을 금액이 있는 일정이 생기면 알려드릴게요." title="정산할 일이 없어요." />
-      ) : (
-        <View style={styles.tripList}>
-          {tasks.map((task, index) => (
-            <Pressable
-              accessibilityRole="button"
-              key={task.tripId}
-              onPress={() => router.push(task.route)}
-              style={({ pressed }) => [
-                styles.settlementRow,
-                index === 0 ? null : styles.rowDivider,
-                pressed ? styles.pressed : null,
-              ]}
-            >
-              <View style={styles.rowBody}>
-                <Text numberOfLines={2} style={styles.rowTitle}>
-                  {task.tripName}
-                </Text>
-                <Text style={styles.rowMeta}>{task.dateRangeLabel}</Text>
-                <View style={styles.rowMetaWrap}>
-                  {task.summaryLabels.map((label) => (
-                    <Text key={label} style={styles.rowMetaLabel}>
-                      {label}
-                    </Text>
-                  ))}
-                </View>
-              </View>
-              <Text style={styles.rowAction}>정산 보기</Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
-    </HomeSection>
   );
 }
 
