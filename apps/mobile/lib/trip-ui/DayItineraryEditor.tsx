@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import type { TripDay, TripDefaultTravelMode, TripDestination } from '@i-um/api-contract';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
@@ -91,7 +91,14 @@ export function DayItineraryEditor({
   const [travelModeSaving, setTravelModeSaving] = useState(false);
   const [travelModeFeedback, setTravelModeFeedback] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
-  const addFabLayout = buildTripRootFabLayout({ bottomInset: insets.bottom, rightInset: insets.right });
+  // TripTabBar already reserves the bottom safe area below this screen.
+  const addFabLayout = buildTripRootFabLayout({ rightInset: insets.right });
+  const viewportRef = useRef<View>(null);
+  const viewportTop = useRef(0);
+  const measureViewport = () =>
+    viewportRef.current?.measureInWindow((_x, y) => {
+      viewportTop.current = y;
+    });
   const canMovePlaces = Boolean(date && tripDays.some((day) => day.id !== date));
   const showAddFab = shouldShowTripRootFab({
     hasAction: true,
@@ -108,18 +115,10 @@ export function DayItineraryEditor({
 
   return (
     <ScreenBackground style={styles.root}>
-      <KeyboardAwareFormScrollView
-        ref={scrollViewRef}
+      <View
+        style={styles.page}
         accessibilityElementsHidden={isDeleteModalVisible}
-        contentContainerStyle={styles.scrollContent}
         importantForAccessibility={isDeleteModalVisible ? 'no-hide-descendants' : 'auto'}
-        keyboardExtraBottomSpacing={fabScrollExtraBottomSpacing}
-        onContentSizeChange={updateScrollContentSize}
-        onLayout={updateScrollLayout}
-        onScroll={updateScrollOffset}
-        scrollEnabled={!isReorderDragging}
-        scrollEventThrottle={16}
-        style={styles.scroll}
       >
         {headerContent ? <View style={styles.headerContent}>{headerContent}</View> : null}
 
@@ -161,6 +160,30 @@ export function DayItineraryEditor({
               />
             ) : null}
             <DayItineraryContent
+              renderScrollBody={(body) => (
+                <View
+                  ref={viewportRef}
+                  collapsable={false}
+                  style={styles.scroll}
+                  onLayout={(event) => {
+                    updateScrollLayout(event);
+                    measureViewport();
+                  }}
+                >
+                  <KeyboardAwareFormScrollView
+                    ref={scrollViewRef}
+                    contentContainerStyle={styles.scrollContent}
+                    keyboardExtraBottomSpacing={fabScrollExtraBottomSpacing}
+                    onContentSizeChange={updateScrollContentSize}
+                    onScroll={updateScrollOffset}
+                    scrollEnabled={!isReorderDragging}
+                    scrollEventThrottle={16}
+                    style={styles.scroll}
+                  >
+                    {body}
+                  </KeyboardAwareFormScrollView>
+                </View>
+              )}
               canMovePlaces={canMovePlaces}
               editState={editState}
               focusRequest={contentFocusRequest}
@@ -179,8 +202,11 @@ export function DayItineraryEditor({
               onClearCurrentLodging={() => void submitClearCurrentLodging()}
               onMoveReorderItem={moveReorderItem}
               onOpenMap={(item) => void openPlaceMap(item)}
-              onReorderDragActiveChange={setReorderDragActive}
-              onReorderDragMove={requestReorderAutoScroll}
+              onReorderDragActiveChange={(active) => {
+                if (active) measureViewport();
+                setReorderDragActive(active);
+              }}
+              onReorderDragMove={(windowY) => requestReorderAutoScroll(windowY - viewportTop.current)}
               onOpenLodgingSearchRegister={openLodgingSearchRegister}
               onSaveReorder={() => void submitReorder()}
               onSelectLodgingPlace={(option) => void submitSelectLodgingPlace(option)}
@@ -229,12 +255,13 @@ export function DayItineraryEditor({
             </Pressable>
           </View>
         ) : null}
-      </KeyboardAwareFormScrollView>
+      </View>
       {showAddFab ? (
         <TripRootFab
           accessibilityHint="장소 검색으로 일정 추가를 시작합니다."
           accessibilityLabel="일정 추가"
           layout={addFabLayout.fab}
+          tone="coral"
           onPress={addPlace}
         />
       ) : null}

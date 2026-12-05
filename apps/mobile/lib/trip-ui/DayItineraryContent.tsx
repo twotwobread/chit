@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, findNodeHandle, Text, View } from 'react-native';
 import { ArrowRight, Trash2 } from 'lucide-react-native';
 
@@ -55,6 +55,7 @@ import { ItineraryTimeline, type ItineraryTimelineItem } from './ItineraryTimeli
 import { RouteMap } from './RouteMap';
 
 export function DayItineraryContent({
+  renderScrollBody,
   canMovePlaces,
   editState,
   focusRequest,
@@ -92,6 +93,7 @@ export function DayItineraryContent({
   sharedUpdateReloadDisabled,
   viewModel,
 }: {
+  renderScrollBody: (body: ReactNode) => ReactNode;
   canMovePlaces: boolean;
   editState: { status: 'idle' } | EditPlacePanelState;
   focusRequest: DayItineraryContentFocusRequest | null;
@@ -333,55 +335,53 @@ export function DayItineraryContent({
 
   return (
     <View style={styles.planner}>
-      {viewModel.status === 'empty' ? (
-        <View
-          ref={emptyStateRef}
-          accessible
-          accessibilityLabel={`${ITINERARY_TAB_EMPTY_TITLE}. ${ITINERARY_TAB_EMPTY_HELPER}`}
-        >
-          <ItineraryTimeline
-            emptyHelper={ITINERARY_TAB_EMPTY_HELPER}
-            emptyTitle={ITINERARY_TAB_EMPTY_TITLE}
-            items={timelineItems}
-          />
+      <View style={styles.placeListHeader}>
+        <View style={styles.plannerTitle}>
+          <Text style={styles.sectionTitle}>{viewModel.formattedDate || '일정 목록'}</Text>
+          <Text style={styles.detailSheetMeta}>장소 {timelineItems.length}곳</Text>
         </View>
-      ) : null}
-
-      {viewModel.status === 'success' ? (
-        <View style={styles.placeList}>
-          <View style={styles.placeListHeader}>
-            <Text style={styles.sectionTitle}>일정 목록</Text>
-            {isReorderMode ? (
-              <View style={styles.placeListHeaderActions}>
-                <InlineAction
-                  disabled={reorderState.status === 'saving'}
-                  label="취소"
-                  onPress={onExitReorderMode}
-                  style={styles.headerActionButton}
-                />
-                <InlineAction
-                  disabled={reorderSubmitState?.disabled ?? true}
-                  label={reorderSubmitState?.label ?? '저장'}
-                  leading={
-                    reorderState.status === 'saving' ? (
-                      <ActivityIndicator color={theme.color.onActionPrimary} size="small" />
-                    ) : undefined
-                  }
-                  onPress={onSaveReorder}
-                  style={styles.headerActionButton}
-                  tone="primary"
-                />
-              </View>
-            ) : reorderAction.status === 'enabled' ? (
-              <InlineAction
-                label={reorderAction.label}
-                onPress={onEnterReorderMode}
-                style={styles.headerActionButton}
-              />
-            ) : null}
+        {isReorderMode ? (
+          <View style={styles.placeListHeaderActions}>
+            <InlineAction
+              disabled={reorderState.status === 'saving'}
+              label="취소"
+              onPress={onExitReorderMode}
+              style={styles.headerActionButton}
+            />
+            <InlineAction
+              disabled={reorderSubmitState?.disabled ?? true}
+              label={reorderSubmitState?.label ?? '저장'}
+              leading={
+                reorderState.status === 'saving' ? (
+                  <ActivityIndicator color={theme.color.onActionPrimary} size="small" />
+                ) : undefined
+              }
+              onPress={onSaveReorder}
+              style={styles.headerActionButton}
+              tone="primary"
+            />
           </View>
+        ) : reorderAction.status === 'enabled' ? (
+          <InlineAction label={reorderAction.label} onPress={onEnterReorderMode} style={styles.headerActionButton} />
+        ) : null}
+      </View>
 
-          {isReorderMode ? (
+      {renderScrollBody(
+        <>
+          {viewModel.status === 'empty' ? (
+            <View
+              style={styles.emptyBody}
+              ref={emptyStateRef}
+              accessible
+              accessibilityLabel={`${ITINERARY_TAB_EMPTY_TITLE}. ${ITINERARY_TAB_EMPTY_HELPER}`}
+            >
+              <ItineraryTimeline
+                emptyHelper={ITINERARY_TAB_EMPTY_HELPER}
+                emptyTitle={ITINERARY_TAB_EMPTY_TITLE}
+                items={timelineItems}
+              />
+            </View>
+          ) : isReorderMode ? (
             <ReorderPlaceList
               draft={reorderState.draft}
               getScrollOffsetY={getReorderScrollOffsetY}
@@ -411,78 +411,77 @@ export function DayItineraryContent({
               swipeActionWidth={canMovePlaces ? 116 : undefined}
             />
           )}
-        </View>
-      ) : null}
 
-      <DayLodgingPanel
-        highlighted={isLodgingSummaryHighlighted}
-        isSheetVisible={isLodgingSheetVisible}
-        lodgingState={lodgingState}
-        onCancelPicker={onCancelLodgingPicker}
-        onClear={onClearCurrentLodging}
-        onCloseSheet={closeLodgingSheet}
-        onCopyAddress={copyCurrentLodgingAddress}
-        onOpenSearchRegister={openLodgingSearchRegisterFromSheet}
-        onOpenSheet={openLodgingSheet}
-        onSummaryRef={(node) => {
-          lodgingSummaryRef.current = node;
-        }}
-        onSelectPlace={onSelectLodgingPlace}
-        pickerState={lodgingPickerState}
-        viewModel={buildDayLodgingPanel(viewModel.lodgingPlace)}
-      />
-      <View style={styles.actionGroup}>
-        {sharedUpdateBanner ? (
-          <View style={styles.sharedUpdateNotice}>
-            <Text style={styles.message}>{sharedUpdateBanner.message}</Text>
-            <InlineAction
-              disabled={sharedUpdateReloadDisabled}
-              label={sharedUpdateBanner.actionLabel}
-              onPress={onReloadSharedUpdate}
-            />
-          </View>
-        ) : null}
-
-        {mapActionFeedback && sheetMode.kind === 'closed' ? (
-          <View style={mapActionFeedback.kind === 'error' ? styles.errorBox : styles.reorderNotice}>
-            <Text style={styles.message}>{mapActionFeedback.message}</Text>
-          </View>
-        ) : null}
-
-        {lodgingState.status === 'error' ? (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorTitle}>{lodgingState.error.title}</Text>
-            <Text style={styles.message}>{lodgingState.error.helper}</Text>
-          </View>
-        ) : null}
-
-        {moveFeedback ? (
-          <View style={styles.reorderNotice}>
-            <Text style={styles.message}>{moveFeedback}</Text>
-          </View>
-        ) : null}
-
-        {reorderFeedback ? (
-          <View style={styles.reorderNotice}>
-            <Text style={styles.message}>{reorderFeedback}</Text>
-          </View>
-        ) : null}
-
-        {isReorderMode ? (
-          <>
-            <View style={styles.reorderNotice}>
-              <Text style={styles.message}>{reorderState.draft.helper}</Text>
-            </View>
-            {reorderState.error ? (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorTitle}>{reorderState.error.title}</Text>
-                <Text style={styles.message}>{reorderState.error.helper}</Text>
+          <DayLodgingPanel
+            highlighted={isLodgingSummaryHighlighted}
+            isSheetVisible={isLodgingSheetVisible}
+            lodgingState={lodgingState}
+            onCancelPicker={onCancelLodgingPicker}
+            onClear={onClearCurrentLodging}
+            onCloseSheet={closeLodgingSheet}
+            onCopyAddress={copyCurrentLodgingAddress}
+            onOpenSearchRegister={openLodgingSearchRegisterFromSheet}
+            onOpenSheet={openLodgingSheet}
+            onSummaryRef={(node) => {
+              lodgingSummaryRef.current = node;
+            }}
+            onSelectPlace={onSelectLodgingPlace}
+            pickerState={lodgingPickerState}
+            viewModel={buildDayLodgingPanel(viewModel.lodgingPlace)}
+          />
+          <View style={styles.actionGroup}>
+            {sharedUpdateBanner ? (
+              <View style={styles.sharedUpdateNotice}>
+                <Text style={styles.message}>{sharedUpdateBanner.message}</Text>
+                <InlineAction
+                  disabled={sharedUpdateReloadDisabled}
+                  label={sharedUpdateBanner.actionLabel}
+                  onPress={onReloadSharedUpdate}
+                />
               </View>
             ) : null}
-          </>
-        ) : null}
-      </View>
 
+            {mapActionFeedback && sheetMode.kind === 'closed' ? (
+              <View style={mapActionFeedback.kind === 'error' ? styles.errorBox : styles.reorderNotice}>
+                <Text style={styles.message}>{mapActionFeedback.message}</Text>
+              </View>
+            ) : null}
+
+            {lodgingState.status === 'error' ? (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorTitle}>{lodgingState.error.title}</Text>
+                <Text style={styles.message}>{lodgingState.error.helper}</Text>
+              </View>
+            ) : null}
+
+            {moveFeedback ? (
+              <View style={styles.reorderNotice}>
+                <Text style={styles.message}>{moveFeedback}</Text>
+              </View>
+            ) : null}
+
+            {reorderFeedback ? (
+              <View style={styles.reorderNotice}>
+                <Text style={styles.message}>{reorderFeedback}</Text>
+              </View>
+            ) : null}
+
+            {isReorderMode ? (
+              <>
+                <View style={styles.reorderNotice}>
+                  <Text style={styles.message}>{reorderState.draft.helper}</Text>
+                </View>
+                {reorderState.error ? (
+                  <View style={styles.errorBox}>
+                    <Text style={styles.errorTitle}>{reorderState.error.title}</Text>
+                    <Text style={styles.message}>{reorderState.error.helper}</Text>
+                  </View>
+                ) : null}
+              </>
+            ) : null}
+          </View>
+        </>,
+      )}
       <DayItineraryMoveTargetSheet moveState={moveState} onCancel={onCancelMove} onSelectTarget={onSelectMoveTarget} />
 
       <DayItineraryItemSheet

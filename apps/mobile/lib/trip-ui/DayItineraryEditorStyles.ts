@@ -7,20 +7,24 @@ export const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  scroll: {
-    flex: 1,
-  },
+  page: { flex: 1, paddingHorizontal: theme.space[4], paddingTop: theme.space[4] },
+  scroll: { flex: 1, minHeight: 0 },
   scrollContent: {
-    alignItems: 'center',
     flexGrow: 1,
-    justifyContent: 'flex-start',
-    padding: theme.space[4],
+    gap: theme.space[3],
   },
   planner: {
-    width: '100%',
+    flex: 1,
+    minHeight: 0,
     backgroundColor: theme.color.surface,
-    gap: theme.layout.gapCard,
+    borderColor: theme.color.borderSubtle,
+    borderWidth: 1,
+    borderTopLeftRadius: theme.radius.lg,
+    borderTopRightRadius: theme.radius.lg,
+    overflow: 'hidden',
   },
+  emptyBody: { flexGrow: 1, justifyContent: 'center' },
+  plannerTitle: { flex: 1 },
   header: {
     width: '100%',
     maxWidth: theme.layout.cardMaxW,
@@ -173,10 +177,12 @@ export const styles = StyleSheet.create({
     fontFamily: theme.font.family.regular,
     fontSize: theme.font.size.body,
   },
-  placeList: {
-    gap: theme.space[3],
-  },
   placeListHeader: {
+    minHeight: theme.layout.controlHLg,
+    paddingHorizontal: theme.space[4],
+    paddingVertical: theme.space[3],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.color.borderDefault,
     alignItems: 'center',
     flexDirection: 'row',
     gap: theme.space[3],
