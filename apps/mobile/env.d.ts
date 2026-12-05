@@ -6,6 +6,7 @@ declare const process: {
     EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY?: string;
     EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY?: string;
     EAS_BUILD_PLATFORM?: string;
+    GOOGLE_MAPS_IOS_USE_ANDROID_KEY?: string;
     EXPO_PUBLIC_INVITE_LINK_HOST?: string;
     EXPO_PUBLIC_RECEIPT_OCR_MODE?: string;
     EAS_BUILD_PROFILE?: string;

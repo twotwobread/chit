@@ -9,7 +9,7 @@
 
 ## Decision
 
-사용자 승인에 따라 검색 지도와 경로/일정 지도 모두 `PROVIDER_GOOGLE`을 명시합니다. iOS 전용 공개 SDK 키를 별도로 주입하며, 서버용 키나 Android용 키로 대체하지 않습니다. 외부 지도/길찾기 provider 선택은 변경하지 않습니다.
+사용자 승인에 따라 검색 지도와 경로/일정 지도 모두 `PROVIDER_GOOGLE`을 명시합니다. 기본적으로 iOS 전용 공개 SDK 키를 우선 주입하고 서버 키로 대체하지 않습니다. 후속 사용자 요청(기존 Android 변수의 키에 iOS API 권한도 있음)에 따라 `GOOGLE_MAPS_IOS_USE_ANDROID_KEY=true`인 빌드만 iOS 전용 키 누락 시 Android 변수의 SDK 키를 재사용하도록 허용합니다. 현재 EAS preview는 이 명시적 공유 모드를 사용합니다. API 허용과 애플리케이션 제한은 별개이며, Android 앱 제한이 걸린 키는 iOS에서 동작하지 않으므로 기기 확인이 필요합니다. 외부 지도/길찾기 provider 선택은 변경하지 않습니다.
 
 ## Consequences
 

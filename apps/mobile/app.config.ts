@@ -4,7 +4,10 @@ import appJson from './app.json' with { type: 'json' };
 
 const kakaoNativeAppKey = process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY?.trim();
 const googleMapsAndroidApiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY?.trim();
-const googleMapsIosApiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY?.trim();
+// Sharing is opt-in: API enablement alone does not make Android application restrictions valid on iOS.
+const googleMapsIosApiKey =
+  process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY?.trim() ||
+  (process.env.GOOGLE_MAPS_IOS_USE_ANDROID_KEY === 'true' ? googleMapsAndroidApiKey : undefined);
 const inviteLinkHost = process.env.EXPO_PUBLIC_INVITE_LINK_HOST?.trim();
 const usesRealProviderAuth = process.env.EXPO_PUBLIC_AUTH_DEV_MODE !== 'true';
 const isPreviewBuild = process.env.EAS_BUILD_PROFILE === 'preview';

@@ -404,8 +404,9 @@ Apple login은 iOS에서 `expo-apple-authentication`을 사용합니다. Kakao l
 
 앱 내 장소 검색 지도와 일정 지도는 모두 Google Maps를 사용합니다. 외부 지도 열기/길찾기의 네이버·Google 선택은 유지합니다.
 
-- Android는 `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY`, iOS는 별도의 `EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY`를 빌드 환경에 설정합니다. 서버 Places/Routes 키를 재사용하지 않습니다.
-- iOS 키에는 **Maps SDK for iOS** API 제한과 앱의 iOS bundle identifier 제한을 적용합니다. Expo `ios.config.googleMapsApiKey`로 네이티브 SDK에 주입됩니다. EAS 환경 동기화도 새 키를 지원하며, iOS EAS 빌드에서 키가 누락되면 값 노출 없이 실패합니다.
+- Android는 `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY`, iOS는 `EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY`를 우선 사용합니다. 기본 권장은 플랫폼별 SDK 키 분리이며 서버 Places/Routes 키는 재사용하지 않습니다.
+- 사용자 확인에 따라 현재 EAS `preview` 프로필은 `GOOGLE_MAPS_IOS_USE_ANDROID_KEY=true`로 명시적 공유 모드를 사용합니다. iOS 전용 변수가 없을 때만 Android 변수의 SDK 키를 사용하며 키 값은 저장소에 넣지 않습니다. 이 플래그는 일반 모바일 공개 설정 로더의 허용 키가 아닙니다. **Maps SDK for iOS API 허용과 앱 제한은 별개**이므로 Android 앱으로 제한된 키는 iOS에서 사용할 수 없습니다. 키 제한을 자동 완화하지 않으며, iOS 지도 로드 실패 시 전용 iOS 키를 등록해야 합니다.
+- iOS 키에는 **Maps SDK for iOS** API 제한과 앱의 iOS bundle identifier 제한을 적용합니다. Expo `ios.config.googleMapsApiKey`로 네이티브 SDK에 주입됩니다. EAS 환경 동기화도 새 키를 지원하며, iOS EAS 빌드에서 전용 키와 명시적으로 허용된 공유 키 모두 없으면 값 노출 없이 실패합니다.
 - iOS provider 전환과 SDK 키 변경은 **새 development/internal 네이티브 빌드 설치**가 필요합니다. Metro 재시작·OTA 업데이트·Expo Go만으로 검증할 수 없습니다. macOS 로컬 네이티브 빌드에서도 키를 명시적으로 준비해야 합니다.
 - 기기에서 기본 지도 가게 탭 → 상세/일정 추가, 지도 이동 → 검색, 일정 상세 → 앱 내 지도 보기, 일정 길게 누르기 → 순서 변경 → 저장/취소를 확인합니다. 길게 누르면 편집 모드가 열리고, 이후 핸들을 드래그합니다. 좌표가 없는 일정은 외부 지도 검색 안내를 표시합니다.
 - 이 변경의 Android/iOS 실기기·네이티브 빌드 검증은 아직 수행하지 않았습니다. 실제 키 설정·API 활성화·EAS 동기화·배포는 별도 승인/사용자 작업입니다.
