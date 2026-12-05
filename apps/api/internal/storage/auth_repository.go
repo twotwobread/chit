@@ -256,6 +256,9 @@ func (s *Store) DeleteAccount(ctx context.Context, userID string, now time.Time)
 	if err := qtx.TransferOwnedSharedEventsForAccountDeletion(ctx, db.TransferOwnedSharedEventsForAccountDeletionParams{Column1: userUUID, UpdatedAt: deletedAt}); err != nil {
 		return err
 	}
+	if err := qtx.AnonymizeClosedRequestNames(ctx, userUUID); err != nil {
+		return err
+	}
 	if err := qtx.AnonymizeTripParticipantsByUserID(ctx, userUUID); err != nil {
 		return err
 	}

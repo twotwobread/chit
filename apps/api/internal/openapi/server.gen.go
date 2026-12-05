@@ -1173,8 +1173,29 @@ type HealthResponse struct {
 // HealthResponseStatus defines model for HealthResponse.Status.
 type HealthResponseStatus string
 
+// HomeOuting defines model for HomeOuting.
+type HomeOuting struct {
+	Id        string `json:"id"`
+	StartDate string `json:"startDate"`
+	StartTime string `json:"startTime"`
+	Title     string `json:"title"`
+}
+
 // InviteScope defines model for InviteScope.
 type InviteScope string
+
+// LedgerClosePreview defines model for LedgerClosePreview.
+type LedgerClosePreview struct {
+	CanClose  bool   `json:"canClose"`
+	Closed    bool   `json:"closed"`
+	Revision  string `json:"revision"`
+	Transfers []struct {
+		AmountMinor int64  `json:"amountMinor"`
+		Currency    string `json:"currency"`
+		Receiver    string `json:"receiver"`
+		Sender      string `json:"sender"`
+	} `json:"transfers"`
+}
 
 // LinkedIdentity defines model for LinkedIdentity.
 type LinkedIdentity struct {
@@ -1454,6 +1475,16 @@ type OpenMyFlightBoardingPassResponse struct {
 
 	// Url Short-lived signed URL. Clients must not persist it.
 	Url string `json:"url"`
+}
+
+// PersonalSettlementRequest defines model for PersonalSettlementRequest.
+type PersonalSettlementRequest struct {
+	AmountMinor int64  `json:"amountMinor"`
+	Counterpart string `json:"counterpart"`
+	Currency    string `json:"currency"`
+	EventId     string `json:"eventId"`
+	Id          string `json:"id"`
+	Sending     bool   `json:"sending"`
 }
 
 // PlaceScheduleItemDetails defines model for PlaceScheduleItemDetails.
@@ -1740,8 +1771,11 @@ type Trip struct {
 	EndDate           openapi_types.Date    `json:"endDate"`
 
 	// EventContext Meeting/event identity for this trip. Null only for compatibility while backfill migrations roll forward.
-	EventContext *TripEventContext  `json:"eventContext"`
-	Id           string             `json:"id"`
+	EventContext *TripEventContext `json:"eventContext"`
+	Id           string            `json:"id"`
+
+	// LedgerClosed Present on trip detail reads. A closed ledger cannot accept any expense mutation.
+	LedgerClosed *bool              `json:"ledgerClosed,omitempty"`
 	Name         string             `json:"name"`
 	StartDate    openapi_types.Date `json:"startDate"`
 	UpdatedAt    time.Time          `json:"updatedAt"`
@@ -2067,10 +2101,21 @@ type SearchDestinationsParams struct {
 	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// CloseLedgerJSONBody defines parameters for CloseLedger.
+type CloseLedgerJSONBody struct {
+	Revision string `json:"revision"`
+}
+
 // ListNotificationsParams defines parameters for ListNotifications.
 type ListNotificationsParams struct {
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListMyUpcomingOutingsParams defines parameters for ListMyUpcomingOutings.
+type ListMyUpcomingOutingsParams struct {
+	// Today Local calendar date in YYYY-MM-DD format.
+	Today string `form:"today" json:"today"`
 }
 
 // GetGooglePlacePhotoParams defines parameters for GetGooglePlacePhoto.
@@ -2134,6 +2179,9 @@ type CreateEventExpenseJSONRequestBody = CreateEventExpenseRequest
 
 // UpdateEventExpenseJSONRequestBody defines body for UpdateEventExpense for application/json ContentType.
 type UpdateEventExpenseJSONRequestBody = UpdateEventExpenseRequest
+
+// CloseLedgerJSONRequestBody defines body for CloseLedger for application/json ContentType.
+type CloseLedgerJSONRequestBody CloseLedgerJSONBody
 
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UpdateMeRequest
@@ -2260,6 +2308,12 @@ type ServerInterface interface {
 	// Update an event expense
 	// (PUT /events/{eventId}/expenses/{expenseId})
 	UpdateEventExpense(w http.ResponseWriter, r *http.Request, eventId string, expenseId string)
+
+	// (GET /events/{eventId}/ledger-close)
+	PreviewLedgerClose(w http.ResponseWriter, r *http.Request, eventId string)
+
+	// (POST /events/{eventId}/ledger-close)
+	CloseLedger(w http.ResponseWriter, r *http.Request, eventId string)
 	// Get event settlement
 	// (GET /events/{eventId}/settlement)
 	GetEventSettlement(w http.ResponseWriter, r *http.Request, eventId string)
@@ -2290,9 +2344,15 @@ type ServerInterface interface {
 	// Revoke the current installation push token
 	// (DELETE /me/push-tokens/{installationId})
 	RevokePushToken(w http.ResponseWriter, r *http.Request, installationId string)
+
+	// (GET /me/settlement-requests)
+	ListMySettlementRequests(w http.ResponseWriter, r *http.Request)
 	// Return current user's settlement summary
 	// (GET /me/settlement-summary)
 	GetMySettlementSummary(w http.ResponseWriter, r *http.Request)
+
+	// (GET /me/upcoming-outings)
+	ListMyUpcomingOutings(w http.ResponseWriter, r *http.Request, params ListMyUpcomingOutingsParams)
 	// List my saved meetings
 	// (GET /meetings)
 	ListMeetings(w http.ResponseWriter, r *http.Request)
@@ -2578,6 +2638,16 @@ func (_ Unimplemented) UpdateEventExpense(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /events/{eventId}/ledger-close)
+func (_ Unimplemented) PreviewLedgerClose(w http.ResponseWriter, r *http.Request, eventId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /events/{eventId}/ledger-close)
+func (_ Unimplemented) CloseLedger(w http.ResponseWriter, r *http.Request, eventId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // Get event settlement
 // (GET /events/{eventId}/settlement)
 func (_ Unimplemented) GetEventSettlement(w http.ResponseWriter, r *http.Request, eventId string) {
@@ -2638,9 +2708,19 @@ func (_ Unimplemented) RevokePushToken(w http.ResponseWriter, r *http.Request, i
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /me/settlement-requests)
+func (_ Unimplemented) ListMySettlementRequests(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // Return current user's settlement summary
 // (GET /me/settlement-summary)
 func (_ Unimplemented) GetMySettlementSummary(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /me/upcoming-outings)
+func (_ Unimplemented) ListMyUpcomingOutings(w http.ResponseWriter, r *http.Request, params ListMyUpcomingOutingsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3424,6 +3504,68 @@ func (siw *ServerInterfaceWrapper) UpdateEventExpense(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewLedgerClose operation middleware
+func (siw *ServerInterfaceWrapper) PreviewLedgerClose(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "eventId" -------------
+	var eventId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "eventId", chi.URLParam(r, "eventId"), &eventId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "eventId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewLedgerClose(w, r, eventId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CloseLedger operation middleware
+func (siw *ServerInterfaceWrapper) CloseLedger(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "eventId" -------------
+	var eventId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "eventId", chi.URLParam(r, "eventId"), &eventId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "eventId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CloseLedger(w, r, eventId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEventSettlement operation middleware
 func (siw *ServerInterfaceWrapper) GetEventSettlement(w http.ResponseWriter, r *http.Request) {
 
@@ -3683,6 +3825,26 @@ func (siw *ServerInterfaceWrapper) RevokePushToken(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListMySettlementRequests operation middleware
+func (siw *ServerInterfaceWrapper) ListMySettlementRequests(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMySettlementRequests(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMySettlementSummary operation middleware
 func (siw *ServerInterfaceWrapper) GetMySettlementSummary(w http.ResponseWriter, r *http.Request) {
 
@@ -3694,6 +3856,46 @@ func (siw *ServerInterfaceWrapper) GetMySettlementSummary(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMySettlementSummary(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyUpcomingOutings operation middleware
+func (siw *ServerInterfaceWrapper) ListMyUpcomingOutings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyUpcomingOutingsParams
+
+	// ------------- Required query parameter "today" -------------
+
+	if paramValue := r.URL.Query().Get("today"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "today"})
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "today", r.URL.Query(), &params.Today)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "today", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyUpcomingOutings(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6421,6 +6623,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/events/{eventId}/expenses/{expenseId}", wrapper.UpdateEventExpense)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/events/{eventId}/ledger-close", wrapper.PreviewLedgerClose)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/events/{eventId}/ledger-close", wrapper.CloseLedger)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/events/{eventId}/settlement", wrapper.GetEventSettlement)
 	})
 	r.Group(func(r chi.Router) {
@@ -6451,7 +6659,13 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Delete(options.BaseURL+"/me/push-tokens/{installationId}", wrapper.RevokePushToken)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/settlement-requests", wrapper.ListMySettlementRequests)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/settlement-summary", wrapper.GetMySettlementSummary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/upcoming-outings", wrapper.ListMyUpcomingOutings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/meetings", wrapper.ListMeetings)

@@ -482,6 +482,7 @@ type AcceptTripInviteRecord struct {
 }
 
 type Trip struct {
+	LedgerClosed      *bool
 	ID                string
 	Name              string
 	StartDate         string

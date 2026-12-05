@@ -1038,6 +1038,7 @@ func promotedMeetingToOpenAPI(value trip.PromotedMeeting) openapi.Meeting {
 
 func tripToOpenAPI(value trip.Trip) openapi.Trip {
 	return openapi.Trip{
+		LedgerClosed:      value.LedgerClosed,
 		Id:                value.ID,
 		Name:              value.Name,
 		StartDate:         dateToOpenAPI(value.StartDate),

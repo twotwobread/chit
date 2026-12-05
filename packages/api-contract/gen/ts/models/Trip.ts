@@ -20,5 +20,9 @@ export type Trip = {
      * Meeting/event identity for this trip. Null only for compatibility while backfill migrations roll forward.
      */
     eventContext: TripEventContext | null;
+    /**
+     * Present on trip detail reads. A closed ledger cannot accept any expense mutation.
+     */
+    ledgerClosed?: boolean;
     destinations: Array<TripDestination>;
 };

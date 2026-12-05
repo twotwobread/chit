@@ -735,6 +735,71 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /events/{eventId}/ledger-close:
+    parameters:
+      - {name: eventId, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: previewLedgerClose
+      tags: [Events]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Creator permission, closed state and confirmation preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LedgerClosePreview'}
+        '404': {description: Event unavailable to this user.}
+        '409': {description: Settlement cannot be calculated.}
+        '401': {description: Unauthorized.}
+    post:
+      operationId: closeLedger
+      tags: [Events]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision]
+              properties:
+                revision: {type: string}
+      responses:
+        '204': {description: Ledger closed. Repeating a successful close creates no additional requests.}
+        '409': {description: Preview changed or cannot be finalized.}
+        '403': {description: Only the creator can close the ledger.}
+        default: {description: Authentication or validation error.}
+  /me/upcoming-outings:
+    get:
+      operationId: listMyUpcomingOutings
+      tags: [Events]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: today, in: query, required: true, schema: {type: string}, description: Local calendar date in YYYY-MM-DD format.}
+      responses:
+        '200':
+          description: Upcoming outings where the caller is an event participant, including one-off events.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/HomeOuting'}
+        '401': {description: Unauthorized.}
+        '400': {description: Invalid date.}
+  /me/settlement-requests:
+    get:
+      operationId: listMySettlementRequests
+      tags: [Events]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Immutable requests involving the authenticated user, newest closures first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/PersonalSettlementRequest'}
+        '401': {description: Unauthorized.}
   /events/{eventId}/settlement:
     get:
       operationId: getEventSettlement
@@ -5265,6 +5330,41 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    HomeOuting:
+      type: object
+      required: [id, title, startDate, startTime]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        startDate: {type: string}
+        startTime: {type: string}
+    LedgerClosePreview:
+      type: object
+      required: [canClose, closed, revision, transfers]
+      properties:
+        canClose: {type: boolean}
+        closed: {type: boolean}
+        revision: {type: string}
+        transfers:
+          type: array
+          items:
+            type: object
+            required: [sender, receiver, currency, amountMinor]
+            properties:
+              sender: {type: string}
+              receiver: {type: string}
+              currency: {type: string}
+              amountMinor: {type: integer, format: int64}
+    PersonalSettlementRequest:
+      type: object
+      required: [id, eventId, sending, counterpart, currency, amountMinor]
+      properties:
+        id: {type: string}
+        eventId: {type: string}
+        sending: {type: boolean}
+        counterpart: {type: string}
+        currency: {type: string}
+        amountMinor: {type: integer, format: int64}
     HealthResponse:
       type: object
       required:
@@ -6478,6 +6578,9 @@ components:
             - $ref: '#/components/schemas/TripEventContext'
           nullable: true
           description: Meeting/event identity for this trip. Null only for compatibility while backfill migrations roll forward.
+        ledgerClosed:
+          type: boolean
+          description: Present on trip detail reads. A closed ledger cannot accept any expense mutation.
         destinations:
           type: array
           items:
