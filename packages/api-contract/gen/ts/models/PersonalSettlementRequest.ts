@@ -5,6 +5,11 @@
 export type PersonalSettlementRequest = {
     id: string;
     eventId: string;
+    eventTitle: string;
+    /**
+     * Linked trip for opening its ledger; omitted for outings.
+     */
+    tripId?: string;
     sending: boolean;
     counterpart: string;
     currency: string;

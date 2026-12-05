@@ -1483,8 +1483,12 @@ type PersonalSettlementRequest struct {
 	Counterpart string `json:"counterpart"`
 	Currency    string `json:"currency"`
 	EventId     string `json:"eventId"`
+	EventTitle  string `json:"eventTitle"`
 	Id          string `json:"id"`
 	Sending     bool   `json:"sending"`
+
+	// TripId Linked trip for opening its ledger; omitted for outings.
+	TripId *string `json:"tripId,omitempty"`
 }
 
 // PlaceScheduleItemDetails defines model for PlaceScheduleItemDetails.

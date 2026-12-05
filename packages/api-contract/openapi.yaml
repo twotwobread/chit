@@ -5357,10 +5357,12 @@ components:
               amountMinor: {type: integer, format: int64}
     PersonalSettlementRequest:
       type: object
-      required: [id, eventId, sending, counterpart, currency, amountMinor]
+      required: [id, eventId, eventTitle, sending, counterpart, currency, amountMinor]
       properties:
         id: {type: string}
         eventId: {type: string}
+        eventTitle: {type: string}
+        tripId: {type: string, description: Linked trip for opening its ledger; omitted for outings.}
         sending: {type: boolean}
         counterpart: {type: string}
         currency: {type: string}
