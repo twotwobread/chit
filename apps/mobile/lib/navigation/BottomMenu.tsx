@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
+import { BlurView } from 'expo-blur';
+import { dockBottom, dockHeight } from './floating-dock-layout';
 import * as Haptics from 'expo-haptics';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -10,9 +12,9 @@ import { markExplicitHomeIntent } from '../trips/home-intent';
 import { BOTTOM_MENU_TABS, type BottomMenuTab } from './bottom-menu-tabs';
 
 function DockIcon({ home, focused }: { home: boolean; focused: boolean }) {
-  const ink = focused ? theme.color.shellHighest : theme.color.chit.receiptCream,
+  const ink = theme.color.shellHighest,
     fill = focused ? ink : 'none',
-    detail = focused ? theme.color.chit.dockHighlight : ink;
+    detail = focused ? theme.color.surface : ink;
   return (
     <Svg
       width={24}
@@ -45,6 +47,21 @@ function DockIcon({ home, focused }: { home: boolean; focused: boolean }) {
 export function BottomMenu({ selected }: { selected: BottomMenuTab }) {
   const insets = useSafeAreaInsets();
   const [width, setWidth] = useState(0);
+  const [opaque, setOpaque] = useState(Platform.OS === 'ios');
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    let alive = true;
+    const sub = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setOpaque);
+    void AccessibilityInfo.isReduceTransparencyEnabled()
+      .then((v) => {
+        if (alive) setOpaque(v);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, []);
   const [reduce, setReduce] = useState(true);
   const position = useRef(new Animated.Value(selected === 'home' ? 0 : 1)).current,
     pop = useRef(new Animated.Value(1)).current;
@@ -87,8 +104,18 @@ export function BottomMenu({ selected }: { selected: BottomMenuTab }) {
     return () => animation.stop();
   }, [selected, reduce, pop, position]);
   return (
-    <View style={{ backgroundColor: theme.color.bg, paddingBottom: insets.bottom }}>
+    <View pointerEvents="box-none" style={[styles.overlay, { bottom: dockBottom(insets.bottom) }]}>
       <View style={styles.bar}>
+        {!opaque && Platform.OS === 'ios' && (
+          <BlurView pointerEvents="none" intensity={10} tint="light" style={StyleSheet.absoluteFill} />
+        )}
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: opaque ? theme.color.surface : theme.color.chit.dockGlass },
+          ]}
+        />
         <View style={styles.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
           {width > 0 && (
             <Animated.View
@@ -150,11 +177,7 @@ export function BottomMenu({ selected }: { selected: BottomMenuTab }) {
                 >
                   <DockIcon home={tab.id === 'home'} focused={focused} />
                 </Animated.View>
-                <Text
-                  style={[styles.label, { color: focused ? theme.color.shellHighest : theme.color.chit.receiptCream }]}
-                >
-                  {tab.label}
-                </Text>
+                <Text style={[styles.label, { color: theme.color.shellHighest }]}>{tab.label}</Text>
               </InteractiveSurface>
             );
           })}
@@ -164,8 +187,18 @@ export function BottomMenu({ selected }: { selected: BottomMenuTab }) {
   );
 }
 const styles = StyleSheet.create({
-  bar: { backgroundColor: theme.color.shellHighest, paddingVertical: 5, paddingHorizontal: '6%' },
-  track: { flexDirection: 'row', minHeight: 50 },
+  overlay: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  bar: {
+    width: 196,
+    maxWidth: '64%',
+    minHeight: dockHeight,
+    borderRadius: theme.radius.pill,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.color.chit.dockOutline,
+    padding: 3,
+  },
+  track: { flexDirection: 'row', minHeight: 48 },
   lane: { position: 'absolute', left: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   pill: {
     backgroundColor: theme.color.chit.dockHighlight,

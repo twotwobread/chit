@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SavedMeetingsSection } from '../lib/account-ui/SavedMeetingsSection';
 import { ProfileCard, SettingRow, SettingsList } from '../lib/account-ui/AccountRows';
 import { EmptyState, ErrorState, ScreenBackground, SkeletonCard } from '../lib/design';
+import { dockClearance } from '../lib/navigation/floating-dock-layout';
 import { getRootScreenContentTopPadding } from '../lib/navigation/root-screen-layout';
 import {
   AppInfoLegalRows,
@@ -35,7 +36,10 @@ export default function MyPageScreen() {
   return (
     <ScreenBackground style={styles.screen}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: getRootScreenContentTopPadding(insets.top) }]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: getRootScreenContentTopPadding(insets.top), paddingBottom: dockClearance(insets.bottom) },
+        ]}
         style={styles.scroll}
       >
         <View style={styles.header}>

@@ -6,6 +6,8 @@ import { ApiError, EventsService, type HomeOuting } from '@i-um/api-contract';
 import { MobileAuthError, runAuthenticatedRequest } from '../lib/auth/client';
 import { clearStoredSession, readStoredSession } from '../lib/auth/session';
 import { BrandStamp, EmptyState, ErrorState, ScreenBackground, SkeletonCard, theme } from '../lib/design';
+import { HomeEndPull } from '../lib/home-ui/HomeEndPull';
+import { dockClearance } from '../lib/navigation/floating-dock-layout';
 import { ScheduleAlbum } from '../lib/home-ui/ScheduleAlbum';
 import { SettlementInbox } from '../lib/home-ui/SettlementInbox';
 import { getRootScreenContentTopPadding } from '../lib/navigation/root-screen-layout';
@@ -79,7 +81,10 @@ export default function HomeScreen() {
   const Body = needsScroll ? ScrollView : View;
   const contentStyle = [
     styles.content,
-    { paddingTop: Math.min(getRootScreenContentTopPadding(insets.top), insets.top + theme.space[3]) },
+    {
+      paddingBottom: dockClearance(insets.bottom),
+      paddingTop: Math.min(getRootScreenContentTopPadding(insets.top), insets.top + theme.space[3]),
+    },
   ];
   return (
     <ScreenBackground>
@@ -87,10 +92,12 @@ export default function HomeScreen() {
         <View style={[styles.column, needsScroll && { minHeight: 600 * fontScale }]}>
           <BrandStamp size="md" style={{ minHeight: theme.layout.tapMin }} />
           {state.status === 'home' ? (
-            <View style={[styles.panels, landscape && { flexDirection: 'row' }]}>
-              <ScheduleAlbum home={state.home} outings={outings} bleed={!landscape} />
-              <SettlementInbox />
-            </View>
+            <HomeEndPull enabled={!needsScroll}>
+              <View style={[styles.panels, landscape && { flexDirection: 'row' }]}>
+                <ScheduleAlbum home={state.home} outings={outings} bleed={!landscape} />
+                <SettlementInbox />
+              </View>
+            </HomeEndPull>
           ) : null}
           {state.status === 'loading' ? <SkeletonCard title={state.title} body={state.helper} /> : null}
           {state.status === 'needsLogin' ? (

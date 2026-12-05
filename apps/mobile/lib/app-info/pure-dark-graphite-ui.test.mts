@@ -81,7 +81,8 @@ test('navigation shell uses paper/cream surfaces with Coral selected signal', ()
   assert.doesNotMatch(selection, /backgroundColor: theme\.color\.primary/);
   assert.match(selection, /backgroundColor: theme\.color\.surfaceSoft/);
   assert.match(selection, /borderBottomColor: theme\.color\.brandAccent/);
-  assert.match(bottomMenu, /backgroundColor: theme\.color\.shellHighest/);
+  assert.match(bottomMenu, /theme\.color\.chit\.dockGlass/);
+  assert.match(bottomMenu, /reduceTransparencyChanged/);
   assert.match(bottomMenu, /backgroundColor: theme\.color\.chit\.dockHighlight/);
   assert.match(tripTabBar, /backgroundColor: theme\.color\.shellElevated/);
   assert.match(tripTabBar, /borderTopColor: theme\.color\.borderDefault/);

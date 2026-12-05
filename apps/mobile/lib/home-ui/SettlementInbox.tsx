@@ -82,12 +82,30 @@ export function SettlementInbox({
         ) : (
           <>
             {(full ? filtered : filtered.slice(0, 3)).map((r) => (
-              <View key={r.id} style={[styles.row, !full && styles.slot]}>
-                <Text numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {r.counterpart}
-                </Text>
+              <Pressable
+                key={r.id}
+                accessibilityRole="button"
+                accessibilityHint="일정 장부에서 내역을 확인합니다"
+                onPress={() =>
+                  r.tripId
+                    ? router.push(`/trips/${r.tripId}/settle`)
+                    : r.eventTitle
+                      ? router.push(`/events/${r.eventId}/expenses`)
+                      : router.push(`/events/${r.eventId}`)
+                }
+                style={[styles.row, !full && styles.slot]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={1} style={{ fontWeight: '700' }}>
+                    {r.eventTitle || '일정 정산'}
+                  </Text>
+                  <Text numberOfLines={1} style={{ color: theme.color.textMuted, fontSize: theme.font.size.caption }}>
+                    {r.counterpart}
+                    {direction ? '에게' : '에게서'}
+                  </Text>
+                </View>
                 <Text style={{ fontWeight: 'bold' }}>{ledgerMoney(r.amountMinor, r.currency)}</Text>
-              </View>
+              </Pressable>
             ))}
             {!full && filtered.length < 3 ? <View style={{ flex: 3 - filtered.length }} /> : null}
           </>
@@ -98,6 +116,7 @@ export function SettlementInbox({
 }
 const styles = StyleSheet.create({
   box: {
+    marginHorizontal: theme.space[4] - theme.space[5],
     flex: 1,
     justifyContent: 'center',
     borderRadius: theme.radius.lg,
