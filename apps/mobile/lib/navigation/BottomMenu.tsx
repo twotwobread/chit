@@ -87,77 +87,84 @@ export function BottomMenu({ selected }: { selected: BottomMenuTab }) {
     return () => animation.stop();
   }, [selected, reduce, pop, position]);
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, theme.space[1]) }]}>
-      <View style={styles.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-        {width > 0 && (
-          <Animated.View
-            accessible={false}
-            pointerEvents="none"
-            style={[
-              styles.lane,
-              {
-                width: width / 2,
-                transform: [{ translateX: position.interpolate({ inputRange: [0, 1], outputRange: [0, width / 2] }) }],
-              },
-            ]}
-          >
-            <View style={styles.pill} />
-          </Animated.View>
-        )}
-        {BOTTOM_MENU_TABS.map((tab) => {
-          const focused = selected === tab.id;
-          return (
-            <InteractiveSurface
-              key={tab.id}
-              accessibilityLabel={tab.label}
-              accessibilityRole="tab"
-              selected={focused}
-              style={styles.button}
-              onPress={() => {
-                if (focused || pending.current === tab.id) return;
-                pending.current = tab.id;
-                if (Platform.OS === 'ios' || Platform.OS === 'android') void Haptics.selectionAsync().catch(() => {});
-                if (tab.id === 'home') {
-                  markExplicitHomeIntent();
-                  router.replace('/');
-                } else router.replace('/mypage');
-              }}
+    <View style={{ backgroundColor: theme.color.bg, paddingBottom: insets.bottom }}>
+      <View style={styles.bar}>
+        <View style={styles.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+          {width > 0 && (
+            <Animated.View
+              accessible={false}
+              pointerEvents="none"
+              style={[
+                styles.lane,
+                {
+                  width: width / 2,
+                  transform: [
+                    { translateX: position.interpolate({ inputRange: [0, 1], outputRange: [0, width / 2] }) },
+                  ],
+                },
+              ]}
             >
-              <Animated.View
-                style={
-                  focused
-                    ? {
-                        transform: [
-                          {
-                            translateY: pop.interpolate({ inputRange: [0, 0.25, 0.58, 1], outputRange: [0, 0, -3, 0] }),
-                          },
-                          {
-                            scaleY: pop.interpolate({
-                              inputRange: [0, 0.25, 0.58, 1],
-                              outputRange: [1, 0.86, 1.09, 1],
-                            }),
-                          },
-                        ],
-                      }
-                    : undefined
-                }
+              <View style={styles.pill} />
+            </Animated.View>
+          )}
+          {BOTTOM_MENU_TABS.map((tab) => {
+            const focused = selected === tab.id;
+            return (
+              <InteractiveSurface
+                key={tab.id}
+                accessibilityLabel={tab.label}
+                accessibilityRole="tab"
+                selected={focused}
+                style={styles.button}
+                onPress={() => {
+                  if (focused || pending.current === tab.id) return;
+                  pending.current = tab.id;
+                  if (Platform.OS === 'ios' || Platform.OS === 'android') void Haptics.selectionAsync().catch(() => {});
+                  if (tab.id === 'home') {
+                    markExplicitHomeIntent();
+                    router.replace('/');
+                  } else router.replace('/mypage');
+                }}
               >
-                <DockIcon home={tab.id === 'home'} focused={focused} />
-              </Animated.View>
-              <Text
-                style={[styles.label, { color: focused ? theme.color.shellHighest : theme.color.chit.receiptCream }]}
-              >
-                {tab.label}
-              </Text>
-            </InteractiveSurface>
-          );
-        })}
+                <Animated.View
+                  style={
+                    focused
+                      ? {
+                          transform: [
+                            {
+                              translateY: pop.interpolate({
+                                inputRange: [0, 0.25, 0.58, 1],
+                                outputRange: [0, 0, -3, 0],
+                              }),
+                            },
+                            {
+                              scaleY: pop.interpolate({
+                                inputRange: [0, 0.25, 0.58, 1],
+                                outputRange: [1, 0.86, 1.09, 1],
+                              }),
+                            },
+                          ],
+                        }
+                      : undefined
+                  }
+                >
+                  <DockIcon home={tab.id === 'home'} focused={focused} />
+                </Animated.View>
+                <Text
+                  style={[styles.label, { color: focused ? theme.color.shellHighest : theme.color.chit.receiptCream }]}
+                >
+                  {tab.label}
+                </Text>
+              </InteractiveSurface>
+            );
+          })}
+        </View>
       </View>
     </View>
   );
 }
 const styles = StyleSheet.create({
-  bar: { backgroundColor: theme.color.shellHighest, paddingTop: 5, paddingHorizontal: '6%' },
+  bar: { backgroundColor: theme.color.shellHighest, paddingVertical: 5, paddingHorizontal: '6%' },
   track: { flexDirection: 'row', minHeight: 50 },
   lane: { position: 'absolute', left: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   pill: {
