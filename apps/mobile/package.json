@@ -5,8 +5,8 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "test": "node --import tsx --test lib/design/*.test.mts lib/trip-ui/*.test.mts lib/trips/*.test.mts lib/flights/*.test.mts lib/places/*.test.mts lib/app-info/*.test.mts lib/auth/*.test.mts lib/navigation/*.test.mts lib/notifications/*.test.mts",
     "contrast:audit": "node --import tsx lib/design/contrast-audit-cli.ts",
     "typecheck": "tsc --noEmit",
@@ -24,6 +24,7 @@
     "@react-native-seoul/kakao-login": "5.4.2",
     "expo": "54.0.38",
     "expo-apple-authentication": "~8.0.8",
+    "expo-build-properties": "~1.0.10",
     "expo-camera": "~17.0.10",
     "expo-clipboard": "~8.0.8",
     "expo-constants": "18.0.14",

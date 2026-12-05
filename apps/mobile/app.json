@@ -24,7 +24,7 @@
     ],
     "ios": {
       "bundleIdentifier": "com.twotwobread.ium.staging",
-      "buildNumber": "10",
+      "buildNumber": "11",
       "icon": "./assets/icon.png",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
