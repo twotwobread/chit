@@ -13,8 +13,13 @@ export const styles = StyleSheet.create({
   scrollContent: {
     alignItems: 'center',
     flexGrow: 1,
-    justifyContent: 'center',
-    padding: theme.space[7],
+    justifyContent: 'flex-start',
+    padding: theme.space[4],
+  },
+  planner: {
+    width: '100%',
+    backgroundColor: theme.color.surface,
+    gap: theme.layout.gapCard,
   },
   header: {
     width: '100%',
@@ -24,7 +29,6 @@ export const styles = StyleSheet.create({
   headerContent: {
     gap: theme.space[5],
     width: '100%',
-    maxWidth: theme.layout.cardMaxW,
   },
   screenTitle: {
     color: theme.color.textOnShell,
@@ -55,18 +59,12 @@ export const styles = StyleSheet.create({
   },
   defaultTravelModeCard: {
     width: '100%',
-    maxWidth: theme.layout.cardMaxW,
     backgroundColor: theme.color.surface,
-    borderColor: theme.color.borderSubtle,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    gap: theme.space[4],
-    marginBottom: theme.space[5],
-    padding: theme.space[5],
-    ...theme.shadow.xs,
+    paddingHorizontal: theme.space[4],
   },
   defaultTravelModeTextGroup: {
-    gap: theme.space[2],
+    minHeight: theme.layout.tapMin,
+    justifyContent: 'center',
   },
   defaultTravelModeTitle: {
     color: theme.color.textStrong,

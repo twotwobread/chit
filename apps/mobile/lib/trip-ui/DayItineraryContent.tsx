@@ -332,25 +332,7 @@ export function DayItineraryContent({
     });
 
   return (
-    <View style={styles.card}>
-      <DayLodgingPanel
-        highlighted={isLodgingSummaryHighlighted}
-        isSheetVisible={isLodgingSheetVisible}
-        lodgingState={lodgingState}
-        onCancelPicker={onCancelLodgingPicker}
-        onClear={onClearCurrentLodging}
-        onCloseSheet={closeLodgingSheet}
-        onCopyAddress={copyCurrentLodgingAddress}
-        onOpenSearchRegister={openLodgingSearchRegisterFromSheet}
-        onOpenSheet={openLodgingSheet}
-        onSummaryRef={(node) => {
-          lodgingSummaryRef.current = node;
-        }}
-        onSelectPlace={onSelectLodgingPlace}
-        pickerState={lodgingPickerState}
-        viewModel={buildDayLodgingPanel(viewModel.lodgingPlace)}
-      />
-
+    <View style={styles.planner}>
       {viewModel.status === 'empty' ? (
         <View
           ref={emptyStateRef}
@@ -432,6 +414,23 @@ export function DayItineraryContent({
         </View>
       ) : null}
 
+      <DayLodgingPanel
+        highlighted={isLodgingSummaryHighlighted}
+        isSheetVisible={isLodgingSheetVisible}
+        lodgingState={lodgingState}
+        onCancelPicker={onCancelLodgingPicker}
+        onClear={onClearCurrentLodging}
+        onCloseSheet={closeLodgingSheet}
+        onCopyAddress={copyCurrentLodgingAddress}
+        onOpenSearchRegister={openLodgingSearchRegisterFromSheet}
+        onOpenSheet={openLodgingSheet}
+        onSummaryRef={(node) => {
+          lodgingSummaryRef.current = node;
+        }}
+        onSelectPlace={onSelectLodgingPlace}
+        pickerState={lodgingPickerState}
+        viewModel={buildDayLodgingPanel(viewModel.lodgingPlace)}
+      />
       <View style={styles.actionGroup}>
         {sharedUpdateBanner ? (
           <View style={styles.sharedUpdateNotice}>
