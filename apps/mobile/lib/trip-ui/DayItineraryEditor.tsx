@@ -257,40 +257,49 @@ type DefaultTravelModeQuickSelectorProps = {
 };
 
 function DefaultTravelModeQuickSelector({ disabled, feedback, mode, onSelect }: DefaultTravelModeQuickSelectorProps) {
+  const [expanded, setExpanded] = useState(false);
   const viewModel = buildTripDefaultTravelModeSelectorViewModel(mode);
 
   return (
     <View style={styles.defaultTravelModeCard}>
-      <View style={styles.defaultTravelModeTextGroup}>
-        <Text style={styles.defaultTravelModeTitle}>기본 이동 방식</Text>
-        <Text style={styles.defaultTravelModeHelper}>이 Day와 오늘 화면의 길찾기 기준으로 사용해요.</Text>
-      </View>
-      <View style={styles.defaultTravelModeOptions}>
-        {viewModel.options.map((option) => (
-          <Pressable
-            accessibilityLabel={option.accessibilityLabel}
-            accessibilityRole="button"
-            accessibilityState={option.accessibilityState}
-            disabled={disabled}
-            key={option.mode}
-            onPress={() => onSelect(option.mode)}
-            style={[
-              styles.defaultTravelModeChip,
-              option.selected ? styles.defaultTravelModeChipSelected : null,
-              disabled ? styles.defaultTravelModeChipDisabled : null,
-            ]}
-          >
-            <Text
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded(!expanded)}
+        style={styles.defaultTravelModeTextGroup}
+      >
+        <Text style={styles.defaultTravelModeTitle}>
+          {viewModel.label}: {viewModel.options.find((option) => option.selected)?.label} {expanded ? '▴' : '▾'}
+        </Text>
+      </Pressable>
+      {expanded ? (
+        <View style={styles.defaultTravelModeOptions}>
+          {viewModel.options.map((option) => (
+            <Pressable
+              accessibilityLabel={option.accessibilityLabel}
+              accessibilityRole="button"
+              accessibilityState={option.accessibilityState}
+              disabled={disabled}
+              key={option.mode}
+              onPress={() => onSelect(option.mode)}
               style={[
-                styles.defaultTravelModeChipText,
-                option.selected ? styles.defaultTravelModeChipTextSelected : null,
+                styles.defaultTravelModeChip,
+                option.selected ? styles.defaultTravelModeChipSelected : null,
+                disabled ? styles.defaultTravelModeChipDisabled : null,
               ]}
             >
-              {option.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+              <Text
+                style={[
+                  styles.defaultTravelModeChipText,
+                  option.selected ? styles.defaultTravelModeChipTextSelected : null,
+                ]}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {feedback ? <Text style={styles.defaultTravelModeFeedback}>{feedback}</Text> : null}
     </View>
   );
