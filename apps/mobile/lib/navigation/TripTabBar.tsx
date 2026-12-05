@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Compass, ListOrdered, Map as MapIcon, ReceiptText, Wallet } from 'lucide-react-native';
+import { Compass, ListOrdered, ReceiptText, Wallet } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TabButton, theme } from '../design';
@@ -32,7 +32,6 @@ export type TripTabBarProps = {
 const ICONS: Record<string, typeof Compass> = {
   expenses: ReceiptText,
   itinerary: ListOrdered,
-  map: MapIcon,
   settle: Wallet,
   today: Compass,
 };
@@ -40,7 +39,6 @@ const ICONS: Record<string, typeof Compass> = {
 const LABELS: Record<string, string> = {
   expenses: '장부',
   itinerary: '일정',
-  map: '지도',
   settle: '정산',
   today: '오늘',
 };
@@ -53,6 +51,7 @@ export function TripTabBar({ navigation, state }: TripTabBarProps) {
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, theme.space[3]) }]}>
       {state.routes.map((route, index) => {
+        if (route.name === 'map') return null; // Preserve existing contextual links, not a top-level destination.
         const focused = state.index === index;
         const Icon = ICONS[route.name] ?? Compass;
         const label = LABELS[route.name] ?? route.name;
