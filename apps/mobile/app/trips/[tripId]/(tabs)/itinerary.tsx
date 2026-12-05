@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import type { TripDay, TripDefaultTravelMode } from '@i-um/api-contract';
+import { SecondaryButton } from '../../../../lib/design';
 import { DayChips } from '../../../../lib/trip-ui/DayChips';
 import { DayItineraryEditor } from '../../../../lib/trip-ui/DayItineraryEditor';
 import { TripScreen, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
@@ -112,7 +113,12 @@ export default function TripItineraryTabScreen() {
     return (
       <DayItineraryEditor
         date={state.selectedDay.id}
-        headerContent={<DayChips days={state.dayChips} selectedDayId={state.selectedDay.id} onSelectDay={selectDay} />}
+        headerContent={
+          <>
+            <DayChips days={state.dayChips} selectedDayId={state.selectedDay.id} onSelectDay={selectDay} />
+            <SecondaryButton label="찜한 장소" onPress={() => router.push(`/trips/${tripId}/bookmarks`)} />
+          </>
+        }
         initialAction={initialAction}
         defaultTravelMode={state.defaultTravelMode}
         key={state.selectedDay.id}

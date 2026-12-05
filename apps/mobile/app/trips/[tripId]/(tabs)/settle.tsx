@@ -6,6 +6,7 @@ import KakaoShareLink from 'react-native-kakao-share-link';
 
 import { PrimaryButton, theme } from '../../../../lib/design';
 import { createSettlementShareAction } from '../../../../lib/trips/settlement-share';
+import { LedgerClosePanel } from '../../../../lib/trip-ui/LedgerClosePanel';
 import { TransferRow } from '../../../../lib/trip-ui/TransferRow';
 import { TripListCard, TripScreen, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
 import { getTripSettlement } from '../../../../lib/trips/settlement-api';
@@ -93,7 +94,12 @@ export default function TripSettleTabScreen() {
         />
       ) : null}
       {state.status === 'settlement' ? (
-        <SettlementContent tripId={tripId ?? ''} tripName={state.tripName} viewModel={state.viewModel} />
+        <>
+          {shellState?.status === 'success' && shellState.detail.trip.eventContext ? (
+            <LedgerClosePanel eventId={shellState.detail.trip.eventContext.eventId} />
+          ) : null}
+          <SettlementContent tripId={tripId ?? ''} tripName={state.tripName} viewModel={state.viewModel} />
+        </>
       ) : null}
     </TripScreen>
   );
@@ -140,7 +146,7 @@ function SettlementContent({
         <View style={styles.heroCard}>
           <Text style={styles.heroEyebrow}>정산 장부</Text>
           <Text style={styles.heroTitle}>기록은 정확하게, 정산은 한눈에.</Text>
-          <Text style={styles.heroHelper}>현재 지출 기준 최신 장부예요. 수정하면 사람별 금액도 바로 바뀝니다.</Text>
+          <Text style={styles.heroHelper}>사람별 결제 금액과 부담 금액을 확인하세요.</Text>
           <Text style={styles.heroFormula}>결제 금액 - 부담 금액 = 받을/보낼 금액</Text>
         </View>
       </TripListCard>

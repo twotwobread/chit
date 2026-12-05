@@ -12,7 +12,8 @@ test('root tabs stay Home and My while event shell tabs use Ledger wording', () 
   assert.match(rootTabsSource, /label: '마이'/);
   assert.match(tripTabBarSource, /today: '오늘'/);
   assert.match(tripTabBarSource, /itinerary: '일정'/);
-  assert.match(tripTabBarSource, /map: '지도'/);
+  assert.doesNotMatch(tripTabBarSource, /map: '지도'/);
+  assert.match(tripTabBarSource, /route.name === 'map'\) return null/);
   assert.match(tripTabBarSource, /expenses: '장부'/);
   assert.match(tripTabBarSource, /settle: '정산'/);
   assert.doesNotMatch(tripTabBarSource, /expenses: '지출'/);

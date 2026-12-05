@@ -272,6 +272,12 @@ SET
 FROM updated_participants updated_participant
 WHERE trip.id = updated_participant.trip_id;
 
+-- name: AnonymizeClosedRequestNames :exec
+UPDATE settlement_requests SET
+ sender_name = CASE WHEN sender_id=sqlc.arg(user_id)::uuid THEN '탈퇴한 사용자' ELSE sender_name END,
+ receiver_name = CASE WHEN receiver_id=sqlc.arg(user_id)::uuid THEN '탈퇴한 사용자' ELSE receiver_name END
+WHERE sender_id=sqlc.arg(user_id)::uuid OR receiver_id=sqlc.arg(user_id)::uuid;
+
 -- name: AnonymizeTripParticipantsByUserID :exec
 UPDATE trip_participants participant
 SET
@@ -332,7 +338,8 @@ WHERE invite.created_by = $1::uuid
 
 -- name: DeleteSoloTripsByUserID :exec
 DELETE FROM trips trip
-WHERE trip.id IN (
+WHERE NOT EXISTS (SELECT 1 FROM events e WHERE e.trip_id=trip.id AND e.ledger_closed_at IS NOT NULL)
+  AND trip.id IN (
   SELECT deleting_participant.trip_id
   FROM trip_participants deleting_participant
   WHERE deleting_participant.user_id = $1::uuid
@@ -349,7 +356,8 @@ WHERE trip.id IN (
 
 -- name: DeleteSoloMeetingsByUserID :exec
 DELETE FROM meetings meeting
-WHERE meeting.id IN (
+WHERE NOT EXISTS (SELECT 1 FROM events e WHERE e.meeting_id=meeting.id AND e.ledger_closed_at IS NOT NULL)
+  AND meeting.id IN (
   SELECT deleting_member.meeting_id
   FROM meeting_members deleting_member
   WHERE deleting_member.user_id = $1::uuid

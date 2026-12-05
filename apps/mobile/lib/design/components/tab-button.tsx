@@ -25,6 +25,7 @@ export function TabButton({
   label,
   onPress,
   selected = false,
+  textOnly = false,
   style,
 }: {
   accessibilityLabel: string;
@@ -34,6 +35,7 @@ export function TabButton({
   label: string;
   onPress: PressableProps['onPress'];
   selected?: boolean;
+  textOnly?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const iconColor = selected ? theme.color.actionPrimary : theme.color.textMuted;
@@ -50,12 +52,12 @@ export function TabButton({
       selected={selected}
       style={({ pressed }) => [
         styles.tabButton,
-        selected ? styles.tabButtonSelected : null,
+        textOnly ? styles.footerTab : selected ? styles.tabButtonSelected : null,
         pressed ? styles.tabButtonPressed : null,
         style,
       ]}
     >
-      {icon({ color: iconColor, size: 24, strokeWidth })}
+      {!textOnly && icon({ color: iconColor, size: 24, strokeWidth })}
       <ResponsiveLabel
         fontSize={theme.font.size.caption}
         style={[styles.label, selected ? styles.labelSelected : null]}
@@ -87,6 +89,7 @@ const styles = StyleSheet.create({
     marginHorizontal: theme.space[2],
     minHeight: theme.layout.tapMin,
   },
+  footerTab: { flex: 0, marginHorizontal: 0, minWidth: theme.layout.tapMin },
   tabButtonPressed: {
     opacity: 0.72,
   },

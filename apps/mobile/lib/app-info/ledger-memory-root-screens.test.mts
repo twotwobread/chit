@@ -6,11 +6,12 @@ import { theme } from '../design/theme';
 
 const read = (relativePath: string) => readFileSync(new URL(relativePath, import.meta.url), 'utf8');
 
-test('root screen copy surfaces the Ledger Memory brand sentence without changing root tabs', () => {
+test('home uses the wordmark without a redundant title or tagline and keeps root destinations', () => {
   const homeSource = read('../../app/index.tsx');
   const bottomMenuSource = read('../navigation/bottom-menu-tabs.ts');
 
-  assert.match(homeSource, /기록은 정확하게, 기억은 다정하게/);
+  assert.doesNotMatch(homeSource, /기록은 정확하게, 기억은 다정하게|>홈<\/Text>/);
+  assert.match(homeSource, /<BrandStamp/);
   assert.match(bottomMenuSource, /label: '홈'/);
   assert.match(bottomMenuSource, /label: '마이'/);
 });

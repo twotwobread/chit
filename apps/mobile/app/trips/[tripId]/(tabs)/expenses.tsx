@@ -150,7 +150,8 @@ export default function TripExpensesTabScreen() {
 
   const shellDetail = tripId ? resolveTripShellDetail(shellState, tripId) : { status: 'notFound' as const };
   const detail = shellDetail.status === 'success' ? shellDetail.detail : null;
-  const expenseEntryRoute = tripId && detail ? buildExpenseEntryRoute(tripId, detail.days) : null;
+  const expenseEntryRoute =
+    tripId && detail && !detail.trip.ledgerClosed ? buildExpenseEntryRoute(tripId, detail.days) : null;
   const fabLayout = buildTripRootFabLayout({ bottomInset: insets.bottom, rightInset: insets.right });
   const showFab = shouldShowTripRootFab({
     hasAction: Boolean(expenseEntryRoute),
@@ -161,6 +162,9 @@ export default function TripExpensesTabScreen() {
   return (
     <View style={styles.root}>
       <TripScreen contentContainerStyle={showFab ? fabLayout.scrollContent : undefined}>
+        {detail?.trip.ledgerClosed ? (
+          <TripStateCard title="마감된 장부" helper="지출 내역을 확인할 수 있지만 변경할 수는 없어요." />
+        ) : null}
         {state.status === 'loading' ? <TripStateCard loading title="장부를 불러오는 중..." /> : null}
         {state.status === 'auth' ? (
           <TripStateCard

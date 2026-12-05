@@ -59,6 +59,9 @@ func writeTripError(w http.ResponseWriter, err error) {
 }
 
 func writeTripDetailError(w http.ResponseWriter, err error) {
+	if writeClosedLedger(w, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, trip.ErrValidation):
 		writeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "invalid trip id", nil)
@@ -136,6 +139,9 @@ func writeDayExpenseListError(w http.ResponseWriter, err error) {
 }
 
 func writeDayExpenseMutationError(w http.ResponseWriter, err error) {
+	if writeClosedLedger(w, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, trip.ErrValidation):
 		writeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "invalid day expense request", nil)
@@ -153,6 +159,9 @@ func writeDayExpenseMutationError(w http.ResponseWriter, err error) {
 }
 
 func writeQuickExpenseError(w http.ResponseWriter, err error) {
+	if writeClosedLedger(w, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, trip.ErrValidation):
 		writeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "invalid quick expense request", nil)
@@ -170,6 +179,9 @@ func writeQuickExpenseError(w http.ResponseWriter, err error) {
 }
 
 func writeExpenseReceiptError(w http.ResponseWriter, err error) {
+	if writeClosedLedger(w, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, trip.ErrValidation):
 		writeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "invalid receipt request", nil)

@@ -24,7 +24,17 @@ import { StickyActionFooter, useStickyActionFooterLayout } from '../../../../../
 import { styles } from '../../../../../../../lib/trip-ui/ExpenseEditScreenStyles';
 import { useExpenseEditController } from '../../../../../../../lib/trip-ui/useExpenseEditController';
 
+import { TripExpenseWriteGate } from '../../../../../../../lib/trip-ui/TripExpenseWriteGate';
+
 export default function ExpenseEditScreen() {
+  return (
+    <TripExpenseWriteGate>
+      <ExpenseEditor />
+    </TripExpenseWriteGate>
+  );
+}
+
+function ExpenseEditor() {
   const {
     amountInput,
     confirmDelete,

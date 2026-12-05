@@ -11,6 +11,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const anonymizeClosedRequestNames = `-- name: AnonymizeClosedRequestNames :exec
+UPDATE settlement_requests SET
+ sender_name = CASE WHEN sender_id=$1::uuid THEN '탈퇴한 사용자' ELSE sender_name END,
+ receiver_name = CASE WHEN receiver_id=$1::uuid THEN '탈퇴한 사용자' ELSE receiver_name END
+WHERE sender_id=$1::uuid OR receiver_id=$1::uuid
+`
+
+func (q *Queries) AnonymizeClosedRequestNames(ctx context.Context, userID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, anonymizeClosedRequestNames, userID)
+	return err
+}
+
 const anonymizeEventParticipantsByUserID = `-- name: AnonymizeEventParticipantsByUserID :exec
 UPDATE event_participants participant
 SET
@@ -400,7 +412,8 @@ func (q *Queries) DeleteAuthSessionsByUserID(ctx context.Context, dollar_1 pgtyp
 
 const deleteSoloMeetingsByUserID = `-- name: DeleteSoloMeetingsByUserID :exec
 DELETE FROM meetings meeting
-WHERE meeting.id IN (
+WHERE NOT EXISTS (SELECT 1 FROM events e WHERE e.meeting_id=meeting.id AND e.ledger_closed_at IS NOT NULL)
+  AND meeting.id IN (
   SELECT deleting_member.meeting_id
   FROM meeting_members deleting_member
   WHERE deleting_member.user_id = $1::uuid
@@ -423,7 +436,8 @@ func (q *Queries) DeleteSoloMeetingsByUserID(ctx context.Context, dollar_1 pgtyp
 
 const deleteSoloTripsByUserID = `-- name: DeleteSoloTripsByUserID :exec
 DELETE FROM trips trip
-WHERE trip.id IN (
+WHERE NOT EXISTS (SELECT 1 FROM events e WHERE e.trip_id=trip.id AND e.ledger_closed_at IS NOT NULL)
+  AND trip.id IN (
   SELECT deleting_participant.trip_id
   FROM trip_participants deleting_participant
   WHERE deleting_participant.user_id = $1::uuid
