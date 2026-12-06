@@ -15,6 +15,11 @@ test('expense search input uses polished search affordances and native search su
   const expenseTabSource = source('app/trips/[tripId]/(tabs)/expenses.tsx');
 
   const field = source('lib/design/patterns/search-field.tsx');
+  assert.match(
+    expenseTabSource,
+    /<TripScreen\s+keyboardAware\b/,
+    'search buttons must receive taps with the keyboard open',
+  );
   assert.match(expenseTabSource, /<SearchField/);
   assert.match(field, /<Search size=/, 'expected a visible search icon in the expense search field');
   assert.match(field, /onPress=\{submit\}/);

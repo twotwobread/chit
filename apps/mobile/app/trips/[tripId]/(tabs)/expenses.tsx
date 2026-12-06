@@ -162,7 +162,7 @@ export default function TripExpensesTabScreen() {
 
   return (
     <View style={styles.root}>
-      <TripScreen contentContainerStyle={showFab ? fabLayout.scrollContent : undefined}>
+      <TripScreen keyboardAware contentContainerStyle={showFab ? fabLayout.scrollContent : undefined}>
         {detail?.trip.ledgerClosed ? (
           <TripStateCard title="마감된 장부" helper="지출 내역을 확인할 수 있지만 변경할 수는 없어요." />
         ) : null}
