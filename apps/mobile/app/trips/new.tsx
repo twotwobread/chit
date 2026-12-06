@@ -523,7 +523,7 @@ export function TripCreationForm({
             })}
         style={styles.scroll}
       >
-        <View style={styles.wizardContent}>
+        <View style={[styles.wizardContent, isReviewStep && { flexGrow: 1 }]}>
           {creationStep === 'eventType' ? <EventTypeStep submitting={submitting} /> : null}
 
           {creationStep === 'meetingContext' ? (
@@ -638,6 +638,9 @@ export function TripCreationForm({
               <Text style={styles.errorText}>{error}</Text>
             </SectionCard>
           ) : null}
+          {isReviewStep && (
+            <Text style={[styles.inlineHint, styles.reviewHint]}>여행지와 날짜가 맞는지 한 번 더 확인해 주세요.</Text>
+          )}
         </View>
       </ResultsScroll>
       {searchOverlay}
@@ -1143,6 +1146,7 @@ function validateSettings(form: Pick<FormState, 'defaultCurrency' | 'defaultTrav
 }
 
 const styles = StyleSheet.create({
+  reviewHint: { marginTop: 'auto', textAlign: 'center' },
   buttonOnlyFooter: { backgroundColor: 'transparent', borderTopWidth: 0, shadowOpacity: 0, elevation: 0 },
   pinnedHeader: {
     position: 'absolute',
