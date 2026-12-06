@@ -14,7 +14,11 @@ function source(relativePath: string): string {
 test('expense search input uses polished search affordances and native search submit', () => {
   const expenseTabSource = source('app/trips/[tripId]/(tabs)/expenses.tsx');
 
-  assert.match(expenseTabSource, /SearchIcon/, 'expected a visible search icon in the expense search field');
+  const field = source('lib/design/patterns/search-field.tsx');
+  assert.match(expenseTabSource, /<SearchField/);
+  assert.match(field, /<Search size=/, 'expected a visible search icon in the expense search field');
+  assert.match(field, /onPress=\{submit\}/);
+  assert.match(field, /onSubmitEditing=\{submit\}/);
   assert.match(expenseTabSource, /IconButton/, 'expected the clear action to use a 44pt accessible icon button');
   assert.match(
     expenseTabSource,
@@ -28,7 +32,7 @@ test('expense search input uses polished search affordances and native search su
   );
   assert.match(
     expenseTabSource,
-    /onSubmitEditing=\{onSubmit\}/,
+    /onSubmit=\{onSubmit\}/,
     'expected keyboard search submit to trigger search immediately',
   );
   assert.match(expenseTabSource, /accessibilityHint="입력한 검색어로 장부 기록을 필터링합니다\."/);

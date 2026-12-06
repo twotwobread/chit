@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Search as SearchIcon, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
+import { SearchField } from '../../../../lib/design/patterns/search-field';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ListTripExpensesResponse } from '@i-um/api-contract';
@@ -350,34 +351,31 @@ function ExpenseSearchCard({
           <Text style={styles.sectionTitle}>장부 검색</Text>
           <Text style={styles.sectionHelper}>기록명, 장소, 메모, 영수증 품목까지 찾아요.</Text>
         </View>
-        <View style={styles.searchInputRow}>
-          <SearchIcon color={theme.color.textMuted} size={18} strokeWidth={2.4} />
-          <TextInput
-            accessibilityHint="입력한 검색어로 장부 기록을 필터링합니다."
-            accessibilityLabel="장부 검색어"
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={EXPENSE_SEARCH_QUERY_MAX_LENGTH}
-            onChangeText={onChange}
-            onSubmitEditing={onSubmit}
-            placeholder="라멘, 택시, 숙소 기록"
-            placeholderTextColor={theme.color.textFaint}
-            returnKeyType="search"
-            style={styles.searchInput}
-            value={query}
-          />
-          {isSearching ? <ActivityIndicator color={theme.color.textLink} size="small" /> : null}
-          {query ? (
-            <IconButton
-              accessibilityLabel="검색어 지우기"
-              onPress={onClear}
-              style={styles.searchClearButton}
-              variant="plain"
-            >
-              <X color={theme.color.textMuted} size={17} strokeWidth={2.5} />
-            </IconButton>
-          ) : null}
-        </View>
+        <SearchField
+          submitLabel="장부 검색 실행"
+          accessibilityHint="입력한 검색어로 장부 기록을 필터링합니다."
+          accessibilityLabel="장부 검색어"
+          maxLength={EXPENSE_SEARCH_QUERY_MAX_LENGTH}
+          onChangeText={onChange}
+          onSubmit={onSubmit}
+          placeholder="라멘, 택시, 숙소 기록"
+          value={query}
+          trailing={
+            <>
+              {isSearching ? <ActivityIndicator color={theme.color.textLink} size="small" /> : null}
+              {query ? (
+                <IconButton
+                  accessibilityLabel="검색어 지우기"
+                  onPress={onClear}
+                  style={styles.searchClearButton}
+                  variant="plain"
+                >
+                  <X color={theme.color.textMuted} size={17} strokeWidth={2.5} />
+                </IconButton>
+              ) : null}
+            </>
+          }
+        />
         {status ? (
           <View accessibilityLiveRegion="polite" style={styles.searchStatusRow}>
             <Text style={styles.searchStatusLabel}>{status.label}</Text>
@@ -800,28 +798,6 @@ const styles = StyleSheet.create({
   },
   searchClearButton: {
     backgroundColor: theme.color.surfaceSunken,
-  },
-  searchInput: {
-    color: theme.color.textStrong,
-    flex: 1,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.body,
-    minHeight: theme.layout.controlH,
-    paddingHorizontal: 0,
-    paddingVertical: 0,
-  },
-  searchInputRow: {
-    alignItems: 'center',
-    backgroundColor: theme.color.surface,
-    borderColor: theme.color.borderSubtle,
-    borderRadius: theme.radius.pill,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: theme.space[3],
-    minHeight: theme.layout.controlH,
-    paddingLeft: theme.space[4],
-    paddingRight: theme.space[2],
-    ...theme.shadow.xs,
   },
   searchStatusHelper: {
     color: theme.color.textMuted,
