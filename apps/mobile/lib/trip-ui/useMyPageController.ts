@@ -68,6 +68,9 @@ export function useMyPageController() {
       void loadTrips();
     } catch (e) {
       if (generation.current !== id || (await authFailure(e, id))) return;
+      // Refocusing invalidates the previous trip request. If the profile refresh fails,
+      // keep any confirmed trips but offer a retry instead of an orphaned skeleton.
+      setTripState((s) => (s.status === 'loading' ? { status: 'error' } : s));
       setState((s) => (s.status === 'ready' ? s : { status: 'error' }));
     }
   }, [authFailure, loadTrips, login]);

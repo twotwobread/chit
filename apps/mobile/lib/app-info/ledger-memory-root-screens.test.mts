@@ -32,6 +32,15 @@ test('My archive shares its headline size with the home album and leaves settlem
   assert.doesNotMatch(read('../trip-ui/useMyPageController.ts'), /getMySettlementSummary/);
 });
 
+test('failed profile refresh after refocus releases a pending archive to its retry state', () => {
+  const controller = read('../trip-ui/useMyPageController.ts');
+  assert.match(
+    controller,
+    /void loadTrips\(\);\s*\} catch \(e\) \{[\s\S]*?setTripState\(\(s\) => \(s\.status === 'loading' \? \{ status: 'error' \} : s\)\)/,
+  );
+  assert.match(read('../trip-ui/MyPageParts.tsx'), /state\.status === 'error'[\s\S]*?onPress: onRetry/);
+});
+
 test('archive opens the itinerary and keeps information reachable in both populated and empty itineraries', () => {
   assert.match(read('../trip-ui/MyPageParts.tsx'), /router\.push\(tripItineraryPath\(trip\.id\)\)/);
   const itinerary = read('../../app/trips/[tripId]/(tabs)/itinerary.tsx');
