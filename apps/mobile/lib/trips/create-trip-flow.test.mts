@@ -52,7 +52,8 @@ test('trip creation wizard shows compact popular city rows and direct date calen
   );
   assert.match(newTripScreenSource, /TripDateRangeCalendar/, 'expected the date step to show a direct range calendar');
   assert.doesNotMatch(newTripScreenSource, /TripDateRangeEditor/, 'date step should not use tap-to-open date fields');
-  assert.match(newTripScreenSource, /useStickyActionFooterLayout\(\{ actionCount: 1 \}\)/);
+  assert.match(newTripScreenSource, /bottomSafeArea: embedded \? 0 : insets.bottom/);
+  assert.match(newTripScreenSource, /<StickyActionFooter[^>]*style=\{styles.buttonOnlyFooter\}/);
   assert.doesNotMatch(newTripScreenSource, /actionCount=\{isFirstStep \? 1 : 2\}/);
   assert.match(
     newTripScreenSource,

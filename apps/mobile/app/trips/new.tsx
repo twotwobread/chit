@@ -130,13 +130,11 @@ export function TripCreationForm({
   meetingId,
   onCreated,
   onState,
-  onDestinationStepChange,
 }: {
   embedded?: boolean;
   meetingId?: string;
   onCreated?: (id: string) => void;
   onState?: (dirty: boolean, busy: boolean) => void;
-  onDestinationStepChange?: (active: boolean) => void;
 }) {
   const insets = useSafeAreaInsets();
   const [form, setForm] = useState<FormState>(initialForm);
@@ -172,7 +170,13 @@ export function TripCreationForm({
     onState?.(Boolean(destinations.length || destinationQuery || form !== initialForm), submitting);
   }, [onState, destinations.length, destinationQuery, form, submitting]);
   const isReviewStep = creationStep === 'tripDetails' && wizardStep === 'review';
-  const footerLayout = useStickyActionFooterLayout({ actionCount: 1 });
+  const footerLayout = useStickyActionFooterLayout({
+    actionCount: 1,
+    bottomSafeArea: embedded ? 0 : insets.bottom,
+    paddingTop: 0,
+    minBottomPadding: theme.space[2],
+    minClearance: theme.space[3],
+  });
   const scrollContentStyle = [styles.scrollContent, { paddingTop: (embedded ? 0 : insets.top) + theme.space[4] }];
 
   useEffect(() => {
@@ -423,10 +427,7 @@ export function TripCreationForm({
   };
 
   const pinnedSearch = embedded && creationStep === 'tripDetails' && wizardStep === 'destinations';
-  useEffect(() => {
-    onDestinationStepChange?.(pinnedSearch);
-  }, [pinnedSearch, onDestinationStepChange]);
-  const overlayKeyboard = pinnedSearch && Platform.OS === 'ios';
+  const overlayKeyboard = embedded && Platform.OS === 'ios';
   const ResultsScroll = overlayKeyboard ? ScrollView : KeyboardAwareFormScrollView;
   const [focused, setFocused] = useState(false),
     [opaque, setOpaque] = useState(true);
@@ -505,7 +506,11 @@ export function TripCreationForm({
   return (
     <ScreenBackground style={styles.screenRoot}>
       <ResultsScroll
-        contentContainerStyle={[...scrollContentStyle, pinnedSearch && { paddingTop: headerHeight + theme.space[2] }]}
+        contentContainerStyle={[
+          ...scrollContentStyle,
+          overlayKeyboard && { paddingBottom: footerLayout.scrollPaddingBottom },
+          pinnedSearch && { paddingTop: headerHeight + theme.space[2] },
+        ]}
         {...(overlayKeyboard
           ? {
               automaticallyAdjustKeyboardInsets: true,
@@ -636,7 +641,7 @@ export function TripCreationForm({
         </View>
       </ResultsScroll>
       {searchOverlay}
-      <StickyActionFooter actionCount={1} layout={footerLayout}>
+      <StickyActionFooter actionCount={1} layout={footerLayout} style={styles.buttonOnlyFooter}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space[3] }}>
           {!isFirstStep && <SecondaryButton label="이전" onPress={goBack} disabled={submitting} />}
           <View style={{ flex: 1 }}>
@@ -1138,6 +1143,7 @@ function validateSettings(form: Pick<FormState, 'defaultCurrency' | 'defaultTrav
 }
 
 const styles = StyleSheet.create({
+  buttonOnlyFooter: { backgroundColor: 'transparent', borderTopWidth: 0, shadowOpacity: 0, elevation: 0 },
   pinnedHeader: {
     position: 'absolute',
     left: 0,

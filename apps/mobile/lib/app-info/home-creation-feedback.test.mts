@@ -14,6 +14,7 @@ test('embedded destination input stays outside the scrolling results and replace
   assert.match(wizard, /automaticallyAdjustKeyboardInsets: true/);
   assert.match(wizard, /accessibilityLabel="검색 키보드 닫기"/);
   const sheet = source('lib/home-ui/CreationSheet.tsx');
-  assert.match(sheet, /enabled=\{!\(Platform\.OS === 'ios' && screen === 'trip' && tripDestinationStep\)\}/);
+  assert.match(sheet, /enabled=\{!\(Platform\.OS === 'ios' && screen === 'trip'\)\}/);
+  assert.match(wizard, /const overlayKeyboard = embedded && Platform\.OS === 'ios'/);
   assert.match(wizard, /!pinnedSearch && \(\s*<SectionCard>/);
 });
