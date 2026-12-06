@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, View, type ImageSourcePropType } from 'react-native';
+import { Search } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, type ImageSourcePropType } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -435,8 +436,40 @@ export function TripCreationForm({
     }
   };
 
+  const pinnedSearch = embedded && creationStep === 'tripDetails' && wizardStep === 'destinations';
+  const canSearch = destinationSearchSubmitState(destinationQuery, destinationLoading).canSearch;
   return (
     <ScreenBackground style={styles.screenRoot}>
+      {pinnedSearch && (
+        <View style={styles.pinnedHeader}>
+          <View style={styles.searchCapsule}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="도시 검색 실행"
+              disabled={!canSearch}
+              style={styles.searchIcon}
+              onPress={() => void runDestinationSearch()}
+            >
+              <Search size={20} color={theme.color.textBody} />
+            </Pressable>
+            <TextInput
+              accessibilityLabel="여행할 도시 검색"
+              value={destinationQuery}
+              onChangeText={updateDestinationQuery}
+              placeholder="여행할 도시 검색"
+              placeholderTextColor={theme.color.textMuted}
+              returnKeyType="search"
+              onSubmitEditing={() => {
+                if (canSearch) void runDestinationSearch();
+              }}
+              style={styles.pinnedInput}
+            />
+            <Text accessibilityLabel={`선택한 도시 ${destinations.length}개, 최대 5개`} style={styles.searchCountText}>
+              {destinations.length}/5
+            </Text>
+          </View>
+        </View>
+      )}
       <KeyboardAwareFormScrollView
         contentContainerStyle={scrollContentStyle}
         keyboardFixedBottomOffset={footerLayout.keyboardFixedBottomOffset}
@@ -444,12 +477,14 @@ export function TripCreationForm({
         style={styles.scroll}
       >
         <View style={styles.wizardContent}>
-          <StepWizardHeader
-            backAction={!isFirstStep ? { disabled: submitting, label: '이전', onPress: goBack } : undefined}
-            currentStep={stepIndex + 1}
-            label={stepLabel}
-            totalSteps={totalStepCount}
-          />
+          {!pinnedSearch && (
+            <StepWizardHeader
+              backAction={!isFirstStep ? { disabled: submitting, label: '이전', onPress: goBack } : undefined}
+              currentStep={stepIndex + 1}
+              label={stepLabel}
+              totalSteps={totalStepCount}
+            />
+          )}
 
           {creationStep === 'eventType' ? <EventTypeStep submitting={submitting} /> : null}
 
@@ -472,6 +507,7 @@ export function TripCreationForm({
 
           {creationStep === 'tripDetails' && wizardStep === 'destinations' ? (
             <DestinationStep
+              pinnedSearch={pinnedSearch}
               destinationError={destinationError}
               destinationStatus={destinationStatus}
               destinations={destinations}
@@ -752,6 +788,7 @@ function MeetingContextStep({
 }
 
 type DestinationStepProps = {
+  pinnedSearch: boolean;
   destinationError: string | null;
   destinationStatus: ReturnType<typeof destinationSelectionStatus>;
   destinations: TripDestinationInput[];
@@ -767,6 +804,7 @@ type DestinationStepProps = {
 };
 
 function DestinationStep({
+  pinnedSearch,
   destinationError,
   destinationStatus,
   destinations,
@@ -800,6 +838,7 @@ function DestinationStep({
       ) : null}
 
       <InlineDestinationSearchPanel
+        pinnedSearch={pinnedSearch}
         destinations={destinations}
         error={destinationError}
         loading={loading}
@@ -821,6 +860,7 @@ function DestinationStep({
 }
 
 type InlineDestinationSearchPanelProps = {
+  pinnedSearch: boolean;
   destinations: TripDestinationInput[];
   error: string | null;
   loading: boolean;
@@ -833,6 +873,7 @@ type InlineDestinationSearchPanelProps = {
 };
 
 function InlineDestinationSearchPanel({
+  pinnedSearch,
   destinations,
   error,
   loading,
@@ -884,42 +925,48 @@ function InlineDestinationSearchPanel({
 
   return (
     <View style={styles.searchPanel}>
-      <SectionCard>
-        <FormField
-          label="도시 검색"
-          helperText="인기 도시는 바로 추가하고, 더 찾고 싶으면 검색해요."
-          errorText={error ?? undefined}
-        >
-          <View style={styles.searchPanelHeader}>
-            <View style={styles.searchCountBadge}>
-              <Text style={styles.searchCountText}>{destinations.length}/5</Text>
+      {!pinnedSearch && (
+        <SectionCard>
+          <FormField
+            label="도시 검색"
+            helperText="인기 도시는 바로 추가하고, 더 찾고 싶으면 검색해요."
+            errorText={error ?? undefined}
+          >
+            <View style={styles.searchPanelHeader}>
+              <View style={styles.searchCountBadge}>
+                <Text style={styles.searchCountText}>{destinations.length}/5</Text>
+              </View>
             </View>
-          </View>
-          <View style={styles.destinationSearchRow}>
-            <TextInput
-              editable={!loading}
-              onChangeText={onQueryChange}
-              onSubmitEditing={() => {
-                if (searchSubmitState.canSearch) {
-                  onSearch();
-                }
-              }}
-              placeholder="예: 오사카"
-              placeholderTextColor={theme.color.textFaint}
-              returnKeyType="search"
-              style={[styles.input, styles.destinationSearchInput]}
-              value={query}
-            />
-            <PrimaryButton
-              disabled={!searchSubmitState.canSearch}
-              label={searchSubmitState.buttonLabel}
-              loading={loading}
-              onPress={onSearch}
-            />
-          </View>
-        </FormField>
-      </SectionCard>
-
+            <View style={styles.destinationSearchRow}>
+              <TextInput
+                editable={!loading}
+                onChangeText={onQueryChange}
+                onSubmitEditing={() => {
+                  if (searchSubmitState.canSearch) {
+                    onSearch();
+                  }
+                }}
+                placeholder="예: 오사카"
+                placeholderTextColor={theme.color.textFaint}
+                returnKeyType="search"
+                style={[styles.input, styles.destinationSearchInput]}
+                value={query}
+              />
+              <PrimaryButton
+                disabled={!searchSubmitState.canSearch}
+                label={searchSubmitState.buttonLabel}
+                loading={loading}
+                onPress={onSearch}
+              />
+            </View>
+          </FormField>
+        </SectionCard>
+      )}
+      {pinnedSearch && error && (
+        <Text accessibilityRole="alert" style={styles.helperText}>
+          {error}
+        </Text>
+      )}
       <PopularDestinationList
         canAddMore={status.canAddMore}
         destinations={popularMatches}
@@ -933,7 +980,9 @@ function InlineDestinationSearchPanel({
           {searchSubmitState.helperText ? <Text style={styles.helperText}>{searchSubmitState.helperText}</Text> : null}
           {loading ? <Text style={styles.helperText}>도시를 검색하는 중...</Text> : null}
           {!loading && trimmedQuery.length >= 2 && !error && !searched ? (
-            <Text style={styles.resultEmptyText}>검색 버튼을 눌러 더 찾아보세요.</Text>
+            <Text style={styles.resultEmptyText}>
+              {pinnedSearch ? '돋보기 또는 키보드의 검색을 누르세요.' : '검색 버튼을 눌러 더 찾아보세요.'}
+            </Text>
           ) : null}
           {!loading && searched && trimmedQuery.length >= 2 && !error && results.length === 0 ? (
             <Text style={styles.resultEmptyText}>검색 결과가 없어요. 인기 도시에서 다시 골라도 돼요.</Text>
@@ -981,12 +1030,7 @@ type PopularDestinationListProps = {
 
 function PopularDestinationList({ canAddMore, destinations, onAdd, query, selectedKeys }: PopularDestinationListProps) {
   return (
-    <SectionCard
-      helper="원하는 도시를 빠르게 훑고 선택해요."
-      meta="TOP 7"
-      title={query ? '인기 도시에서 찾음' : '인기 도시'}
-      tone="sunken"
-    >
+    <SectionCard title={query ? '인기 도시에서 찾음' : '인기 도시'} tone="sunken">
       {destinations.length > 0 ? (
         <View style={styles.popularList}>
           {destinations.map((destination) => {
@@ -1076,6 +1120,25 @@ function validateSettings(form: Pick<FormState, 'defaultCurrency' | 'defaultTrav
 }
 
 const styles = StyleSheet.create({
+  pinnedHeader: { paddingHorizontal: theme.space[5], paddingVertical: theme.space[2] },
+  searchCapsule: {
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: theme.radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.color.borderStrong,
+    backgroundColor: theme.color.surfaceSoft,
+    paddingRight: theme.space[5],
+  },
+  searchIcon: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  pinnedInput: {
+    flex: 1,
+    minHeight: 44,
+    color: theme.color.textStrong,
+    fontSize: theme.font.size.body,
+    paddingVertical: 0,
+  },
   screenRoot: {
     flex: 1,
   },

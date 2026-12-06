@@ -4,6 +4,7 @@ import { router, type Href } from 'expo-router';
 import type { HomeOuting } from '@i-um/api-contract';
 import type { HomeViewModel } from '../trips/home';
 import { theme } from '../design';
+import { HomeCreateButton } from './HomeCreateButton';
 import { albumLayout } from './album-layout';
 
 export function ScheduleAlbum({
@@ -115,20 +116,7 @@ export function ScheduleAlbum({
           >
             <Text style={styles.title}>일정을 시작해요</Text>
             <Text style={styles.meta}>약속도 여행도, 모임 없이 만들 수 있어요.</Text>
-            <Pressable
-              accessibilityRole="button"
-              style={{
-                alignSelf: 'flex-start',
-                borderRadius: 12,
-                paddingHorizontal: 16,
-                minHeight: 44,
-                justifyContent: 'center',
-                backgroundColor: theme.color.shellHighest,
-              }}
-              onPress={onCreate}
-            >
-              <Text style={{ color: theme.color.surface, fontWeight: '700' }}>＋ 일정 만들기</Text>
-            </Pressable>
+            <HomeCreateButton label="일정 만들기" onPress={onCreate} />
           </View>
         ) : viewport > 0 ? (
           <ScrollView

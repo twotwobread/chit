@@ -150,8 +150,38 @@ export function CreationSheet({
             <ScrollView keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={styles.body}>
               {screen === 'choose' ? (
                 <>
-                  <SecondaryButton label="약속" onPress={() => setScreen('outing')} />
-                  <SecondaryButton label="여행" onPress={() => setScreen('trip')} />
+                  {(
+                    [
+                      {
+                        kind: 'outing',
+                        label: '약속',
+                        hint: '식사, 전시처럼 가볍게 만날 때',
+                        color: theme.color.chit.choicePeach,
+                      },
+                      {
+                        kind: 'trip',
+                        label: '여행',
+                        hint: '목적지와 기간을 정해 떠날 때',
+                        color: theme.color.chit.choiceSage,
+                      },
+                    ] as const
+                  ).map((choice) => (
+                    <Pressable
+                      key={choice.kind}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${choice.label}, ${choice.hint}`}
+                      onPress={() => setScreen(choice.kind)}
+                      style={({ pressed }) => [
+                        styles.choice,
+                        { backgroundColor: choice.color, opacity: pressed ? 0.8 : 1 },
+                      ]}
+                    >
+                      <Text style={{ fontSize: 18, fontWeight: '700', color: theme.color.textStrong }}>
+                        {choice.label}
+                      </Text>
+                      <Text style={{ fontSize: 13, color: theme.color.textBody }}>{choice.hint}</Text>
+                    </Pressable>
+                  ))}
                 </>
               ) : screen === 'groups' ? (
                 meetings.map((m) => (
@@ -230,6 +260,14 @@ const styles = StyleSheet.create({
   handle: { height: 28, alignItems: 'center', justifyContent: 'center' },
   line: { height: 4, width: 40, borderRadius: 3, backgroundColor: theme.color.borderStrong },
   body: { padding: 20, gap: 8 },
+  choice: {
+    gap: 3,
+    borderWidth: 1,
+    borderRadius: 15,
+    borderColor: theme.color.chit.choiceBorder,
+    paddingVertical: 14,
+    paddingHorizontal: 17,
+  },
   input: {
     minHeight: 44,
     padding: 10,

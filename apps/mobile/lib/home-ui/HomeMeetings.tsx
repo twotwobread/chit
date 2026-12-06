@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import type { MeetingListItem } from '@i-um/api-contract';
 import { listMeetings } from '../trips/meeting-api';
 import { theme } from '../design';
+import { HomeCreateButton } from './HomeCreateButton';
 import type { SheetLaunch } from './CreationSheet';
 export function HomeMeetings({
   revision,
@@ -39,11 +40,7 @@ export function HomeMeetings({
         <Text accessibilityRole="header" style={styles.title}>
           내 모임
         </Text>
-        {!!rows?.length && (
-          <Pressable style={styles.action} accessibilityRole="button" onPress={() => open({ type: 'group' })}>
-            <Text>＋ 모임 만들기</Text>
-          </Pressable>
-        )}
+        {!!rows?.length && <HomeCreateButton compact label="모임 만들기" onPress={() => open({ type: 'group' })} />}
       </View>
       <View style={styles.box}>
         <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>
@@ -81,9 +78,7 @@ export function HomeMeetings({
           ) : (
             <>
               <Text style={{ color: theme.color.textMuted }}>자주 만나는 사람들과 일정을 모아보세요.</Text>
-              <Pressable accessibilityRole="button" style={styles.action} onPress={() => open({ type: 'group' })}>
-                <Text style={{ fontWeight: '700' }}>모임 만들기</Text>
-              </Pressable>
+              <HomeCreateButton compact label="모임 만들기" onPress={() => open({ type: 'group' })} />
             </>
           )}
         </ScrollView>
