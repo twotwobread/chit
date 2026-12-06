@@ -188,8 +188,8 @@ test('selected bottom and trip tab surfaces use soft paper with a Coral edge', (
   assert.doesNotMatch(tabButtonSource, /tabButtonSelected:[\s\S]*backgroundColor: theme\.color\.primary/);
   assert.match(tabButtonSource, /iconColor = selected \? theme\.color\.actionPrimary : theme\.color\.textMuted/);
   assert.match(tabButtonSource, /labelSelected:[\s\S]*color: theme\.color\.textStrong/);
-  assert.match(bottomMenuSource, /<InteractiveSurface/);
-  assert.match(tripTabBarSource, /<TabButton/);
+  assert.match(bottomMenuSource, /<TabDock/);
+  assert.match(tripTabBarSource, /<TabDock/);
 });
 
 test('Issue 399 navigation chrome adopts shared interactive primitives without route drift', () => {
@@ -200,19 +200,14 @@ test('Issue 399 navigation chrome adopts shared interactive primitives without r
 
   assert.match(indexSource, /TabButton/);
   assert.match(indexSource, /FloatingActionButton/);
-  assert.match(
-    bottomMenuSource,
-    /import \{ InteractiveSurface \} from '\.\.\/design\/foundation\/interactive-surface';/,
-  );
+  const dock = readMobileSource('../navigation/TabDock.tsx');
   assert.doesNotMatch(bottomMenuSource, /<Pressable/);
-  assert.match(bottomMenuSource, /<InteractiveSurface[\s\S]*accessibilityRole="tab"[\s\S]*selected=\{focused\}/);
+  assert.match(dock, /<InteractiveSurface[\s\S]*accessibilityRole="tab"[\s\S]*selected=\{focused\}/);
   assert.match(bottomMenuSource, /markExplicitHomeIntent\(\)/);
   assert.match(bottomMenuSource, /router\.replace\('\/'\)/);
   assert.match(bottomMenuSource, /router\.replace\('\/mypage'\)/);
 
-  assert.match(tripTabBarSource, /import \{ TabButton, theme \} from '\.\.\/design';/);
   assert.doesNotMatch(tripTabBarSource, /<Pressable/);
-  assert.match(tripTabBarSource, /<TabButton[\s\S]*accessibilityRole="tab"[\s\S]*selected=\{focused\}/);
   assert.match(
     tripTabBarSource,
     /navigation\.emit\(\{ canPreventDefault: true, target: route\.key, type: 'tabPress' \}\)/,
@@ -282,14 +277,11 @@ test('shared primitives encode stable secondary-label and action layout defaults
 });
 
 test('key tab and chip primitives expose explicit accessibility labels with selected state', () => {
-  const bottomMenuSource = readMobileSource('../navigation/BottomMenu.tsx');
-  const tripTabBarSource = readMobileSource('../navigation/TripTabBar.tsx');
+  const dock = readMobileSource('../navigation/TabDock.tsx');
   const dayChipsSource = readMobileSource('../trip-ui/DayChips.tsx');
 
-  assert.match(bottomMenuSource, /accessibilityLabel=\{tab\.label\}/);
-  assert.match(bottomMenuSource, /selected=\{focused\}/);
-  assert.match(tripTabBarSource, /accessibilityLabel=\{label\}/);
-  assert.match(tripTabBarSource, /selected=\{focused\}/);
+  assert.match(dock, /accessibilityLabel=\{tab\.label\}/);
+  assert.match(dock, /selected=\{focused\}/);
   assert.match(chipSource, /accessibilityLabel=\{label\}/);
   assert.match(segmentedControlSource, /accessibilityLabel=\{option\}/);
   assert.match(dayChipsSource, /accessibilityLabel=\{buildDayChipAccessibilityLabel\(day\)\}/);
