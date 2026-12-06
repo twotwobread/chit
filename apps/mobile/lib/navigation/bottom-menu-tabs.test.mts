@@ -8,6 +8,7 @@ test('root bottom menu exposes Home and My tabs with icon identifiers', () => {
     BOTTOM_MENU_TABS.map(({ icon, id, label }) => ({ icon, id, label })),
     [
       { icon: 'house', id: 'home', label: '홈' },
+      { icon: 'receipt', id: 'ledger', label: '정산' },
       { icon: 'user-round', id: 'my', label: '마이' },
     ],
   );

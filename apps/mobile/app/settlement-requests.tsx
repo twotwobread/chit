@@ -1,15 +1,16 @@
 import { ScrollView } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { SecondaryButton, theme } from '../lib/design';
+import { useLocalSearchParams } from 'expo-router';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { theme } from '../lib/design';
+import { dockClearance } from '../lib/navigation/floating-dock-layout';
 import { SettlementInbox } from '../lib/home-ui/SettlementInbox';
 export default function SettlementRequests() {
   const { direction } = useLocalSearchParams<{ direction?: string }>();
+  const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.color.bg }}>
-      <ScrollView contentContainerStyle={{ padding: theme.space[5], gap: theme.space[4] }}>
-        <SecondaryButton label="홈으로" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-        <SettlementInbox full initialSending={direction !== 'receive'} />
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: theme.color.bg }}>
+      <ScrollView contentContainerStyle={{ padding: theme.space[4], paddingBottom: dockClearance(insets.bottom) }}>
+        <SettlementInbox initialSending={direction !== 'receive'} />
       </ScrollView>
     </SafeAreaView>
   );

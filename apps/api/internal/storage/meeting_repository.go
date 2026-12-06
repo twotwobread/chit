@@ -42,9 +42,10 @@ func (s *Store) CreateMeetingWithOwner(ctx context.Context, record meeting.Creat
 
 func createMeetingWithOwner(ctx context.Context, qtx *db.Queries, record meeting.CreateMeetingRecord) (meeting.Meeting, meeting.MeetingMember, error) {
 	createdMeeting, err := qtx.CreateMeeting(ctx, db.CreateMeetingParams{
-		Name:       record.Name,
-		Visibility: record.Visibility,
-		CreatedBy:  mustUUID(record.CreatedBy),
+		Description: record.Description,
+		Name:        record.Name,
+		Visibility:  record.Visibility,
+		CreatedBy:   mustUUID(record.CreatedBy),
 	})
 	if err != nil {
 		return meeting.Meeting{}, meeting.MeetingMember{}, err
@@ -69,6 +70,7 @@ func (s *Store) ListSavedMeetingsByMemberUser(ctx context.Context, userID string
 	items := make([]meeting.MeetingListItem, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, meeting.MeetingListItem{
+			Description: row.Description,
 			ID:          row.ID,
 			Name:        row.Name,
 			Visibility:  row.Visibility,

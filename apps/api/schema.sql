@@ -656,6 +656,7 @@ CREATE INDEX notification_push_outbox_running_idx
 CREATE TABLE meetings (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL,
+  description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 200),
   visibility text NOT NULL,
   created_by uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   created_at timestamptz NOT NULL DEFAULT now(),

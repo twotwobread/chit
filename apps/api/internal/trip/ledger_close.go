@@ -25,6 +25,8 @@ type LedgerPreview struct {
 type PersonalRequest struct {
 	ID          string `json:"id"`
 	EventID     string `json:"eventId"`
+	EventTitle  string `json:"eventTitle"`
+	TripID      string `json:"tripId,omitempty"`
 	Sending     bool   `json:"sending"`
 	Counterpart string `json:"counterpart"`
 	Currency    string `json:"currency"`

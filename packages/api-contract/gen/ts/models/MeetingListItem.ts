@@ -5,6 +5,7 @@
 import type { MeetingMemberRole } from './MeetingMemberRole';
 import type { MeetingVisibility } from './MeetingVisibility';
 export type MeetingListItem = {
+    description?: string;
     id: string;
     name: string;
     visibility: MeetingVisibility;

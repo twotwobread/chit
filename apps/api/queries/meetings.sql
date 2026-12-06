@@ -9,10 +9,12 @@ WHERE id = $1::uuid
 -- name: CreateMeeting :one
 INSERT INTO meetings (
   name,
+  description,
   visibility,
   created_by
 ) VALUES (
   sqlc.arg(name),
+  sqlc.arg(description),
   sqlc.arg(visibility),
   sqlc.arg(created_by)::uuid
 )
@@ -48,6 +50,7 @@ RETURNING
 SELECT
   m.id::text AS id,
   m.name,
+  m.description,
   m.visibility,
   (
     SELECT count(*)::int

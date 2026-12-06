@@ -52,15 +52,17 @@ func (q *Queries) LockLedgerForPreview(ctx context.Context, arg LockLedgerForPre
 }
 
 const mySettlementRequests = `-- name: MySettlementRequests :many
-SELECT id::text, event_id::text, (sender_id=$1::uuid)::boolean AS sending,
+SELECT sr.id::text AS id, sr.event_id::text AS event_id, e.title AS event_title, coalesce(e.trip_id::text, '')::text AS trip_id, (sender_id=$1::uuid)::boolean AS sending,
  (CASE WHEN sender_id=$1::uuid THEN receiver_name ELSE sender_name END)::text AS counterpart, currency, amount_minor
-FROM settlement_requests WHERE sender_id=$1::uuid OR receiver_id=$1::uuid
-ORDER BY created_at DESC, id
+FROM settlement_requests sr JOIN events e ON e.id=sr.event_id WHERE sender_id=$1::uuid OR receiver_id=$1::uuid
+ORDER BY sr.created_at DESC, sr.id
 `
 
 type MySettlementRequestsRow struct {
 	ID          string
 	EventID     string
+	EventTitle  string
+	TripID      string
 	Sending     bool
 	Counterpart string
 	Currency    string
@@ -79,6 +81,8 @@ func (q *Queries) MySettlementRequests(ctx context.Context, userID pgtype.UUID) 
 		if err := rows.Scan(
 			&i.ID,
 			&i.EventID,
+			&i.EventTitle,
+			&i.TripID,
 			&i.Sending,
 			&i.Counterpart,
 			&i.Currency,

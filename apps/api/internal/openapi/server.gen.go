@@ -533,6 +533,8 @@ type CreateMeetingInviteResponse struct {
 
 // CreateMeetingRequest defines model for CreateMeetingRequest.
 type CreateMeetingRequest struct {
+	Description *string `json:"description,omitempty"`
+
 	// Name Server trims leading/trailing whitespace.
 	Name string `json:"name"`
 }
@@ -1326,6 +1328,7 @@ type MeetingInvite struct {
 // MeetingListItem defines model for MeetingListItem.
 type MeetingListItem struct {
 	CreatedAt   time.Time         `json:"createdAt"`
+	Description *string           `json:"description,omitempty"`
 	Id          string            `json:"id"`
 	MemberCount int               `json:"memberCount"`
 	MyRole      MeetingMemberRole `json:"myRole"`
@@ -1483,8 +1486,12 @@ type PersonalSettlementRequest struct {
 	Counterpart string `json:"counterpart"`
 	Currency    string `json:"currency"`
 	EventId     string `json:"eventId"`
+	EventTitle  string `json:"eventTitle"`
 	Id          string `json:"id"`
 	Sending     bool   `json:"sending"`
+
+	// TripId Linked trip for opening its ledger; omitted for outings.
+	TripId *string `json:"tripId,omitempty"`
 }
 
 // PlaceScheduleItemDetails defines model for PlaceScheduleItemDetails.

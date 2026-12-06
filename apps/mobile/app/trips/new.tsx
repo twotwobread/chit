@@ -1,5 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, View, type ImageSourcePropType } from 'react-native';
+import { Search, X } from 'lucide-react-native';
+import { BlurView } from 'expo-blur';
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Platform,
+  ScrollView,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ImageSourcePropType,
+} from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -22,7 +35,6 @@ import {
   SecondaryButton,
   SectionCard,
   SelectableListRow,
-  StepWizardHeader,
   TextInputField,
   theme,
 } from '../../lib/design';
@@ -60,7 +72,6 @@ import {
 } from '../../lib/trips/event-participants';
 import {
   applySuggestedTripName,
-  createTripWizardSteps,
   nextCreateTripWizardStep,
   previousCreateTripWizardStep,
   suggestTripName,
@@ -73,12 +84,7 @@ import {
   type PopularTripDestination,
 } from '../../lib/trips/popular-destinations';
 import { selectTripDateRangeCalendarDate } from '../../lib/trips/trip-date-range-calendar';
-import {
-  buildTripDefaultTravelModeSelectorViewModel,
-  defaultTripTravelMode,
-  isTripDefaultTravelMode,
-  travelModeDisplayLabel,
-} from '../../lib/trips/travel-mode';
+import { defaultTripTravelMode, isTripDefaultTravelMode } from '../../lib/trips/travel-mode';
 
 type FormState = {
   name: string;
@@ -114,20 +120,26 @@ const destinationImageSources: Record<PopularDestinationImageKey, ImageSourcePro
   tokyo: require('../../assets/destinations/tokyo.png'),
 };
 
-const stepCopy: Record<CreateTripWizardStep, { label: string }> = {
-  destinations: { label: '여행지' },
-  dates: { label: '여행기간' },
-  settings: { label: '기본 설정' },
-  review: { label: '최종 확인' },
-};
-
 type CreationStep = 'eventType' | 'meetingContext' | 'tripDetails';
 
 export default function NewTripScreen() {
+  return <TripCreationForm />;
+}
+export function TripCreationForm({
+  embedded = false,
+  meetingId,
+  onCreated,
+  onState,
+}: {
+  embedded?: boolean;
+  meetingId?: string;
+  onCreated?: (id: string) => void;
+  onState?: (dirty: boolean, busy: boolean) => void;
+}) {
   const insets = useSafeAreaInsets();
   const [form, setForm] = useState<FormState>(initialForm);
   const [destinations, setDestinations] = useState<TripDestinationInput[]>([]);
-  const [creationStep, setCreationStep] = useState<CreationStep>('eventType');
+  const [creationStep, setCreationStep] = useState<CreationStep>(embedded ? 'tripDetails' : 'eventType');
   const [meetingContext, setMeetingContext] = useState<CreateTripMeetingContextSelection>(() =>
     defaultCreateTripMeetingContext(),
   );
@@ -153,24 +165,19 @@ export default function NewTripScreen() {
   const destinationStatus = destinationSelectionStatus(destinations);
   const suggestedName = suggestTripName(destinations, form.startDate, form.endDate);
   const effectiveTripName = applySuggestedTripName(form.name, suggestedName, nameEdited);
-  const stepIndex =
-    creationStep === 'eventType'
-      ? 0
-      : creationStep === 'meetingContext'
-        ? 1
-        : createTripWizardSteps.indexOf(wizardStep) + 2;
-  const stepLabel =
-    creationStep === 'eventType'
-      ? '만들기 종류'
-      : creationStep === 'meetingContext'
-        ? '함께할 모임'
-        : stepCopy[wizardStep].label;
-  const totalStepCount = createTripWizardSteps.length + 2;
-  const isFirstStep = creationStep === 'eventType';
+  const isFirstStep = embedded ? wizardStep === 'destinations' : creationStep === 'eventType';
+  useEffect(() => {
+    onState?.(Boolean(destinations.length || destinationQuery || form !== initialForm), submitting);
+  }, [onState, destinations.length, destinationQuery, form, submitting]);
   const isReviewStep = creationStep === 'tripDetails' && wizardStep === 'review';
-  const footerLayout = useStickyActionFooterLayout({ actionCount: 1 });
-  const travelModeSelector = buildTripDefaultTravelModeSelectorViewModel(form.defaultTravelMode);
-  const scrollContentStyle = [styles.scrollContent, { paddingTop: insets.top + theme.space[4] }];
+  const footerLayout = useStickyActionFooterLayout({
+    actionCount: 1,
+    bottomSafeArea: embedded ? 0 : insets.bottom,
+    paddingTop: 0,
+    minBottomPadding: theme.space[2],
+    minClearance: theme.space[3],
+  });
+  const scrollContentStyle = [styles.scrollContent, { paddingTop: (embedded ? 0 : insets.top) + theme.space[4] }];
 
   useEffect(() => {
     let active = true;
@@ -280,6 +287,9 @@ export default function NewTripScreen() {
       .finally(() => setMeetingMembersLoading(false));
   };
 
+  useEffect(() => {
+    if (embedded && meetingId) selectExistingMeeting(meetingId);
+  }, [embedded, meetingId]);
   const toggleMeetingParticipant = (memberId: string) => {
     setMeetingContext((current) => {
       if (current.mode !== 'existing') {
@@ -324,7 +334,7 @@ export default function NewTripScreen() {
       return validateDateRange(form, today);
     }
     if (step === 'settings') {
-      return validateSettings(form);
+      return validateForm(form, today, effectiveTripName);
     }
     return validateForm(form, today, effectiveTripName) ?? validateTripDestinations(destinations);
   };
@@ -391,7 +401,7 @@ export default function NewTripScreen() {
     setSubmitting(true);
     setError(null);
     try {
-      await createTrip({
+      const result = await createTrip({
         name: resolvedName,
         startDate: form.startDate,
         endDate: form.endDate,
@@ -400,7 +410,8 @@ export default function NewTripScreen() {
         meetingContext: buildCreateTripMeetingContextPayload(meetingContext, resolvedName),
         destinations: buildCreateTripDestinations(destinations),
       });
-      router.replace('/');
+      if (onCreated) onCreated(result.trip.id);
+      else router.replace('/');
     } catch (submitError) {
       if (
         submitError instanceof MobileAuthError &&
@@ -415,22 +426,104 @@ export default function NewTripScreen() {
     }
   };
 
+  const pinnedSearch = embedded && creationStep === 'tripDetails' && wizardStep === 'destinations';
+  const overlayKeyboard = embedded && Platform.OS === 'ios';
+  const ResultsScroll = overlayKeyboard ? ScrollView : KeyboardAwareFormScrollView;
+  const [focused, setFocused] = useState(false),
+    [opaque, setOpaque] = useState(true);
+  const [headerHeight, setHeaderHeight] = useState(54);
+  useEffect(() => {
+    if (!pinnedSearch || Platform.OS !== 'ios') return;
+    let active = true;
+    const sub = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setOpaque);
+    void AccessibilityInfo.isReduceTransparencyEnabled()
+      .then((value) => {
+        if (active) setOpaque(value);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, [pinnedSearch]);
+  const canSearch = destinationSearchSubmitState(destinationQuery, destinationLoading).canSearch;
+  const searchOverlay = pinnedSearch && (
+    <View
+      pointerEvents="box-none"
+      style={styles.pinnedHeader}
+      onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
+    >
+      <View style={styles.searchCapsule}>
+        {overlayKeyboard && !opaque && (
+          <BlurView pointerEvents="none" intensity={16} tint="light" style={StyleSheet.absoluteFill} />
+        )}
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: overlayKeyboard && !opaque ? theme.color.chit.dockGlass : theme.color.surface },
+          ]}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="도시 검색 실행"
+          disabled={!canSearch}
+          style={styles.searchIcon}
+          onPress={() => void runDestinationSearch()}
+        >
+          <Search size={20} color={theme.color.textBody} />
+        </Pressable>
+        <TextInput
+          accessibilityLabel="여행할 도시 검색"
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          value={destinationQuery}
+          onChangeText={updateDestinationQuery}
+          placeholder="여행할 도시 검색"
+          placeholderTextColor={theme.color.textMuted}
+          returnKeyType="search"
+          onSubmitEditing={() => {
+            if (canSearch) void runDestinationSearch();
+          }}
+          style={styles.pinnedInput}
+        />
+        <Text accessibilityLabel={`선택한 도시 ${destinations.length}개, 최대 5개`} style={styles.searchCountText}>
+          {destinations.length}/5
+        </Text>
+      </View>
+      {focused && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="검색 키보드 닫기"
+          style={styles.dismissSearch}
+          onPress={() => Keyboard.dismiss()}
+        >
+          <X size={19} color={theme.color.textStrong} />
+        </Pressable>
+      )}
+    </View>
+  );
   return (
     <ScreenBackground style={styles.screenRoot}>
-      <KeyboardAwareFormScrollView
-        contentContainerStyle={scrollContentStyle}
-        keyboardFixedBottomOffset={footerLayout.keyboardFixedBottomOffset}
-        keyboardMinClearance={footerLayout.keyboardMinClearance}
+      <ResultsScroll
+        contentContainerStyle={[
+          ...scrollContentStyle,
+          overlayKeyboard && { paddingBottom: footerLayout.scrollPaddingBottom },
+          pinnedSearch && { paddingTop: headerHeight + theme.space[2] },
+        ]}
+        {...(overlayKeyboard
+          ? {
+              automaticallyAdjustKeyboardInsets: true,
+              keyboardDismissMode: 'interactive' as const,
+              keyboardShouldPersistTaps: 'handled' as const,
+            }
+          : {
+              keyboardFixedBottomOffset: footerLayout.keyboardFixedBottomOffset,
+              keyboardMinClearance: footerLayout.keyboardMinClearance,
+            })}
         style={styles.scroll}
       >
-        <View style={styles.wizardContent}>
-          <StepWizardHeader
-            backAction={!isFirstStep ? { disabled: submitting, label: '이전', onPress: goBack } : undefined}
-            currentStep={stepIndex + 1}
-            label={stepLabel}
-            totalSteps={totalStepCount}
-          />
-
+        <View style={[styles.wizardContent, isReviewStep && { flexGrow: 1 }]}>
           {creationStep === 'eventType' ? <EventTypeStep submitting={submitting} /> : null}
 
           {creationStep === 'meetingContext' ? (
@@ -452,6 +545,7 @@ export default function NewTripScreen() {
 
           {creationStep === 'tripDetails' && wizardStep === 'destinations' ? (
             <DestinationStep
+              pinnedSearch={pinnedSearch}
               destinationError={destinationError}
               destinationStatus={destinationStatus}
               destinations={destinations}
@@ -481,6 +575,27 @@ export default function NewTripScreen() {
 
           {creationStep === 'tripDetails' && wizardStep === 'settings' ? (
             <View style={styles.stepStack}>
+              <SectionCard>
+                <TextInputField
+                  disabled={submitting}
+                  label="여행 제목"
+                  required
+                  value={effectiveTripName}
+                  placeholder="예: 오사카 3박 4일"
+                  onChangeText={(name) => {
+                    setForm((current) => ({ ...current, name }));
+                    setNameEdited(true);
+                    setError(null);
+                  }}
+                />
+                {nameEdited && (
+                  <SecondaryButton
+                    disabled={submitting}
+                    label="추천 이름으로 다시 채우기"
+                    onPress={resetNameToSuggestion}
+                  />
+                )}
+              </SectionCard>
               <SectionCard helper="여행 지출 입력의 기본값으로 사용돼요." title="기본 통화">
                 <View style={styles.optionRow}>
                   {currencies.map((currency) => {
@@ -500,54 +615,13 @@ export default function NewTripScreen() {
                   })}
                 </View>
               </SectionCard>
-
-              <SectionCard helper="오늘 화면과 일정 이동 시간 계산의 기본 기준이에요." title={travelModeSelector.label}>
-                <View style={styles.optionRow}>
-                  {travelModeSelector.options.map((option) => (
-                    <ChoiceChip
-                      accessibilityLabel={option.accessibilityLabel}
-                      disabled={submitting}
-                      key={option.mode}
-                      label={option.label}
-                      onPress={() => {
-                        setForm((current) => ({ ...current, defaultTravelMode: option.mode }));
-                        setError(null);
-                      }}
-                      selected={option.selected}
-                    />
-                  ))}
-                </View>
-                <Text style={styles.inlineHint}>도보는 trip 기본값이 아니라 구간별 확인 옵션으로 유지돼요.</Text>
-              </SectionCard>
             </View>
           ) : null}
 
           {creationStep === 'tripDetails' && wizardStep === 'review' ? (
             <View style={styles.stepStack}>
-              <SectionCard>
-                <TextInputField
-                  disabled={submitting}
-                  helperText="추천 이름을 그대로 쓰거나 원하는 이름으로 바꿀 수 있어요."
-                  label="여행 이름"
-                  onChangeText={(name) => {
-                    setForm((current) => ({ ...current, name }));
-                    setNameEdited(true);
-                    setError(null);
-                  }}
-                  placeholder="예: 오사카 3박 4일"
-                  required
-                  value={effectiveTripName}
-                />
-                {nameEdited ? (
-                  <SecondaryButton
-                    disabled={submitting}
-                    label="추천 이름으로 다시 채우기"
-                    onPress={resetNameToSuggestion}
-                  />
-                ) : null}
-              </SectionCard>
-
               <SectionCard tone="sunken">
+                <SummaryRow label="여행 제목" value={effectiveTripName.trim()} />
                 <SummaryRow
                   label="여행 도시"
                   value={destinations.map((destination) => destination.displayName).join(' · ')}
@@ -555,7 +629,6 @@ export default function NewTripScreen() {
                 <SummaryRow label="여행 기간" value={`${form.startDate} ~ ${form.endDate}`} />
                 <SummaryRow label="기본 통화" value={form.defaultCurrency} />
                 <SummaryRow label="함께하는 모임" value={createTripMeetingContextSummary(meetingContext, meetings)} />
-                <SummaryRow label="이동 방식" value={travelModeDisplayLabel(form.defaultTravelMode)} />
               </SectionCard>
             </View>
           ) : null}
@@ -565,16 +638,25 @@ export default function NewTripScreen() {
               <Text style={styles.errorText}>{error}</Text>
             </SectionCard>
           ) : null}
+          {isReviewStep && (
+            <Text style={[styles.inlineHint, styles.reviewHint]}>여행지와 날짜가 맞는지 한 번 더 확인해 주세요.</Text>
+          )}
         </View>
-      </KeyboardAwareFormScrollView>
-      <StickyActionFooter actionCount={1} layout={footerLayout}>
-        <PrimaryButton
-          disabled={submitting}
-          label={isReviewStep ? '여행 만들기' : '다음'}
-          loading={submitting}
-          loadingLabel="여행 만드는 중..."
-          onPress={isReviewStep ? () => void submit() : goNext}
-        />
+      </ResultsScroll>
+      {searchOverlay}
+      <StickyActionFooter actionCount={1} layout={footerLayout} style={styles.buttonOnlyFooter}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space[3] }}>
+          {!isFirstStep && <SecondaryButton label="이전" onPress={goBack} disabled={submitting} />}
+          <View style={{ flex: 1 }}>
+            <PrimaryButton
+              disabled={submitting}
+              label={isReviewStep ? '여행 만들기' : '다음'}
+              loading={submitting}
+              loadingLabel="여행 만드는 중..."
+              onPress={isReviewStep ? () => void submit() : goNext}
+            />
+          </View>
+        </View>
       </StickyActionFooter>
     </ScreenBackground>
   );
@@ -732,6 +814,7 @@ function MeetingContextStep({
 }
 
 type DestinationStepProps = {
+  pinnedSearch: boolean;
   destinationError: string | null;
   destinationStatus: ReturnType<typeof destinationSelectionStatus>;
   destinations: TripDestinationInput[];
@@ -747,6 +830,7 @@ type DestinationStepProps = {
 };
 
 function DestinationStep({
+  pinnedSearch,
   destinationError,
   destinationStatus,
   destinations,
@@ -780,6 +864,7 @@ function DestinationStep({
       ) : null}
 
       <InlineDestinationSearchPanel
+        pinnedSearch={pinnedSearch}
         destinations={destinations}
         error={destinationError}
         loading={loading}
@@ -801,6 +886,7 @@ function DestinationStep({
 }
 
 type InlineDestinationSearchPanelProps = {
+  pinnedSearch: boolean;
   destinations: TripDestinationInput[];
   error: string | null;
   loading: boolean;
@@ -813,6 +899,7 @@ type InlineDestinationSearchPanelProps = {
 };
 
 function InlineDestinationSearchPanel({
+  pinnedSearch,
   destinations,
   error,
   loading,
@@ -864,42 +951,48 @@ function InlineDestinationSearchPanel({
 
   return (
     <View style={styles.searchPanel}>
-      <SectionCard>
-        <FormField
-          label="도시 검색"
-          helperText="인기 도시는 바로 추가하고, 더 찾고 싶으면 검색해요."
-          errorText={error ?? undefined}
-        >
-          <View style={styles.searchPanelHeader}>
-            <View style={styles.searchCountBadge}>
-              <Text style={styles.searchCountText}>{destinations.length}/5</Text>
+      {!pinnedSearch && (
+        <SectionCard>
+          <FormField
+            label="도시 검색"
+            helperText="인기 도시는 바로 추가하고, 더 찾고 싶으면 검색해요."
+            errorText={error ?? undefined}
+          >
+            <View style={styles.searchPanelHeader}>
+              <View style={styles.searchCountBadge}>
+                <Text style={styles.searchCountText}>{destinations.length}/5</Text>
+              </View>
             </View>
-          </View>
-          <View style={styles.destinationSearchRow}>
-            <TextInput
-              editable={!loading}
-              onChangeText={onQueryChange}
-              onSubmitEditing={() => {
-                if (searchSubmitState.canSearch) {
-                  onSearch();
-                }
-              }}
-              placeholder="예: 오사카"
-              placeholderTextColor={theme.color.textFaint}
-              returnKeyType="search"
-              style={[styles.input, styles.destinationSearchInput]}
-              value={query}
-            />
-            <PrimaryButton
-              disabled={!searchSubmitState.canSearch}
-              label={searchSubmitState.buttonLabel}
-              loading={loading}
-              onPress={onSearch}
-            />
-          </View>
-        </FormField>
-      </SectionCard>
-
+            <View style={styles.destinationSearchRow}>
+              <TextInput
+                editable={!loading}
+                onChangeText={onQueryChange}
+                onSubmitEditing={() => {
+                  if (searchSubmitState.canSearch) {
+                    onSearch();
+                  }
+                }}
+                placeholder="예: 오사카"
+                placeholderTextColor={theme.color.textFaint}
+                returnKeyType="search"
+                style={[styles.input, styles.destinationSearchInput]}
+                value={query}
+              />
+              <PrimaryButton
+                disabled={!searchSubmitState.canSearch}
+                label={searchSubmitState.buttonLabel}
+                loading={loading}
+                onPress={onSearch}
+              />
+            </View>
+          </FormField>
+        </SectionCard>
+      )}
+      {pinnedSearch && error && (
+        <Text accessibilityRole="alert" style={styles.helperText}>
+          {error}
+        </Text>
+      )}
       <PopularDestinationList
         canAddMore={status.canAddMore}
         destinations={popularMatches}
@@ -913,7 +1006,9 @@ function InlineDestinationSearchPanel({
           {searchSubmitState.helperText ? <Text style={styles.helperText}>{searchSubmitState.helperText}</Text> : null}
           {loading ? <Text style={styles.helperText}>도시를 검색하는 중...</Text> : null}
           {!loading && trimmedQuery.length >= 2 && !error && !searched ? (
-            <Text style={styles.resultEmptyText}>검색 버튼을 눌러 더 찾아보세요.</Text>
+            <Text style={styles.resultEmptyText}>
+              {pinnedSearch ? '돋보기 또는 키보드의 검색을 누르세요.' : '검색 버튼을 눌러 더 찾아보세요.'}
+            </Text>
           ) : null}
           {!loading && searched && trimmedQuery.length >= 2 && !error && results.length === 0 ? (
             <Text style={styles.resultEmptyText}>검색 결과가 없어요. 인기 도시에서 다시 골라도 돼요.</Text>
@@ -961,12 +1056,7 @@ type PopularDestinationListProps = {
 
 function PopularDestinationList({ canAddMore, destinations, onAdd, query, selectedKeys }: PopularDestinationListProps) {
   return (
-    <SectionCard
-      helper="원하는 도시를 빠르게 훑고 선택해요."
-      meta="TOP 7"
-      title={query ? '인기 도시에서 찾음' : '인기 도시'}
-      tone="sunken"
-    >
+    <SectionCard title={query ? '인기 도시에서 찾음' : '인기 도시'} tone="sunken">
       {destinations.length > 0 ? (
         <View style={styles.popularList}>
           {destinations.map((destination) => {
@@ -1056,6 +1146,47 @@ function validateSettings(form: Pick<FormState, 'defaultCurrency' | 'defaultTrav
 }
 
 const styles = StyleSheet.create({
+  reviewHint: { marginTop: 'auto', textAlign: 'center' },
+  buttonOnlyFooter: { backgroundColor: 'transparent', borderTopWidth: 0, shadowOpacity: 0, elevation: 0 },
+  pinnedHeader: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    zIndex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space[2],
+    paddingHorizontal: theme.space[5],
+    paddingVertical: theme.space[2],
+  },
+  dismissSearch: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.color.surfaceSoft,
+    borderRadius: theme.radius.pill,
+  },
+  searchCapsule: {
+    flex: 1,
+    overflow: 'hidden',
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: theme.radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.color.borderStrong,
+    paddingRight: theme.space[5],
+  },
+  searchIcon: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  pinnedInput: {
+    flex: 1,
+    minHeight: 44,
+    color: theme.color.textStrong,
+    fontSize: theme.font.size.body,
+    paddingVertical: 0,
+  },
   screenRoot: {
     flex: 1,
   },

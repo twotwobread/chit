@@ -48,7 +48,8 @@ type Creator struct {
 }
 
 type CreateMeetingInput struct {
-	Name string
+	Description *string
+	Name        string
 }
 
 type EventMeetingInput struct {
@@ -73,6 +74,7 @@ type CreateEventInput struct {
 }
 
 type CreateMeetingRecord struct {
+	Description      string
 	Name             string
 	Visibility       string
 	CreatedBy        string
@@ -118,6 +120,7 @@ type MeetingMember struct {
 }
 
 type MeetingListItem struct {
+	Description string
 	ID          string
 	Name        string
 	Visibility  string

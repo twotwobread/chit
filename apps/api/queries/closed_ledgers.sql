@@ -12,7 +12,7 @@ INSERT INTO settlement_requests(event_id,sender_id,receiver_id,sender_name,recei
 VALUES(sqlc.arg(event_id)::uuid,sqlc.arg(sender_id)::uuid,sqlc.arg(receiver_id)::uuid,sqlc.arg(sender_name),sqlc.arg(receiver_name),sqlc.arg(currency),sqlc.arg(amount_minor));
 
 -- name: MySettlementRequests :many
-SELECT id::text, event_id::text, (sender_id=sqlc.arg(user_id)::uuid)::boolean AS sending,
+SELECT sr.id::text AS id, sr.event_id::text AS event_id, e.title AS event_title, coalesce(e.trip_id::text, '')::text AS trip_id, (sender_id=sqlc.arg(user_id)::uuid)::boolean AS sending,
  (CASE WHEN sender_id=sqlc.arg(user_id)::uuid THEN receiver_name ELSE sender_name END)::text AS counterpart, currency, amount_minor
-FROM settlement_requests WHERE sender_id=sqlc.arg(user_id)::uuid OR receiver_id=sqlc.arg(user_id)::uuid
-ORDER BY created_at DESC, id;
+FROM settlement_requests sr JOIN events e ON e.id=sr.event_id WHERE sender_id=sqlc.arg(user_id)::uuid OR receiver_id=sqlc.arg(user_id)::uuid
+ORDER BY sr.created_at DESC, sr.id;

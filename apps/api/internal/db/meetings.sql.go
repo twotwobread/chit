@@ -199,12 +199,14 @@ func (q *Queries) CreateEventParticipant(ctx context.Context, arg CreateEventPar
 const createMeeting = `-- name: CreateMeeting :one
 INSERT INTO meetings (
   name,
+  description,
   visibility,
   created_by
 ) VALUES (
   $1,
   $2,
-  $3::uuid
+  $3,
+  $4::uuid
 )
 RETURNING
   id::text,
@@ -216,9 +218,10 @@ RETURNING
 `
 
 type CreateMeetingParams struct {
-	Name       string
-	Visibility string
-	CreatedBy  pgtype.UUID
+	Name        string
+	Description string
+	Visibility  string
+	CreatedBy   pgtype.UUID
 }
 
 type CreateMeetingRow struct {
@@ -231,7 +234,12 @@ type CreateMeetingRow struct {
 }
 
 func (q *Queries) CreateMeeting(ctx context.Context, arg CreateMeetingParams) (CreateMeetingRow, error) {
-	row := q.db.QueryRow(ctx, createMeeting, arg.Name, arg.Visibility, arg.CreatedBy)
+	row := q.db.QueryRow(ctx, createMeeting,
+		arg.Name,
+		arg.Description,
+		arg.Visibility,
+		arg.CreatedBy,
+	)
 	var i CreateMeetingRow
 	err := row.Scan(
 		&i.ID,
@@ -953,6 +961,7 @@ const listSavedMeetingsByMemberUser = `-- name: ListSavedMeetingsByMemberUser :m
 SELECT
   m.id::text AS id,
   m.name,
+  m.description,
   m.visibility,
   (
     SELECT count(*)::int
@@ -972,6 +981,7 @@ ORDER BY m.created_at DESC, m.id DESC
 type ListSavedMeetingsByMemberUserRow struct {
 	ID          string
 	Name        string
+	Description string
 	Visibility  string
 	MemberCount int32
 	MyRole      string
@@ -991,6 +1001,7 @@ func (q *Queries) ListSavedMeetingsByMemberUser(ctx context.Context, dollar_1 pg
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.Description,
 			&i.Visibility,
 			&i.MemberCount,
 			&i.MyRole,

@@ -109,7 +109,7 @@ func (s *Store) PersonalRequests(ctx context.Context, user string) ([]trip.Perso
 	}
 	out := make([]trip.PersonalRequest, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, trip.PersonalRequest{ID: r.ID, EventID: r.EventID, Sending: r.Sending, Counterpart: r.Counterpart, Currency: r.Currency, AmountMinor: r.AmountMinor})
+		out = append(out, trip.PersonalRequest{ID: r.ID, EventID: r.EventID, EventTitle: r.EventTitle, TripID: r.TripID, Sending: r.Sending, Counterpart: r.Counterpart, Currency: r.Currency, AmountMinor: r.AmountMinor})
 	}
 	return out, nil
 }

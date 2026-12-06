@@ -1,14 +1,16 @@
 import { useCallback, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ApiError, EventsService, type HomeOuting } from '@i-um/api-contract';
+import { ApiError, EventsService, type MeetingListItem, type HomeOuting } from '@i-um/api-contract';
 import { MobileAuthError, runAuthenticatedRequest } from '../lib/auth/client';
 import { clearStoredSession, readStoredSession } from '../lib/auth/session';
 import { BrandStamp, EmptyState, ErrorState, ScreenBackground, SkeletonCard, theme } from '../lib/design';
+import { HomeEndPull } from '../lib/home-ui/HomeEndPull';
+import { dockClearance } from '../lib/navigation/floating-dock-layout';
 import { ScheduleAlbum } from '../lib/home-ui/ScheduleAlbum';
-import { SettlementInbox } from '../lib/home-ui/SettlementInbox';
-import { BottomMenu } from '../lib/navigation/BottomMenu';
+import { HomeMeetings } from '../lib/home-ui/HomeMeetings';
+import { CreationSheet, type SheetLaunch } from '../lib/home-ui/CreationSheet';
 import { getRootScreenContentTopPadding } from '../lib/navigation/root-screen-layout';
 import { registerDeviceForPushNotifications } from '../lib/notifications/runtime';
 import {
@@ -23,8 +25,16 @@ import { listMyTrips } from '../lib/trips/trip-api';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const { width, height, fontScale } = useWindowDimensions();
+  const landscape = width > height;
+  // Allow scrolling only when accessibility text or an unusually short window needs it.
+  const needsScroll = fontScale > 1.45 || height < 320;
   const explicit = useRef(false);
   const registered = useRef(false);
+  const [launch, setLaunch] = useState<SheetLaunch | null>(null),
+    [sheetRows, setSheetRows] = useState<MeetingListItem[]>([]),
+    [revision, setRevision] = useState(0),
+    [created, setCreated] = useState('');
   const [outings, setOutings] = useState<HomeOuting[]>([]);
   const [state, setState] = useState<HomeRootViewModel>(() => buildHomeRootViewModel({ status: 'loading' }));
   const load = useCallback(async () => {
@@ -73,16 +83,38 @@ export default function HomeScreen() {
       };
     }, [load]),
   );
+  const Body = needsScroll ? ScrollView : View;
+  const contentStyle = [
+    styles.content,
+    {
+      paddingBottom: dockClearance(insets.bottom),
+      paddingTop: Math.min(getRootScreenContentTopPadding(insets.top), insets.top + theme.space[3]),
+    },
+  ];
   return (
     <ScreenBackground>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: getRootScreenContentTopPadding(insets.top) }]}>
-        <View style={styles.column}>
+      <Body {...(needsScroll ? { contentContainerStyle: contentStyle } : { style: contentStyle })}>
+        <View style={[styles.column, needsScroll && { minHeight: 600 * fontScale }]}>
           <BrandStamp size="md" style={{ minHeight: theme.layout.tapMin }} />
           {state.status === 'home' ? (
-            <>
-              <ScheduleAlbum home={state.home} outings={outings} />
-              <SettlementInbox />
-            </>
+            <HomeEndPull enabled={!needsScroll}>
+              <View style={[styles.panels, landscape && { flexDirection: 'row' }]}>
+                <ScheduleAlbum
+                  home={state.home}
+                  outings={outings}
+                  bleed={!landscape}
+                  onCreate={() => setLaunch({ type: 'choose' })}
+                  createdKey={created}
+                />
+                <HomeMeetings
+                  revision={revision}
+                  open={(s, rows) => {
+                    setLaunch(s);
+                    setSheetRows(rows ?? []);
+                  }}
+                />
+              </View>
+            </HomeEndPull>
           ) : null}
           {state.status === 'loading' ? <SkeletonCard title={state.title} body={state.helper} /> : null}
           {state.status === 'needsLogin' ? (
@@ -99,13 +131,27 @@ export default function HomeScreen() {
               action={{ label: state.retryLabel, onPress: () => void load() }}
             />
           ) : null}
-          {state.showBottomMenu ? <BottomMenu selected="home" textOnly /> : null}
         </View>
-      </ScrollView>
+      </Body>
+      {launch && (
+        <CreationSheet
+          launch={launch}
+          meetings={sheetRows}
+          onClose={() => setLaunch(null)}
+          onCreated={(key) => {
+            setLaunch(null);
+            if (key) {
+              setCreated(key);
+              void load();
+            } else setRevision((n) => n + 1);
+          }}
+        />
+      )}
     </ScreenBackground>
   );
 }
 const styles = StyleSheet.create({
-  content: { alignItems: 'center', paddingHorizontal: theme.space[5] },
-  column: { width: '100%', maxWidth: theme.layout.cardMaxW, gap: theme.space[4] },
+  content: { flexGrow: 1, alignItems: 'center', paddingHorizontal: theme.space[5], paddingBottom: theme.space[3] },
+  column: { flex: 1, width: '100%', gap: theme.space[2] },
+  panels: { flex: 1, gap: theme.space[3] },
 });

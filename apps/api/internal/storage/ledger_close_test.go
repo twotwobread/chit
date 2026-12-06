@@ -80,7 +80,7 @@ func TestCreatorClosesOutingLedger(t *testing.T) {
 	}
 	for _, u := range []string{owner, member} {
 		r, err := s.PersonalRequests(ctx, u)
-		if err != nil || len(r) != 1 || r[0].Sending != (u == member) || r[0].AmountMinor != 12000 {
+		if err != nil || len(r) != 1 || r[0].Sending != (u == member) || r[0].AmountMinor != 12000 || r[0].EventTitle != "Test" || r[0].EventID != eid || r[0].TripID != "" {
 			t.Fatalf("requests=%+v err=%v", r, err)
 		}
 	}

@@ -60,21 +60,23 @@ export function TripDateRangeCalendar({
       <View style={styles.rangeSelectionPanel}>
         <View style={styles.rangeChipRow}>
           <View style={[styles.rangeChip, state.nextSelection === 'startDate' ? styles.rangeChipActive : null]}>
-            <Text style={styles.rangeChipLabel}>시작</Text>
-            <Text style={styles.rangeChipValue}>{state.startLabel}</Text>
+            <Text accessibilityLabel={`시작일 ${values.startDate}`} style={styles.rangeChipValue}>
+              {state.startLabel}
+            </Text>
           </View>
           <View style={[styles.rangeChip, state.nextSelection === 'endDate' ? styles.rangeChipActive : null]}>
-            <Text style={styles.rangeChipLabel}>종료</Text>
-            <Text style={styles.rangeChipValue}>{state.endLabel}</Text>
+            <Text accessibilityLabel={`종료일 ${values.endDate}`} style={styles.rangeChipValue}>
+              {state.endLabel}
+            </Text>
           </View>
         </View>
-        <Text style={styles.rangeHelper}>{state.helperText}</Text>
       </View>
 
       <View style={styles.calendarCard}>
         <View style={styles.calendarHeader}>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="이전 달"
             disabled={!canGoPrevious || disabled}
             onPress={() => changeMonth(addMonths(calendarMonth, -1))}
             style={[styles.calendarNavButton, !canGoPrevious || disabled ? styles.disabledButton : null]}
@@ -82,9 +84,6 @@ export function TripDateRangeCalendar({
             <Text style={styles.calendarNavText}>이전</Text>
           </Pressable>
           <View style={styles.calendarTitleGroup}>
-            <Text style={styles.calendarLabel}>
-              {state.nextSelection === 'startDate' ? '시작일 선택' : '종료일 선택'}
-            </Text>
             <View style={styles.dropdownRow}>
               <Pressable
                 accessibilityRole="button"
@@ -107,6 +106,7 @@ export function TripDateRangeCalendar({
           <Pressable
             accessibilityRole="button"
             disabled={disabled}
+            accessibilityLabel="다음 달"
             onPress={() => changeMonth(addMonths(calendarMonth, 1))}
             style={[styles.calendarNavButton, disabled ? styles.disabledButton : null]}
           >
@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.md,
     borderWidth: 1,
     flex: 1,
-    gap: theme.space[1],
+    justifyContent: 'center',
     minHeight: theme.layout.tapMin,
     paddingHorizontal: theme.space[3],
     paddingVertical: theme.space[2],
