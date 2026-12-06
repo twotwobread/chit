@@ -198,12 +198,13 @@ type FlightPersonalDetail struct {
 }
 
 type Meeting struct {
-	ID         pgtype.UUID
-	Name       string
-	Visibility string
-	CreatedBy  pgtype.UUID
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
+	ID          pgtype.UUID
+	Name        string
+	Description string
+	Visibility  string
+	CreatedBy   pgtype.UUID
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
 }
 
 type MeetingInvite struct {

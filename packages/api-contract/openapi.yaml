@@ -5861,6 +5861,7 @@ components:
         - name
       additionalProperties: false
       properties:
+        description: {type: string, maxLength: 200}
         name:
           type: string
           minLength: 1
@@ -5931,6 +5932,7 @@ components:
         - updatedAt
       additionalProperties: false
       properties:
+        description: {type: string, maxLength: 200}
         id:
           type: string
         name:

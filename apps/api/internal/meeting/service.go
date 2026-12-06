@@ -51,6 +51,13 @@ func (s *Service) CreateMeeting(ctx context.Context, userID string, input Create
 	if strings.TrimSpace(userID) == "" {
 		return CreateMeetingResult{}, ErrUnauthorized
 	}
+	description := ""
+	if input.Description != nil {
+		description = strings.TrimSpace(*input.Description)
+		if len([]rune(description)) > 200 {
+			return CreateMeetingResult{}, ErrValidation
+		}
+	}
 	name, err := normalizeName(input.Name)
 	if err != nil {
 		return CreateMeetingResult{}, err
@@ -63,6 +70,7 @@ func (s *Service) CreateMeeting(ctx context.Context, userID string, input Create
 		return CreateMeetingResult{}, ErrUnauthorized
 	}
 	return s.repo.CreateMeetingWithOwner(ctx, CreateMeetingRecord{
+		Description:      description,
 		Name:             name,
 		Visibility:       MeetingVisibilitySaved,
 		CreatedBy:        creator.ID,

@@ -58,6 +58,7 @@ func listMeetingsResponseToOpenAPI(meetings []meeting.MeetingListItem) openapi.L
 	items := make([]openapi.MeetingListItem, 0, len(meetings))
 	for _, item := range meetings {
 		items = append(items, openapi.MeetingListItem{
+			Description: optionalStringPointer(item.Description),
 			Id:          item.ID,
 			Name:        item.Name,
 			Visibility:  openapi.MeetingVisibility(item.Visibility),
