@@ -121,7 +121,7 @@ export function CreationSheet({
           style={[
             styles.sheet,
             { maxHeight: height - insets.top - 12, paddingBottom: Math.max(insets.bottom, 12) },
-            screen === 'trip' && { height: height * 0.86 },
+            screen === 'trip' && { height: height - insets.top - 12 },
           ]}
         >
           <View style={styles.handle} {...handle.panHandlers}>

@@ -35,7 +35,6 @@ import {
   SecondaryButton,
   SectionCard,
   SelectableListRow,
-  StepWizardHeader,
   TextInputField,
   theme,
 } from '../../lib/design';
@@ -73,7 +72,6 @@ import {
 } from '../../lib/trips/event-participants';
 import {
   applySuggestedTripName,
-  createTripWizardSteps,
   nextCreateTripWizardStep,
   previousCreateTripWizardStep,
   suggestTripName,
@@ -86,12 +84,7 @@ import {
   type PopularTripDestination,
 } from '../../lib/trips/popular-destinations';
 import { selectTripDateRangeCalendarDate } from '../../lib/trips/trip-date-range-calendar';
-import {
-  buildTripDefaultTravelModeSelectorViewModel,
-  defaultTripTravelMode,
-  isTripDefaultTravelMode,
-  travelModeDisplayLabel,
-} from '../../lib/trips/travel-mode';
+import { defaultTripTravelMode, isTripDefaultTravelMode } from '../../lib/trips/travel-mode';
 
 type FormState = {
   name: string;
@@ -125,13 +118,6 @@ const destinationImageSources: Record<PopularDestinationImageKey, ImageSourcePro
   singapore: require('../../assets/destinations/singapore.png'),
   taipei: require('../../assets/destinations/taipei.png'),
   tokyo: require('../../assets/destinations/tokyo.png'),
-};
-
-const stepCopy: Record<CreateTripWizardStep, { label: string }> = {
-  destinations: { label: '여행지' },
-  dates: { label: '여행기간' },
-  settings: { label: '기본 설정' },
-  review: { label: '최종 확인' },
 };
 
 type CreationStep = 'eventType' | 'meetingContext' | 'tripDetails';
@@ -181,26 +167,12 @@ export function TripCreationForm({
   const destinationStatus = destinationSelectionStatus(destinations);
   const suggestedName = suggestTripName(destinations, form.startDate, form.endDate);
   const effectiveTripName = applySuggestedTripName(form.name, suggestedName, nameEdited);
-  const stepIndex =
-    creationStep === 'eventType'
-      ? 0
-      : creationStep === 'meetingContext'
-        ? 1
-        : createTripWizardSteps.indexOf(wizardStep) + (embedded ? 0 : 2);
-  const stepLabel =
-    creationStep === 'eventType'
-      ? '만들기 종류'
-      : creationStep === 'meetingContext'
-        ? '함께할 모임'
-        : stepCopy[wizardStep].label;
-  const totalStepCount = createTripWizardSteps.length + (embedded ? 0 : 2);
   const isFirstStep = embedded ? wizardStep === 'destinations' : creationStep === 'eventType';
   useEffect(() => {
     onState?.(Boolean(destinations.length || destinationQuery || form !== initialForm), submitting);
   }, [onState, destinations.length, destinationQuery, form, submitting]);
   const isReviewStep = creationStep === 'tripDetails' && wizardStep === 'review';
   const footerLayout = useStickyActionFooterLayout({ actionCount: 1 });
-  const travelModeSelector = buildTripDefaultTravelModeSelectorViewModel(form.defaultTravelMode);
   const scrollContentStyle = [styles.scrollContent, { paddingTop: (embedded ? 0 : insets.top) + theme.space[4] }];
 
   useEffect(() => {
@@ -358,7 +330,7 @@ export function TripCreationForm({
       return validateDateRange(form, today);
     }
     if (step === 'settings') {
-      return validateSettings(form);
+      return validateForm(form, today, effectiveTripName);
     }
     return validateForm(form, today, effectiveTripName) ?? validateTripDestinations(destinations);
   };
@@ -547,15 +519,6 @@ export function TripCreationForm({
         style={styles.scroll}
       >
         <View style={styles.wizardContent}>
-          {!pinnedSearch && (
-            <StepWizardHeader
-              backAction={!isFirstStep ? { disabled: submitting, label: '이전', onPress: goBack } : undefined}
-              currentStep={stepIndex + 1}
-              label={stepLabel}
-              totalSteps={totalStepCount}
-            />
-          )}
-
           {creationStep === 'eventType' ? <EventTypeStep submitting={submitting} /> : null}
 
           {creationStep === 'meetingContext' ? (
@@ -607,6 +570,27 @@ export function TripCreationForm({
 
           {creationStep === 'tripDetails' && wizardStep === 'settings' ? (
             <View style={styles.stepStack}>
+              <SectionCard>
+                <TextInputField
+                  disabled={submitting}
+                  label="여행 제목"
+                  required
+                  value={effectiveTripName}
+                  placeholder="예: 오사카 3박 4일"
+                  onChangeText={(name) => {
+                    setForm((current) => ({ ...current, name }));
+                    setNameEdited(true);
+                    setError(null);
+                  }}
+                />
+                {nameEdited && (
+                  <SecondaryButton
+                    disabled={submitting}
+                    label="추천 이름으로 다시 채우기"
+                    onPress={resetNameToSuggestion}
+                  />
+                )}
+              </SectionCard>
               <SectionCard helper="여행 지출 입력의 기본값으로 사용돼요." title="기본 통화">
                 <View style={styles.optionRow}>
                   {currencies.map((currency) => {
@@ -626,54 +610,13 @@ export function TripCreationForm({
                   })}
                 </View>
               </SectionCard>
-
-              <SectionCard helper="오늘 화면과 일정 이동 시간 계산의 기본 기준이에요." title={travelModeSelector.label}>
-                <View style={styles.optionRow}>
-                  {travelModeSelector.options.map((option) => (
-                    <ChoiceChip
-                      accessibilityLabel={option.accessibilityLabel}
-                      disabled={submitting}
-                      key={option.mode}
-                      label={option.label}
-                      onPress={() => {
-                        setForm((current) => ({ ...current, defaultTravelMode: option.mode }));
-                        setError(null);
-                      }}
-                      selected={option.selected}
-                    />
-                  ))}
-                </View>
-                <Text style={styles.inlineHint}>도보는 trip 기본값이 아니라 구간별 확인 옵션으로 유지돼요.</Text>
-              </SectionCard>
             </View>
           ) : null}
 
           {creationStep === 'tripDetails' && wizardStep === 'review' ? (
             <View style={styles.stepStack}>
-              <SectionCard>
-                <TextInputField
-                  disabled={submitting}
-                  helperText="추천 이름을 그대로 쓰거나 원하는 이름으로 바꿀 수 있어요."
-                  label="여행 이름"
-                  onChangeText={(name) => {
-                    setForm((current) => ({ ...current, name }));
-                    setNameEdited(true);
-                    setError(null);
-                  }}
-                  placeholder="예: 오사카 3박 4일"
-                  required
-                  value={effectiveTripName}
-                />
-                {nameEdited ? (
-                  <SecondaryButton
-                    disabled={submitting}
-                    label="추천 이름으로 다시 채우기"
-                    onPress={resetNameToSuggestion}
-                  />
-                ) : null}
-              </SectionCard>
-
               <SectionCard tone="sunken">
+                <SummaryRow label="여행 제목" value={effectiveTripName.trim()} />
                 <SummaryRow
                   label="여행 도시"
                   value={destinations.map((destination) => destination.displayName).join(' · ')}
@@ -681,7 +624,6 @@ export function TripCreationForm({
                 <SummaryRow label="여행 기간" value={`${form.startDate} ~ ${form.endDate}`} />
                 <SummaryRow label="기본 통화" value={form.defaultCurrency} />
                 <SummaryRow label="함께하는 모임" value={createTripMeetingContextSummary(meetingContext, meetings)} />
-                <SummaryRow label="이동 방식" value={travelModeDisplayLabel(form.defaultTravelMode)} />
               </SectionCard>
             </View>
           ) : null}
@@ -695,13 +637,18 @@ export function TripCreationForm({
       </ResultsScroll>
       {searchOverlay}
       <StickyActionFooter actionCount={1} layout={footerLayout}>
-        <PrimaryButton
-          disabled={submitting}
-          label={isReviewStep ? '여행 만들기' : '다음'}
-          loading={submitting}
-          loadingLabel="여행 만드는 중..."
-          onPress={isReviewStep ? () => void submit() : goNext}
-        />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space[3] }}>
+          {!isFirstStep && <SecondaryButton label="이전" onPress={goBack} disabled={submitting} />}
+          <View style={{ flex: 1 }}>
+            <PrimaryButton
+              disabled={submitting}
+              label={isReviewStep ? '여행 만들기' : '다음'}
+              loading={submitting}
+              loadingLabel="여행 만드는 중..."
+              onPress={isReviewStep ? () => void submit() : goNext}
+            />
+          </View>
+        </View>
       </StickyActionFooter>
     </ScreenBackground>
   );

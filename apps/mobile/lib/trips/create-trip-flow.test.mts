@@ -24,7 +24,7 @@ test('trip creation wizard keeps destination search inline without an extra scre
   );
   assert.doesNotMatch(newTripScreenSource, />여행 만들기<\/Text>/, 'global create-title header should be removed');
   assert.match(newTripScreenSource, /InlineDestinationSearchPanel/, 'expected an inline destination search panel');
-  assert.match(newTripScreenSource, /StepWizardHeader/, 'expected the shared step wizard header pattern');
+  assert.doesNotMatch(newTripScreenSource, /StepWizardHeader/);
 });
 
 test('trip creation wizard shows compact popular city rows and direct date calendar without stacked footer depth', () => {
@@ -62,7 +62,9 @@ test('trip creation wizard shows compact popular city rows and direct date calen
 });
 
 test('trip creation wizard uses shared split section cards and a minimal step header for small screens', () => {
-  assert.match(newTripScreenSource, /<StepWizardHeader/, 'expected a shared compact step header pattern');
+  assert.match(newTripScreenSource, /<StickyActionFooter[\s\S]*?label="이전"[\s\S]*?<PrimaryButton/);
+  assert.match(newTripScreenSource, /wizardStep === 'settings'[\s\S]*?label="여행 제목"[\s\S]*?title="기본 통화"/);
+  assert.doesNotMatch(newTripScreenSource, /travelModeSelector|label="이동 방식"/);
   assert.match(newTripScreenSource, /<SectionCard/, 'expected shared meaning-level section cards');
   assert.doesNotMatch(newTripScreenSource, /stepHeaderCard:/, 'step header card styles should live in design patterns');
   assert.doesNotMatch(newTripScreenSource, /sectionCard:/, 'section card styles should live in design patterns');
