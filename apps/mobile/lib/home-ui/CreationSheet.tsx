@@ -110,14 +110,18 @@ export function CreationSheet({
   };
   return (
     <Modal transparent animationType="slide" onRequestClose={close}>
-      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView
+        style={styles.root}
+        enabled={!(Platform.OS === 'ios' && screen === 'trip')}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <Pressable style={styles.scrim} accessibilityLabel="닫기" onPress={close} />
         <View
           accessibilityViewIsModal
           style={[
             styles.sheet,
             { maxHeight: height - insets.top - 12, paddingBottom: Math.max(insets.bottom, 12) },
-            screen === 'trip' && { height: height * 0.86 },
+            screen === 'trip' && { height: height - insets.top - 12 },
           ]}
         >
           <View style={styles.handle} {...handle.panHandlers}>

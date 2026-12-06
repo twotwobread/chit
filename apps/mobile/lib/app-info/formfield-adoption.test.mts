@@ -28,7 +28,7 @@ test('Issue 396 representative mobile forms adopt shared FormField and TextInput
   );
 
   assert.match(targetSources.account, /<TextInputField[\s\S]*label="이름"/);
-  assert.match(targetSources.tripCreate, /<TextInputField[\s\S]*label="여행 이름"/);
+  assert.match(targetSources.tripCreate, /<TextInputField[\s\S]*label="여행 제목"/);
   assert.match(targetSources.tripCreate, /<TextInputField[\s\S]*label="새 모임 이름"/);
   assert.match(targetSources.tripEdit, /<TextInputField[\s\S]*label="여행 이름"/);
   assert.match(targetSources.quickExpenseEntry, /<TextInputField[\s\S]*label="지출명"/);
