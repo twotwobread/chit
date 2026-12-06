@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { buildAppInfoLegalRows, type LegalLinkId, type LegalLinkOpenState } from '../app-info/legal';
 import { SettingRow, SettingsList } from '../account-ui/AccountRows';
 import { EmptyState, ErrorState, SkeletonCard } from '../design';
 import { type TripListState } from './useMyPageController';
-import { formatTripDateRange, pastTripArchive, tripDetailPath } from '../trips/mypage';
+import { tripItineraryPath } from '../trips/routes';
+import { formatTripDateRange, pastTripArchive } from '../trips/mypage';
 import { styles } from './MyPageStyles';
 
 export function AppInfoLegalRows({ state, onOpen }: { state: LegalLinkOpenState; onOpen: (id: LegalLinkId) => void }) {
@@ -62,7 +63,7 @@ export function MyTripsSection({ state, onRetry }: { state: TripListState; onRet
                 accessibilityRole="button"
                 accessibilityLabel={`${trip.name}, ${formatTripDateRange(trip.startDate, trip.endDate)}`}
                 style={({ pressed }) => [styles.row, i > 0 && styles.divider, pressed && styles.pressed]}
-                onPress={() => router.push(tripDetailPath(trip.id) as Href)}
+                onPress={() => router.push(tripItineraryPath(trip.id))}
               >
                 <View style={styles.date}>
                   <Text style={styles.meta}>{Number(trip.startDate.slice(5, 7))}월</Text>

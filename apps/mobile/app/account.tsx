@@ -22,7 +22,8 @@ import { revokeDevicePushRegistration } from '../lib/notifications/runtime';
 import { normalizeDisplayNameInput } from '../lib/auth/display-name';
 import { createLogoutFlow, type LogoutFlow } from '../lib/auth/logout-flow';
 import { getOAuthCredential, getVisibleOAuthProviderConfigs } from '../lib/auth/oauth';
-import { ProfileCard, SettingRow, SettingsList, type AccountProvider } from '../lib/account-ui/AccountRows';
+import { ProviderButton } from '../lib/account-ui/ProviderButton';
+import { ProfileCard, type AccountProvider } from '../lib/account-ui/AccountRows';
 import { Card, PrimaryButton, ScreenBackground, SecondaryButton, TextInputField, theme } from '../lib/design';
 import { KeyboardAwareFormScrollView } from '../lib/trip-ui/KeyboardAwareFormScrollView';
 
@@ -215,6 +216,10 @@ export default function AccountScreen() {
     <ScreenBackground>
       <KeyboardAwareFormScrollView contentContainerStyle={styles.container} style={styles.screen}>
         <View style={styles.header}>
+          <SecondaryButton
+            label="마이페이지로"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/mypage'))}
+          />
           <Text style={styles.eyebrow}>ACCOUNT</Text>
           <Text style={styles.title}>계정</Text>
           <Text style={styles.subtitle}>로그인 방법과 내 정보를 한눈에 확인해요.</Text>
@@ -286,39 +291,43 @@ export default function AccountScreen() {
               </Card>
             ) : null}
 
-            <SettingsList title="로그인 방법">
-              {providers.map((provider, index) => {
+            <View style={styles.fieldGroup}>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>
+                로그인 방법
+              </Text>
+              {providers.map((provider) => {
                 const linked = state.me.linkedProviders.includes(provider.id);
                 return (
-                  <SettingRow
-                    affordance={linked ? '연결됨' : '연결하기'}
+                  <ProviderButton
+                    provider={provider}
                     disabled={linked}
-                    first={index === 0}
                     key={provider.id}
-                    label={provider.linkLabel(provider, linked)}
-                    onPress={linked ? () => undefined : () => void linkProvider(provider.id)}
+                    label={`${provider.label} ${linked ? '연결됨' : '연결하기'}`}
+                    onPress={() => void linkProvider(provider.id)}
                   />
                 );
               })}
-            </SettingsList>
+            </View>
 
-            <SettingsList title="계정 작업">
-              <SettingRow first label="이전 화면" onPress={() => router.back()} />
-              <SettingRow
-                affordance={isLoggingOut ? '진행 중' : '로그아웃'}
-                disabled={isLoggingOut}
-                label="로그아웃"
+            <View style={styles.fieldGroup}>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>
+                계정 작업
+              </Text>
+              <SecondaryButton
+                disabled={isLoggingOut || deletionStatus === 'deleting'}
+                label={isLoggingOut ? '로그아웃 중...' : '로그아웃'}
                 onPress={() => void logout()}
               />
-            </SettingsList>
 
-            <AccountDeletionSection
-              error={deletionError}
-              onCancel={cancelAccountDeletion}
-              onConfirm={() => void confirmAccountDeletion()}
-              onRequest={requestAccountDeletion}
-              status={deletionStatus}
-            />
+              <AccountDeletionSection
+                error={deletionError}
+                onCancel={cancelAccountDeletion}
+                onConfirm={() => void confirmAccountDeletion()}
+                onRequest={requestAccountDeletion}
+                status={deletionStatus}
+                disabled={isLoggingOut}
+              />
+            </View>
           </View>
         ) : null}
       </KeyboardAwareFormScrollView>

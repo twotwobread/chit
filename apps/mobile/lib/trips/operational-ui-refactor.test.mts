@@ -61,8 +61,12 @@ test('login and account screens use Chit Foundation hierarchy', () => {
     'expected account screen to use account row primitives',
   );
   assert.match(accountSource, /<ProfileCard\b/, 'expected account screen to render the shared profile card');
-  assert.match(accountSource, /<SettingsList\b/, 'expected account screen to group dense settings rows');
-  assert.match(accountSource, /<SettingRow\b/, 'expected account screen actions to use shared settings rows');
+  for (const screen of [loginSource, accountSource]) assert.match(screen, /<ProviderButton\b/);
+  assert.match(accountSource, /로그아웃 중[\s\S]*?<AccountDeletionSection/);
+  assert.doesNotMatch(accountSource, /label="이전 화면"/);
+  const deletion = source('lib/auth/account-deletion-section.tsx');
+  assert.match(deletion, /label=\{ACCOUNT_DELETION_COPY.cta\}[\s\S]*?onPress=\{onRequest\}/);
+  assert.match(deletion, /onPress=\{onConfirm\}/);
 });
 
 test('trip edit form uses sticky footer keyboard clearance instead of inline save actions', () => {

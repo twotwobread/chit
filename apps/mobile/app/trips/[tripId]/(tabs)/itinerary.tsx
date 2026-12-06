@@ -115,6 +115,7 @@ export default function TripItineraryTabScreen() {
         date={state.selectedDay.id}
         headerContent={
           <>
+            {tripId && <SecondaryButton label="여행 정보" onPress={() => router.push(tripDetailPath(tripId))} />}
             <DayChips days={state.dayChips} selectedDayId={state.selectedDay.id} onSelectDay={selectDay} />
             <SecondaryButton label="찜한 장소" onPress={() => router.push(`/trips/${tripId}/bookmarks`)} />
           </>

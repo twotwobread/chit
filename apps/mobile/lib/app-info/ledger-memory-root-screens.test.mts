@@ -32,6 +32,13 @@ test('My archive shares its headline size with the home album and leaves settlem
   assert.doesNotMatch(read('../trip-ui/useMyPageController.ts'), /getMySettlementSummary/);
 });
 
+test('archive opens the itinerary and keeps information reachable in both populated and empty itineraries', () => {
+  assert.match(read('../trip-ui/MyPageParts.tsx'), /router\.push\(tripItineraryPath\(trip\.id\)\)/);
+  const itinerary = read('../../app/trips/[tripId]/(tabs)/itinerary.tsx');
+  assert.match(itinerary, /label="여행 정보"[\s\S]*?tripDetailPath\(tripId\)/);
+  assert.match(itinerary, /label: '여행 정보 보기'[\s\S]*?tripDetailPath\(tripId\)/);
+});
+
 test('root action affordances use action, link, and semantic tokens with sufficient contrast', () => {
   assert.equal(theme.color.actionPrimary, theme.color.chit.actionCoral);
   assert.equal(theme.color.textLink, theme.color.chit.infoBlue);
