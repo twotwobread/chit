@@ -124,10 +124,23 @@ const stepCopy: Record<CreateTripWizardStep, { label: string }> = {
 type CreationStep = 'eventType' | 'meetingContext' | 'tripDetails';
 
 export default function NewTripScreen() {
+  return <TripCreationForm />;
+}
+export function TripCreationForm({
+  embedded = false,
+  meetingId,
+  onCreated,
+  onState,
+}: {
+  embedded?: boolean;
+  meetingId?: string;
+  onCreated?: (id: string) => void;
+  onState?: (dirty: boolean, busy: boolean) => void;
+}) {
   const insets = useSafeAreaInsets();
   const [form, setForm] = useState<FormState>(initialForm);
   const [destinations, setDestinations] = useState<TripDestinationInput[]>([]);
-  const [creationStep, setCreationStep] = useState<CreationStep>('eventType');
+  const [creationStep, setCreationStep] = useState<CreationStep>(embedded ? 'tripDetails' : 'eventType');
   const [meetingContext, setMeetingContext] = useState<CreateTripMeetingContextSelection>(() =>
     defaultCreateTripMeetingContext(),
   );
@@ -158,19 +171,22 @@ export default function NewTripScreen() {
       ? 0
       : creationStep === 'meetingContext'
         ? 1
-        : createTripWizardSteps.indexOf(wizardStep) + 2;
+        : createTripWizardSteps.indexOf(wizardStep) + (embedded ? 0 : 2);
   const stepLabel =
     creationStep === 'eventType'
       ? '만들기 종류'
       : creationStep === 'meetingContext'
         ? '함께할 모임'
         : stepCopy[wizardStep].label;
-  const totalStepCount = createTripWizardSteps.length + 2;
-  const isFirstStep = creationStep === 'eventType';
+  const totalStepCount = createTripWizardSteps.length + (embedded ? 0 : 2);
+  const isFirstStep = embedded ? wizardStep === 'destinations' : creationStep === 'eventType';
+  useEffect(() => {
+    onState?.(Boolean(destinations.length || destinationQuery || form !== initialForm), submitting);
+  }, [onState, destinations.length, destinationQuery, form, submitting]);
   const isReviewStep = creationStep === 'tripDetails' && wizardStep === 'review';
   const footerLayout = useStickyActionFooterLayout({ actionCount: 1 });
   const travelModeSelector = buildTripDefaultTravelModeSelectorViewModel(form.defaultTravelMode);
-  const scrollContentStyle = [styles.scrollContent, { paddingTop: insets.top + theme.space[4] }];
+  const scrollContentStyle = [styles.scrollContent, { paddingTop: (embedded ? 0 : insets.top) + theme.space[4] }];
 
   useEffect(() => {
     let active = true;
@@ -280,6 +296,9 @@ export default function NewTripScreen() {
       .finally(() => setMeetingMembersLoading(false));
   };
 
+  useEffect(() => {
+    if (embedded && meetingId) selectExistingMeeting(meetingId);
+  }, [embedded, meetingId]);
   const toggleMeetingParticipant = (memberId: string) => {
     setMeetingContext((current) => {
       if (current.mode !== 'existing') {
@@ -391,7 +410,7 @@ export default function NewTripScreen() {
     setSubmitting(true);
     setError(null);
     try {
-      await createTrip({
+      const result = await createTrip({
         name: resolvedName,
         startDate: form.startDate,
         endDate: form.endDate,
@@ -400,7 +419,8 @@ export default function NewTripScreen() {
         meetingContext: buildCreateTripMeetingContextPayload(meetingContext, resolvedName),
         destinations: buildCreateTripDestinations(destinations),
       });
-      router.replace('/');
+      if (onCreated) onCreated(result.trip.id);
+      else router.replace('/');
     } catch (submitError) {
       if (
         submitError instanceof MobileAuthError &&

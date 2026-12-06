@@ -10,7 +10,11 @@ export function ScheduleAlbum({
   home,
   outings,
   bleed = true,
+  onCreate,
+  createdKey,
 }: {
+  onCreate: () => void;
+  createdKey: string;
   home: HomeViewModel;
   outings: HomeOuting[];
   bleed?: boolean;
@@ -48,6 +52,18 @@ export function ScheduleAlbum({
     setPage(i);
     ref.current?.scrollTo({ x: i * stride, animated: false });
   }, [stride, cards.length]);
+  const target = cards.findIndex((c) => c.key === createdKey);
+  const handled = useRef('');
+  useEffect(() => {
+    if (!viewport || target < 0 || handled.current === createdKey) return;
+    const frame = requestAnimationFrame(() => {
+      handled.current = createdKey;
+      visible.current = target;
+      setPage(target);
+      ref.current?.scrollTo({ x: target * stride, animated: false });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target, viewport, stride, createdKey]);
   const step = (i: number) => {
     if (i < 0 || i >= cards.length) return;
     setPage(i);
@@ -59,26 +75,35 @@ export function ScheduleAlbum({
         <Text accessibilityRole="header" style={styles.headingText}>
           다가오는 일정
         </Text>
-        <View style={styles.arrows}>
-          {[-1, 1].map((d) => {
-            const disabled = !viewport || index + d < 0 || index + d >= cards.length;
-            return (
-              <Pressable
-                key={d}
-                accessibilityRole="button"
-                accessibilityLabel={d < 0 ? '이전 일정' : '다음 일정'}
-                accessibilityState={{ disabled }}
-                disabled={disabled}
-                onPress={() => step(index + d)}
-                style={styles.arrow}
-              >
-                <Text style={{ color: disabled ? theme.color.textFaint : theme.color.textStrong }}>
-                  {d < 0 ? '←' : '→'}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        {cards.length > 0 && (
+          <View style={styles.arrows}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onCreate}
+              style={{ minHeight: 44, justifyContent: 'center' }}
+            >
+              <Text>＋ 일정 만들기</Text>
+            </Pressable>
+            {[-1, 1].map((d) => {
+              const disabled = !viewport || index + d < 0 || index + d >= cards.length;
+              return (
+                <Pressable
+                  key={d}
+                  accessibilityRole="button"
+                  accessibilityLabel={d < 0 ? '이전 일정' : '다음 일정'}
+                  accessibilityState={{ disabled }}
+                  disabled={disabled}
+                  onPress={() => step(index + d)}
+                  style={styles.arrow}
+                >
+                  <Text style={{ color: disabled ? theme.color.textFaint : theme.color.textStrong }}>
+                    {d < 0 ? '←' : '→'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
       </View>
       <View
         style={{ flex: 1, marginHorizontal: bleed ? -theme.space[5] : 0 }}
@@ -88,8 +113,22 @@ export function ScheduleAlbum({
           <View
             style={[styles.card, { flex: 1, marginHorizontal: inset, backgroundColor: theme.color.chit.albumSand }]}
           >
-            <Text style={styles.title}>다가오는 일정이 없어요</Text>
-            <Text style={styles.meta}>새 일정이 생기면 여기에 표시돼요.</Text>
+            <Text style={styles.title}>일정을 시작해요</Text>
+            <Text style={styles.meta}>약속도 여행도, 모임 없이 만들 수 있어요.</Text>
+            <Pressable
+              accessibilityRole="button"
+              style={{
+                alignSelf: 'flex-start',
+                borderRadius: 12,
+                paddingHorizontal: 16,
+                minHeight: 44,
+                justifyContent: 'center',
+                backgroundColor: theme.color.shellHighest,
+              }}
+              onPress={onCreate}
+            >
+              <Text style={{ color: theme.color.surface, fontWeight: '700' }}>＋ 일정 만들기</Text>
+            </Pressable>
           </View>
         ) : viewport > 0 ? (
           <ScrollView

@@ -11,7 +11,7 @@ import { InteractiveSurface } from '../design/foundation/interactive-surface';
 import { markExplicitHomeIntent } from '../trips/home-intent';
 import { BOTTOM_MENU_TABS, type BottomMenuTab } from './bottom-menu-tabs';
 
-function DockIcon({ home, focused }: { home: boolean; focused: boolean }) {
+function DockIcon({ home, ledger, focused }: { home: boolean; ledger: boolean; focused: boolean }) {
   const ink = theme.color.shellHighest,
     fill = focused ? ink : 'none',
     detail = focused ? theme.color.surface : ink;
@@ -26,7 +26,12 @@ function DockIcon({ home, focused }: { home: boolean; focused: boolean }) {
       strokeLinejoin="round"
       accessible={false}
     >
-      {home ? (
+      {ledger ? (
+        <>
+          <Path fill={fill} d="M6 3h16v22l-4-2-4 2-4-2-4 2z" />
+          <Path stroke={detail} d="M10 9h8m-8 5h6" />
+        </>
+      ) : home ? (
         <>
           <Path
             fill={fill}
@@ -63,7 +68,7 @@ export function BottomMenu({ selected }: { selected: BottomMenuTab }) {
     };
   }, []);
   const [reduce, setReduce] = useState(true);
-  const position = useRef(new Animated.Value(selected === 'home' ? 0 : 1)).current,
+  const position = useRef(new Animated.Value(BOTTOM_MENU_TABS.findIndex((t) => t.id === selected))).current,
     pop = useRef(new Animated.Value(1)).current;
   const previous = useRef(selected);
   const pending = useRef<BottomMenuTab | null>(null);
@@ -81,7 +86,7 @@ export function BottomMenu({ selected }: { selected: BottomMenuTab }) {
     };
   }, []);
   useEffect(() => {
-    const dest = selected === 'home' ? 0 : 1,
+    const dest = BOTTOM_MENU_TABS.findIndex((t) => t.id === selected),
       changed = selected !== previous.current;
     previous.current = selected;
     pending.current = null;
@@ -124,9 +129,14 @@ export function BottomMenu({ selected }: { selected: BottomMenuTab }) {
               style={[
                 styles.lane,
                 {
-                  width: width / 2,
+                  width: width / BOTTOM_MENU_TABS.length,
                   transform: [
-                    { translateX: position.interpolate({ inputRange: [0, 1], outputRange: [0, width / 2] }) },
+                    {
+                      translateX: position.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, width / BOTTOM_MENU_TABS.length],
+                      }),
+                    },
                   ],
                 },
               ]}
@@ -150,7 +160,8 @@ export function BottomMenu({ selected }: { selected: BottomMenuTab }) {
                   if (tab.id === 'home') {
                     markExplicitHomeIntent();
                     router.replace('/');
-                  } else router.replace('/mypage');
+                  } else if (tab.id === 'ledger') router.replace('/settlement-requests');
+                  else router.replace('/mypage');
                 }}
               >
                 <Animated.View
@@ -175,7 +186,7 @@ export function BottomMenu({ selected }: { selected: BottomMenuTab }) {
                       : undefined
                   }
                 >
-                  <DockIcon home={tab.id === 'home'} focused={focused} />
+                  <DockIcon ledger={tab.id === 'ledger'} home={tab.id === 'home'} focused={focused} />
                 </Animated.View>
                 <Text style={[styles.label, { color: theme.color.shellHighest }]}>{tab.label}</Text>
               </InteractiveSurface>
@@ -189,8 +200,8 @@ export function BottomMenu({ selected }: { selected: BottomMenuTab }) {
 const styles = StyleSheet.create({
   overlay: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   bar: {
-    width: 196,
-    maxWidth: '64%',
+    width: 264,
+    maxWidth: '80%',
     minHeight: dockHeight,
     borderRadius: theme.radius.pill,
     overflow: 'hidden',

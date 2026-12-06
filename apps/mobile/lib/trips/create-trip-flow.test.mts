@@ -9,7 +9,10 @@ const tripDateRangeCalendarSource = readFileSync(
 );
 
 test('successful trip creation redirects Home without rendering a multi-action success screen', () => {
-  assert.match(newTripScreenSource, /await createTrip\(\{[\s\S]*?\}\);\n\s+router\.replace\('\/'\);/);
+  assert.match(
+    newTripScreenSource,
+    /await createTrip\(\{[\s\S]*?\}\);\s+if \(onCreated\) onCreated\(result\.trip\.id\);\s+else router\.replace\('\/'\);/,
+  );
   assert.doesNotMatch(newTripScreenSource, /setCreated|const \[created|여행 상세 보기|마이페이지에서 보기/);
 });
 

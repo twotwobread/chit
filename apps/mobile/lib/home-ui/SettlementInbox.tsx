@@ -6,14 +6,11 @@ import { runAuthenticatedRequest } from '../auth/client';
 import { SecondaryButton, theme } from '../design';
 import { ledgerMoney } from '../trips/ledger-money';
 
-export function SettlementInbox({
-  full = false,
-  initialSending = null,
-}: { full?: boolean; initialSending?: boolean | null } = {}) {
+export function SettlementInbox({ initialSending = true }: { initialSending?: boolean } = {}) {
   const [rows, setRows] = useState<PersonalSettlementRequest[] | null>(null);
   const [error, setError] = useState(false);
   const sequence = useRef(0);
-  const [sending, setSending] = useState<boolean | null>(initialSending);
+  const [direction, setDirection] = useState<boolean | 'done'>(initialSending);
   const load = useCallback(async () => {
     const seq = ++sequence.current;
     setError(false);
@@ -34,46 +31,36 @@ export function SettlementInbox({
       };
     }, [load]),
   );
-  const direction = sending ?? (rows?.some((r) => r.sending) || !rows?.length);
   const filtered = rows?.filter((r) => r.sending === direction) ?? [];
   return (
-    <View style={[{ gap: theme.space[1] }, !full && { flex: 1.08 }]}>
+    <View style={{ gap: theme.space[3] }}>
       <View style={styles.heading}>
         <Text style={styles.title} accessibilityRole="header">
           내 정산
         </Text>
-        {!full && (
-          <Pressable
-            accessibilityRole="button"
-            style={styles.control}
-            onPress={() =>
-              router.push({ pathname: '/settlement-requests', params: { direction: direction ? 'send' : 'receive' } })
-            }
-          >
-            <Text>전체 보기 ›</Text>
-          </Pressable>
-        )}
       </View>
       <View style={{ flexDirection: 'row', gap: theme.space[2] }}>
-        {[true, false].map((d) => (
+        {([true, false, 'done'] as const).map((d) => (
           <Pressable
             key={String(d)}
             accessibilityRole="tab"
             accessibilityState={{ selected: direction === d }}
-            onPress={() => setSending(d)}
+            onPress={() => setDirection(d)}
             style={[
               styles.tab,
               { backgroundColor: direction === d ? theme.color.shellHighest : theme.color.chit.creamPressed },
             ]}
           >
             <Text style={{ color: direction === d ? theme.color.surface : theme.color.textStrong }}>
-              {d ? '보낼 돈' : '받을 돈'}
+              {d === 'done' ? '정산완료' : d ? '보낼 돈' : '받을 돈'}
             </Text>
           </Pressable>
         ))}
       </View>
-      <View style={!full && styles.box}>
-        {error ? (
+      <View style={styles.box}>
+        {direction === 'done' ? (
+          <Text style={styles.message}>완료된 정산이 없어요.</Text>
+        ) : error ? (
           <SecondaryButton label="정산 요청 다시 불러오기" onPress={() => void load()} />
         ) : !rows ? (
           <Text style={styles.message}>정산 요청을 불러오는 중…</Text>
@@ -81,7 +68,7 @@ export function SettlementInbox({
           <Text style={styles.message}>요청된 정산이 없습니다.</Text>
         ) : (
           <>
-            {(full ? filtered : filtered.slice(0, 3)).map((r) => (
+            {filtered.map((r) => (
               <Pressable
                 key={r.id}
                 accessibilityRole="button"
@@ -93,7 +80,7 @@ export function SettlementInbox({
                       ? router.push(`/events/${r.eventId}/expenses`)
                       : router.push(`/events/${r.eventId}`)
                 }
-                style={[styles.row, !full && styles.slot]}
+                style={styles.row}
               >
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={1} style={{ fontWeight: '700' }}>
@@ -107,7 +94,6 @@ export function SettlementInbox({
                 <Text style={{ fontWeight: 'bold' }}>{ledgerMoney(r.amountMinor, r.currency)}</Text>
               </Pressable>
             ))}
-            {!full && filtered.length < 3 ? <View style={{ flex: 3 - filtered.length }} /> : null}
           </>
         )}
       </View>
@@ -116,8 +102,7 @@ export function SettlementInbox({
 }
 const styles = StyleSheet.create({
   box: {
-    marginHorizontal: theme.space[4] - theme.space[5],
-    flex: 1,
+    minHeight: 96,
     justifyContent: 'center',
     borderRadius: theme.radius.lg,
     backgroundColor: theme.color.surface,
@@ -128,7 +113,7 @@ const styles = StyleSheet.create({
   message: { textAlign: 'center', color: theme.color.textMuted },
   slot: { flex: 1, paddingVertical: 0 },
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: theme.font.size.title, fontWeight: '700', color: theme.color.textStrong },
+  title: { fontSize: theme.font.size.headline, fontWeight: '700', color: theme.color.textStrong },
   control: { minHeight: theme.layout.tapMin, justifyContent: 'center' },
   tab: {
     minHeight: theme.layout.tapMin,

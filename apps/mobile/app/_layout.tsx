@@ -39,7 +39,9 @@ export default function RootLayout() {
         <View style={{ flex: 1 }}>
           <Stack screenOptions={rootStackScreenOptions} />
         </View>
-        {path === '/' || path === '/mypage' ? <BottomMenu selected={path === '/' ? 'home' : 'my'} /> : null}
+        {['/', '/settlement-requests', '/mypage'].includes(path) ? (
+          <BottomMenu selected={path === '/' ? 'home' : path === '/mypage' ? 'my' : 'ledger'} />
+        ) : null}
       </KeyboardControllerProvider>
     </AppRootView>
   );
