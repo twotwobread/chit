@@ -16,6 +16,7 @@ import {
   SectionCard,
   SelectableListRow,
   TextInputField,
+  FormField,
   theme,
 } from '../../lib/design';
 import { createEvent, getMeeting, listMeetings } from '../../lib/trips/meeting-api';
@@ -26,7 +27,8 @@ import {
   type OutingMeetingContextSelection,
 } from '../../lib/trips/outing-event';
 import { eventPath } from '../../lib/trips/routes';
-import { todayString } from '../../lib/trips/date';
+import { DateCalendar } from '../../lib/design/patterns/date-calendar';
+import { monthStringFromDate, todayString } from '../../lib/trips/date';
 import {
   buildDefaultEventParticipantMemberIds,
   buildEventParticipantSelectionRows,
@@ -39,6 +41,7 @@ export default function NewOutingEventScreen() {
   const insets = useSafeAreaInsets();
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(() => todayString());
+  const [calendarMonth, setCalendarMonth] = useState(() => monthStringFromDate(new Date()));
   const [startTime, setStartTime] = useState('');
   const [category, setCategory] = useState<EventCategory>('custom');
   const [placeName, setPlaceName] = useState('');
@@ -174,7 +177,21 @@ export default function NewOutingEventScreen() {
               required
               value={title}
             />
-            <TextInputField label="날짜" onChangeText={setDate} placeholder="YYYY-MM-DD" required value={date} />
+            <FormField label="날짜" helperText={`선택한 날짜: ${date}`} required>
+              <DateCalendar
+                calendarMonth={calendarMonth}
+                disabled={submitting}
+                onMonthChange={setCalendarMonth}
+                onSelectDate={setDate}
+                markedDates={{
+                  [date]: {
+                    selected: true,
+                    selectedColor: theme.color.actionPrimary,
+                    selectedTextColor: theme.color.onActionPrimary,
+                  },
+                }}
+              />
+            </FormField>
             <TextInputField label="시간" onChangeText={setStartTime} placeholder="HH:mm" value={startTime} />
             <View style={styles.chipWrap}>
               {outingCategoryOptions().map((option) => (

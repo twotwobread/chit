@@ -70,8 +70,7 @@ test('routine nav and floating actions avoid retired Lime tone names', () => {
 });
 
 test('navigation shell uses paper/cream surfaces with Coral selected signal', () => {
-  const bottomMenu = read('../navigation/BottomMenu.tsx');
-  const tripTabBar = read('../navigation/TripTabBar.tsx');
+  const dock = read('../navigation/TabDock.tsx');
   const selection = read('../navigation/tab-selection.ts');
   const appBar = read('../trip-ui/AppBar.tsx');
   const bottomSheet = read('../trip-ui/BottomSheet.tsx');
@@ -81,11 +80,9 @@ test('navigation shell uses paper/cream surfaces with Coral selected signal', ()
   assert.doesNotMatch(selection, /backgroundColor: theme\.color\.primary/);
   assert.match(selection, /backgroundColor: theme\.color\.surfaceSoft/);
   assert.match(selection, /borderBottomColor: theme\.color\.brandAccent/);
-  assert.match(bottomMenu, /theme\.color\.chit\.dockGlass/);
-  assert.match(bottomMenu, /reduceTransparencyChanged/);
-  assert.match(bottomMenu, /backgroundColor: theme\.color\.chit\.dockHighlight/);
-  assert.match(tripTabBar, /backgroundColor: theme\.color\.shellElevated/);
-  assert.match(tripTabBar, /borderTopColor: theme\.color\.borderDefault/);
+  assert.match(dock, /theme\.color\.chit\.dockGlass/);
+  assert.match(dock, /reduceTransparencyChanged/);
+  assert.match(dock, /backgroundColor: theme\.color\.chit\.dockHighlight/);
   assert.match(appBar, /backgroundColor: theme\.color\.shell/);
   assert.match(appBar, /borderBottomColor: theme\.color\.borderDefault/);
   assert.match(bottomSheet, /sheet:[\s\S]*backgroundColor: theme\.color\.shellElevated/);

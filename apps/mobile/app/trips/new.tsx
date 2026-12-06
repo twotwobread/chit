@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
+import { SearchField } from '../../lib/design/patterns/search-field';
 import { BlurView } from 'expo-blur';
 import {
   AccessibilityInfo,
@@ -9,7 +10,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
   type ImageSourcePropType,
 } from 'react-native';
@@ -453,44 +453,36 @@ export function TripCreationForm({
       style={styles.pinnedHeader}
       onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
     >
-      <View style={styles.searchCapsule}>
-        {overlayKeyboard && !opaque && (
-          <BlurView pointerEvents="none" intensity={16} tint="light" style={StyleSheet.absoluteFill} />
-        )}
-        <View
-          pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: overlayKeyboard && !opaque ? theme.color.chit.dockGlass : theme.color.surface },
-          ]}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="도시 검색 실행"
-          disabled={!canSearch}
-          style={styles.searchIcon}
-          onPress={() => void runDestinationSearch()}
-        >
-          <Search size={20} color={theme.color.textBody} />
-        </Pressable>
-        <TextInput
-          accessibilityLabel="여행할 도시 검색"
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          value={destinationQuery}
-          onChangeText={updateDestinationQuery}
-          placeholder="여행할 도시 검색"
-          placeholderTextColor={theme.color.textMuted}
-          returnKeyType="search"
-          onSubmitEditing={() => {
-            if (canSearch) void runDestinationSearch();
-          }}
-          style={styles.pinnedInput}
-        />
-        <Text accessibilityLabel={`선택한 도시 ${destinations.length}개, 최대 5개`} style={styles.searchCountText}>
-          {destinations.length}/5
-        </Text>
-      </View>
+      <SearchField
+        background={
+          <>
+            {overlayKeyboard && !opaque && (
+              <BlurView pointerEvents="none" intensity={16} tint="light" style={StyleSheet.absoluteFill} />
+            )}
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: overlayKeyboard && !opaque ? theme.color.chit.dockGlass : theme.color.surface },
+              ]}
+            />
+          </>
+        }
+        submitLabel="도시 검색 실행"
+        canSubmit={canSearch}
+        onSubmit={() => void runDestinationSearch()}
+        accessibilityLabel="여행할 도시 검색"
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        value={destinationQuery}
+        onChangeText={updateDestinationQuery}
+        placeholder="여행할 도시 검색"
+        trailing={
+          <Text accessibilityLabel={`선택한 도시 ${destinations.length}개, 최대 5개`} style={styles.searchCountText}>
+            {destinations.length}/5
+          </Text>
+        }
+      />
       {focused && (
         <Pressable
           accessibilityRole="button"
@@ -963,28 +955,16 @@ function InlineDestinationSearchPanel({
                 <Text style={styles.searchCountText}>{destinations.length}/5</Text>
               </View>
             </View>
-            <View style={styles.destinationSearchRow}>
-              <TextInput
-                editable={!loading}
-                onChangeText={onQueryChange}
-                onSubmitEditing={() => {
-                  if (searchSubmitState.canSearch) {
-                    onSearch();
-                  }
-                }}
-                placeholder="예: 오사카"
-                placeholderTextColor={theme.color.textFaint}
-                returnKeyType="search"
-                style={[styles.input, styles.destinationSearchInput]}
-                value={query}
-              />
-              <PrimaryButton
-                disabled={!searchSubmitState.canSearch}
-                label={searchSubmitState.buttonLabel}
-                loading={loading}
-                onPress={onSearch}
-              />
-            </View>
+            <SearchField
+              accessibilityLabel="여행할 도시 검색"
+              editable={!loading}
+              onChangeText={onQueryChange}
+              onSubmit={onSearch}
+              submitLabel="도시 검색 실행"
+              canSubmit={searchSubmitState.canSearch}
+              placeholder="예: 오사카"
+              value={query}
+            />
           </FormField>
         </SectionCard>
       )}
@@ -1006,9 +986,7 @@ function InlineDestinationSearchPanel({
           {searchSubmitState.helperText ? <Text style={styles.helperText}>{searchSubmitState.helperText}</Text> : null}
           {loading ? <Text style={styles.helperText}>도시를 검색하는 중...</Text> : null}
           {!loading && trimmedQuery.length >= 2 && !error && !searched ? (
-            <Text style={styles.resultEmptyText}>
-              {pinnedSearch ? '돋보기 또는 키보드의 검색을 누르세요.' : '검색 버튼을 눌러 더 찾아보세요.'}
-            </Text>
+            <Text style={styles.resultEmptyText}>돋보기 또는 키보드의 검색을 누르세요.</Text>
           ) : null}
           {!loading && searched && trimmedQuery.length >= 2 && !error && results.length === 0 ? (
             <Text style={styles.resultEmptyText}>검색 결과가 없어요. 인기 도시에서 다시 골라도 돼요.</Text>
@@ -1168,25 +1146,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.surfaceSoft,
     borderRadius: theme.radius.pill,
   },
-  searchCapsule: {
-    flex: 1,
-    overflow: 'hidden',
-    minHeight: 46,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: theme.radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.color.borderStrong,
-    paddingRight: theme.space[5],
-  },
-  searchIcon: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  pinnedInput: {
-    flex: 1,
-    minHeight: 44,
-    color: theme.color.textStrong,
-    fontSize: theme.font.size.body,
-    paddingVertical: 0,
-  },
   screenRoot: {
     flex: 1,
   },
@@ -1257,16 +1216,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: theme.space[3],
   },
-  input: {
-    backgroundColor: theme.color.surface,
-    borderColor: theme.color.borderDefault,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.regular,
-    minHeight: theme.layout.controlH,
-    paddingHorizontal: theme.space[5],
-  },
   optionRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1289,14 +1238,6 @@ const styles = StyleSheet.create({
     color: theme.color.textStrong,
     fontFamily: theme.font.family.semibold,
     fontWeight: theme.font.weight.semibold,
-  },
-  destinationSearchRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: theme.space[3],
-  },
-  destinationSearchInput: {
-    flex: 1,
   },
   errorText: {
     color: theme.color.textStrong,
