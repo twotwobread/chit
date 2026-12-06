@@ -1,185 +1,94 @@
 import { useCallback, useRef, useState } from 'react';
 import { Linking } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
-
-import type { AuthMeResponse, GetMySettlementSummaryResponse, TripListItem } from '@i-um/api-contract';
-
+import { useFocusEffect } from 'expo-router';
+import type { AuthMeResponse, TripListItem } from '@i-um/api-contract';
 import { initialLegalLinkOpenState, openLegalLink, type LegalLinkId, type LegalLinkOpenState } from '../app-info/legal';
-import { getMeWithRefresh, logoutCurrentSession } from '../auth/client';
+import { getMeWithRefresh } from '../auth/client';
 import { isMobileAuthSessionError } from '../auth/errors';
-import { createLogoutFlow, type LogoutFlow } from '../auth/logout-flow';
 import { clearStoredSession, readStoredSession } from '../auth/session';
-import { revokeDevicePushRegistration } from '../notifications/runtime';
-import { getMySettlementSummary } from '../trips/settlement-api';
-import { beginStaleWhileRevalidate, resolveStaleWhileRevalidateFailure } from '../trips/stale-refresh';
 import { listMyTrips } from '../trips/trip-api';
 
-export type MyPageState =
+type MyPageState =
   | { status: 'loading' }
   | { status: 'ready'; me: AuthMeResponse }
   | { status: 'needsLogin'; message?: string }
   | { status: 'error' };
-
 export type TripListState = { status: 'loading' } | { status: 'ready'; trips: TripListItem[] } | { status: 'error' };
-
-export type SettlementSummaryState =
-  | { status: 'loading' }
-  | { status: 'ready'; summary: GetMySettlementSummaryResponse }
-  | { status: 'error' };
-
 export function useMyPageController() {
   const [state, setState] = useState<MyPageState>({ status: 'loading' });
   const [tripState, setTripState] = useState<TripListState>({ status: 'loading' });
-  const [settlementSummaryState, setSettlementSummaryState] = useState<SettlementSummaryState>({ status: 'loading' });
-  const [legalLinkState, setLegalLinkState] = useState<LegalLinkOpenState>(initialLegalLinkOpenState);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const legalLinkStateRef = useRef<LegalLinkOpenState>(initialLegalLinkOpenState);
-  const logoutFlowRef = useRef<LogoutFlow | null>(null);
-
-  if (logoutFlowRef.current === null) {
-    logoutFlowRef.current = createLogoutFlow({
-      logoutCurrentSession,
-      replace: (path) => router.replace(path),
-    });
-  }
-
-  const updateLegalLinkState = useCallback((nextState: LegalLinkOpenState) => {
-    legalLinkStateRef.current = nextState;
-    setLegalLinkState(nextState);
+  const [legalLinkState, setLegalLinkState] = useState(initialLegalLinkOpenState);
+  const legalRef = useRef(initialLegalLinkOpenState),
+    generation = useRef(0),
+    owner = useRef<string | null>(null);
+  const setLegal = useCallback((s: LegalLinkOpenState) => {
+    legalRef.current = s;
+    setLegalLinkState(s);
   }, []);
-
-  const handleAuthError = useCallback(async (error: unknown) => {
-    if (!isMobileAuthSessionError(error)) {
-      return false;
-    }
-
-    await clearStoredSession();
-    setState({ status: 'needsLogin', message: '다시 로그인해주세요.' });
-    return true;
+  const login = useCallback((message?: string) => {
+    owner.current = null;
+    setTripState({ status: 'loading' });
+    setState({ status: 'needsLogin', message });
   }, []);
-
+  const authFailure = useCallback(
+    async (e: unknown, id: number) => {
+      if (!isMobileAuthSessionError(e)) return false;
+      await clearStoredSession();
+      if (generation.current === id) login('다시 로그인해주세요.');
+      return true;
+    },
+    [login],
+  );
   const loadTrips = useCallback(async () => {
-    setTripState((current) => beginStaleWhileRevalidate(current, { status: 'loading' }, ['ready']));
-
+    const id = generation.current;
+    setTripState((s) => (s.status === 'ready' ? s : { status: 'loading' }));
     try {
-      const response = await listMyTrips();
-      setTripState({ status: 'ready', trips: response.trips });
-    } catch (error) {
-      if (await handleAuthError(error)) {
-        return;
-      }
-      const failureState: TripListState = { status: 'error' };
-      setTripState((current) =>
-        resolveStaleWhileRevalidateFailure(current, failureState, {
-          shouldKeepStale: (state) => state.status === 'error',
-          staleStatuses: ['ready'],
-        }),
-      );
+      const { trips } = await listMyTrips();
+      if (generation.current === id) setTripState({ status: 'ready', trips });
+    } catch (e) {
+      if (generation.current !== id || (await authFailure(e, id))) return;
+      setTripState((s) => (s.status === 'ready' ? s : { status: 'error' }));
     }
-  }, [handleAuthError]);
-
-  const loadSettlementSummary = useCallback(async () => {
-    setSettlementSummaryState((current) => beginStaleWhileRevalidate(current, { status: 'loading' }, ['ready']));
-
-    try {
-      const response = await getMySettlementSummary();
-      setSettlementSummaryState({ status: 'ready', summary: response });
-    } catch (error) {
-      if (await handleAuthError(error)) {
-        return;
-      }
-      const failureState: SettlementSummaryState = { status: 'error' };
-      setSettlementSummaryState((current) =>
-        resolveStaleWhileRevalidateFailure(current, failureState, {
-          shouldKeepStale: (state) => state.status === 'error',
-          staleStatuses: ['ready'],
-        }),
-      );
-    }
-  }, [handleAuthError]);
-
+  }, [authFailure]);
   const load = useCallback(async () => {
-    setState((current) => beginStaleWhileRevalidate(current, { status: 'loading' }, ['ready']));
-    setTripState((current) => beginStaleWhileRevalidate(current, { status: 'loading' }, ['ready']));
-    setSettlementSummaryState((current) => beginStaleWhileRevalidate(current, { status: 'loading' }, ['ready']));
-    updateLegalLinkState(initialLegalLinkOpenState);
-
+    const id = ++generation.current;
+    setState((s) => (s.status === 'ready' ? s : { status: 'loading' }));
     try {
       const stored = await readStoredSession();
-      if (stored.status === 'missing') {
-        setState({ status: 'needsLogin' });
+      if (generation.current !== id) return;
+      if (stored.status !== 'ready') {
+        login(stored.status === 'corrupt' ? '다시 로그인해주세요.' : undefined);
         return;
       }
-      if (stored.status === 'corrupt') {
-        setState({ status: 'needsLogin', message: '다시 로그인해주세요.' });
-        return;
-      }
-
-      void loadSettlementSummary();
-      void loadTrips();
       const me = await getMeWithRefresh();
+      if (generation.current !== id) return;
+      if (owner.current !== me.user.id) setTripState({ status: 'loading' });
+      owner.current = me.user.id;
       setState({ status: 'ready', me });
-    } catch (error) {
-      if (await handleAuthError(error)) {
-        return;
-      }
-      const failureState: MyPageState = { status: 'error' };
-      setState((current) =>
-        resolveStaleWhileRevalidateFailure(current, failureState, {
-          shouldKeepStale: (state) => state.status === 'error',
-          staleStatuses: ['ready'],
-        }),
-      );
+      void loadTrips();
+    } catch (e) {
+      if (generation.current !== id || (await authFailure(e, id))) return;
+      // Refocusing invalidates the previous trip request. If the profile refresh fails,
+      // keep any confirmed trips but offer a retry instead of an orphaned skeleton.
+      setTripState((s) => (s.status === 'loading' ? { status: 'error' } : s));
+      setState((s) => (s.status === 'ready' ? s : { status: 'error' }));
     }
-  }, [handleAuthError, loadSettlementSummary, loadTrips, updateLegalLinkState]);
-
+  }, [authFailure, loadTrips, login]);
   useFocusEffect(
     useCallback(() => {
       void load();
+      return () => {
+        generation.current++;
+      };
     }, [load]),
   );
-
-  const openLegalLinkRow = useCallback(
-    (id: LegalLinkId) => {
-      void openLegalLink({
-        id,
-        getState: () => legalLinkStateRef.current,
-        setState: updateLegalLinkState,
-        opener: (url) => Linking.openURL(url),
-      });
-    },
-    [updateLegalLinkState],
-  );
-
-  const logout = async () => {
-    const logoutFlow = logoutFlowRef.current;
-    if (!logoutFlow || logoutFlow.isLoggingOut()) {
-      return;
-    }
-
-    setIsLoggingOut(true);
-    try {
-      try {
-        await revokeDevicePushRegistration();
-      } catch {
-        // Local logout should proceed even when push token revocation cannot be confirmed.
-      }
-      await logoutFlow.run();
-    } finally {
-      setIsLoggingOut(false);
-    }
+  const openLegalLinkRow = (id: LegalLinkId) => {
+    void openLegalLink({
+      id,
+      getState: () => legalRef.current,
+      setState: setLegal,
+      opener: (url) => Linking.openURL(url),
+    });
   };
-
-  return {
-    isLoggingOut,
-    legalLinkState,
-    load,
-    loadSettlementSummary,
-    loadTrips,
-    logout,
-    openLegalLinkRow,
-    settlementSummaryState,
-    state,
-    tripState,
-  };
+  return { state, tripState, legalLinkState, load, loadTrips, openLegalLinkRow };
 }

@@ -13,6 +13,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MeetingsService, type MeetingListItem } from '@i-um/api-contract';
 import { TripCreationForm } from '../../app/trips/new';
@@ -186,6 +187,15 @@ export function CreationSheet({
                       <Text style={{ fontSize: 13, color: theme.color.textBody }}>{choice.hint}</Text>
                     </Pressable>
                   ))}
+                  {meeting && (
+                    <SecondaryButton
+                      label="모임 상세 보기"
+                      onPress={() => {
+                        onClose();
+                        router.push(`/meetings/${meeting.id}`);
+                      }}
+                    />
+                  )}
                 </>
               ) : screen === 'groups' ? (
                 meetings.map((m) => (

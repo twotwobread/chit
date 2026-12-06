@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
 import type { AuthProvider } from '@i-um/api-contract';
 
 import { loginWithOAuth, MobileAuthError } from '../lib/auth/client';
 import { createLoginAttemptGate } from '../lib/auth/login-attempt';
+import { ProviderButton } from '../lib/account-ui/ProviderButton';
 import { getOAuthCredential, getVisibleOAuthProviderConfigs } from '../lib/auth/oauth';
 import { BrandStamp, Card, PrimaryButton, SecondaryButton, ScreenBackground, theme } from '../lib/design';
 import {
@@ -71,24 +72,14 @@ export default function LoginScreen() {
         {providers.map((provider) => {
           const providerLoading = state.status === 'loading' && state.provider === provider.id;
           return (
-            <Pressable
-              accessibilityLabel={provider.loginLabel(provider)}
-              accessibilityRole="button"
-              accessibilityState={{ busy: providerLoading, disabled: isLoading }}
+            <ProviderButton
+              provider={provider}
+              label={provider.loginLabel(provider)}
+              busy={providerLoading}
               disabled={isLoading}
               key={provider.id}
               onPress={() => void login(provider.id)}
-              style={({ pressed }) => [
-                styles.providerButton,
-                { backgroundColor: provider.buttonStyle.backgroundColor },
-                pressed && !isLoading ? styles.providerButtonPressed : null,
-                isLoading ? styles.disabledButton : null,
-              ]}
-            >
-              <Text style={[styles.providerButtonText, { color: provider.buttonStyle.textColor }]}>
-                {provider.loginLabel(provider)}
-              </Text>
-            </Pressable>
+            />
           );
         })}
 
@@ -157,9 +148,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: theme.space[7],
   },
-  disabledButton: {
-    opacity: 0.5,
-  },
   errorBox: {
     gap: theme.space[3],
   },
@@ -185,22 +173,6 @@ const styles = StyleSheet.create({
     color: theme.color.textBody,
     flexShrink: 1,
     fontFamily: theme.font.family.regular,
-    textAlign: 'center',
-  },
-  providerButton: {
-    alignItems: 'center',
-    borderRadius: theme.radius.lg,
-    justifyContent: 'center',
-    minHeight: theme.layout.controlH,
-    paddingHorizontal: theme.space[5],
-    paddingVertical: theme.space[4],
-  },
-  providerButtonPressed: {
-    opacity: 0.78,
-  },
-  providerButtonText: {
-    fontFamily: theme.font.family.bold,
-    fontWeight: theme.font.weight.bold,
     textAlign: 'center',
   },
   subtitle: {

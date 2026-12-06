@@ -26,6 +26,11 @@ export type NotificationsViewModel =
       rows: NotificationRowViewModel[];
     };
 
+export function filterNotificationRows(rows: NotificationRowViewModel[], unreadOnly: boolean) {
+  const unreadRows = rows.filter((row) => !row.read);
+  return { rows: unreadOnly ? unreadRows : rows, unread: unreadRows.length };
+}
+
 export function buildNotificationsViewModel(notifications: UserNotificationListItem[]): NotificationsViewModel {
   if (notifications.length === 0) {
     return {
@@ -41,8 +46,8 @@ export function buildNotificationsViewModel(notifications: UserNotificationListI
     title: '알림',
     rows: notifications.map((notification) => ({
       id: notification.id,
-      title: notification.title.trim() || '알림',
-      body: notification.body.trim(),
+      title: notification.body.trim() || notification.title.trim() || '알림',
+      body: notification.body.trim() ? notification.title.trim() : '',
       createdAtLabel: formatNotificationDate(notification.createdAt),
       read: Boolean(notification.readAt),
       actionRoute: resolveNotificationActionRoute(notification.actionPath),
