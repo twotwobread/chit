@@ -23,12 +23,12 @@ test('main raw-scroll create/edit forms reserve sticky action footer clearance',
     assert.match(fileSource, /StickyActionFooter/, `expected ${relativePath} to render StickyActionFooter`);
     assert.match(
       fileSource,
-      /keyboardFixedBottomOffset=\{footerLayout\.keyboardFixedBottomOffset\}/,
+      /(?:keyboardFixedBottomOffset=\{footerLayout\.keyboardFixedBottomOffset\}|keyboardFixedBottomOffset: footerLayout\.keyboardFixedBottomOffset\b)/,
       `expected ${relativePath} to pass sticky footer offset to KeyboardAwareFormScrollView`,
     );
     assert.match(
       fileSource,
-      /keyboardMinClearance=\{footerLayout\.keyboardMinClearance\}/,
+      /(?:keyboardMinClearance=\{footerLayout\.keyboardMinClearance\}|keyboardMinClearance: footerLayout\.keyboardMinClearance\b)/,
       `expected ${relativePath} to pass sticky footer clearance to KeyboardAwareFormScrollView`,
     );
   }

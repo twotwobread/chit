@@ -1,6 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, TextInput, View, type ImageSourcePropType } from 'react-native';
+import { Search, X } from 'lucide-react-native';
+import { BlurView } from 'expo-blur';
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Platform,
+  ScrollView,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ImageSourcePropType,
+} from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -132,11 +144,13 @@ export function TripCreationForm({
   meetingId,
   onCreated,
   onState,
+  onDestinationStepChange,
 }: {
   embedded?: boolean;
   meetingId?: string;
   onCreated?: (id: string) => void;
   onState?: (dirty: boolean, busy: boolean) => void;
+  onDestinationStepChange?: (active: boolean) => void;
 }) {
   const insets = useSafeAreaInsets();
   const [form, setForm] = useState<FormState>(initialForm);
@@ -437,43 +451,99 @@ export function TripCreationForm({
   };
 
   const pinnedSearch = embedded && creationStep === 'tripDetails' && wizardStep === 'destinations';
+  useEffect(() => {
+    onDestinationStepChange?.(pinnedSearch);
+  }, [pinnedSearch, onDestinationStepChange]);
+  const overlayKeyboard = pinnedSearch && Platform.OS === 'ios';
+  const ResultsScroll = overlayKeyboard ? ScrollView : KeyboardAwareFormScrollView;
+  const [focused, setFocused] = useState(false),
+    [opaque, setOpaque] = useState(true);
+  const [headerHeight, setHeaderHeight] = useState(54);
+  useEffect(() => {
+    if (!pinnedSearch || Platform.OS !== 'ios') return;
+    let active = true;
+    const sub = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setOpaque);
+    void AccessibilityInfo.isReduceTransparencyEnabled()
+      .then((value) => {
+        if (active) setOpaque(value);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, [pinnedSearch]);
   const canSearch = destinationSearchSubmitState(destinationQuery, destinationLoading).canSearch;
+  const searchOverlay = pinnedSearch && (
+    <View
+      pointerEvents="box-none"
+      style={styles.pinnedHeader}
+      onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
+    >
+      <View style={styles.searchCapsule}>
+        {overlayKeyboard && !opaque && (
+          <BlurView pointerEvents="none" intensity={16} tint="light" style={StyleSheet.absoluteFill} />
+        )}
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: overlayKeyboard && !opaque ? theme.color.chit.dockGlass : theme.color.surface },
+          ]}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="도시 검색 실행"
+          disabled={!canSearch}
+          style={styles.searchIcon}
+          onPress={() => void runDestinationSearch()}
+        >
+          <Search size={20} color={theme.color.textBody} />
+        </Pressable>
+        <TextInput
+          accessibilityLabel="여행할 도시 검색"
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          value={destinationQuery}
+          onChangeText={updateDestinationQuery}
+          placeholder="여행할 도시 검색"
+          placeholderTextColor={theme.color.textMuted}
+          returnKeyType="search"
+          onSubmitEditing={() => {
+            if (canSearch) void runDestinationSearch();
+          }}
+          style={styles.pinnedInput}
+        />
+        <Text accessibilityLabel={`선택한 도시 ${destinations.length}개, 최대 5개`} style={styles.searchCountText}>
+          {destinations.length}/5
+        </Text>
+      </View>
+      {focused && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="검색 키보드 닫기"
+          style={styles.dismissSearch}
+          onPress={() => Keyboard.dismiss()}
+        >
+          <X size={19} color={theme.color.textStrong} />
+        </Pressable>
+      )}
+    </View>
+  );
   return (
     <ScreenBackground style={styles.screenRoot}>
-      {pinnedSearch && (
-        <View style={styles.pinnedHeader}>
-          <View style={styles.searchCapsule}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="도시 검색 실행"
-              disabled={!canSearch}
-              style={styles.searchIcon}
-              onPress={() => void runDestinationSearch()}
-            >
-              <Search size={20} color={theme.color.textBody} />
-            </Pressable>
-            <TextInput
-              accessibilityLabel="여행할 도시 검색"
-              value={destinationQuery}
-              onChangeText={updateDestinationQuery}
-              placeholder="여행할 도시 검색"
-              placeholderTextColor={theme.color.textMuted}
-              returnKeyType="search"
-              onSubmitEditing={() => {
-                if (canSearch) void runDestinationSearch();
-              }}
-              style={styles.pinnedInput}
-            />
-            <Text accessibilityLabel={`선택한 도시 ${destinations.length}개, 최대 5개`} style={styles.searchCountText}>
-              {destinations.length}/5
-            </Text>
-          </View>
-        </View>
-      )}
-      <KeyboardAwareFormScrollView
-        contentContainerStyle={scrollContentStyle}
-        keyboardFixedBottomOffset={footerLayout.keyboardFixedBottomOffset}
-        keyboardMinClearance={footerLayout.keyboardMinClearance}
+      <ResultsScroll
+        contentContainerStyle={[...scrollContentStyle, pinnedSearch && { paddingTop: headerHeight + theme.space[2] }]}
+        {...(overlayKeyboard
+          ? {
+              automaticallyAdjustKeyboardInsets: true,
+              keyboardDismissMode: 'interactive' as const,
+              keyboardShouldPersistTaps: 'handled' as const,
+            }
+          : {
+              keyboardFixedBottomOffset: footerLayout.keyboardFixedBottomOffset,
+              keyboardMinClearance: footerLayout.keyboardMinClearance,
+            })}
         style={styles.scroll}
       >
         <View style={styles.wizardContent}>
@@ -622,7 +692,8 @@ export function TripCreationForm({
             </SectionCard>
           ) : null}
         </View>
-      </KeyboardAwareFormScrollView>
+      </ResultsScroll>
+      {searchOverlay}
       <StickyActionFooter actionCount={1} layout={footerLayout}>
         <PrimaryButton
           disabled={submitting}
@@ -1120,15 +1191,35 @@ function validateSettings(form: Pick<FormState, 'defaultCurrency' | 'defaultTrav
 }
 
 const styles = StyleSheet.create({
-  pinnedHeader: { paddingHorizontal: theme.space[5], paddingVertical: theme.space[2] },
+  pinnedHeader: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    zIndex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space[2],
+    paddingHorizontal: theme.space[5],
+    paddingVertical: theme.space[2],
+  },
+  dismissSearch: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.color.surfaceSoft,
+    borderRadius: theme.radius.pill,
+  },
   searchCapsule: {
+    flex: 1,
+    overflow: 'hidden',
     minHeight: 46,
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: theme.radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.color.borderStrong,
-    backgroundColor: theme.color.surfaceSoft,
     paddingRight: theme.space[5],
   },
   searchIcon: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },

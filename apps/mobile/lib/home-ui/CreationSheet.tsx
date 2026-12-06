@@ -42,6 +42,7 @@ export function CreationSheet({
     [busy, setBusy] = useState(false);
   const dirty = useRef(false),
     locked = useRef(false);
+  const [tripDestinationStep, setTripDestinationStep] = useState(true);
   const embeddedState = useCallback((edited: boolean, saving: boolean) => {
     dirty.current = edited;
     locked.current = saving;
@@ -109,7 +110,11 @@ export function CreationSheet({
   };
   return (
     <Modal transparent animationType="slide" onRequestClose={close}>
-      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView
+        style={styles.root}
+        enabled={!(Platform.OS === 'ios' && screen === 'trip' && tripDestinationStep)}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <Pressable style={styles.scrim} accessibilityLabel="닫기" onPress={close} />
         <View
           accessibilityViewIsModal
@@ -144,6 +149,7 @@ export function CreationSheet({
               embedded
               meetingId={meeting?.id}
               onState={embeddedState}
+              onDestinationStepChange={setTripDestinationStep}
               onCreated={(id) => onCreated(`trip-${id}`)}
             />
           ) : (
