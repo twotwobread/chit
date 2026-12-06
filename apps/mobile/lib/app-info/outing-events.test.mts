@@ -23,10 +23,10 @@ describe('outing events source contract', () => {
   it('adds lightweight outing routes without trip tabs', () => {
     const newScreen = readRepoFile('apps/mobile/app/events/new.tsx');
     const detailScreen = readRepoFile('apps/mobile/app/events/[eventId].tsx');
-    const myScreen = readRepoFile('apps/mobile/app/mypage.tsx');
+    const creation = readRepoFile('apps/mobile/lib/home-ui/CreationSheet.tsx');
     const meetingDetail = readRepoFile('apps/mobile/lib/trips/meeting-detail.ts');
 
-    assert.match(myScreen, /약속 만들기/);
+    assert.match(creation, /약속 만들기/);
     assert.match(newScreen, /약속 만들기/);
     assert.match(detailScreen, /약속 상세/);
     assert.match(meetingDetail, /eventPath\(event\.id\)/);

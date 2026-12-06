@@ -4,6 +4,7 @@ import test from 'node:test';
 import type { GetMySettlementSummaryResponse, TripListItem } from '@i-um/api-contract';
 
 import {
+  pastTripArchive,
   buildMySettlementSummaryViewModel,
   buildMyTripsSuccessViewModel,
   formatTripDateRange,
@@ -35,6 +36,23 @@ function trip(overrides: Partial<TripListItem>): TripListItem {
     ...overrides,
   };
 }
+
+test('archive previews the newest three finished trips and expands without including today or future trips', () => {
+  const trips = [21, 23, 24, 20, 22, 25].map((day) =>
+    trip({ id: String(day), startDate: `2026-06-${day}`, endDate: `2026-06-${day}` }),
+  );
+  const preview = pastTripArchive(trips, false, '2026-06-24');
+  assert.deepEqual(
+    preview.rows.map((t) => t.id),
+    ['23', '22', '21'],
+  );
+  assert.equal(preview.canExpand, true);
+  assert.deepEqual(
+    pastTripArchive(trips, true, '2026-06-24').rows.map((t) => t.id),
+    ['23', '22', '21', '20'],
+  );
+  assert.deepEqual(pastTripArchive(trips, false, '2026-06-20'), { rows: [], canExpand: false });
+});
 
 test('builds empty MyPage settlement summary state', () => {
   assert.deepEqual(buildMySettlementSummaryViewModel(settlementSummary()), {

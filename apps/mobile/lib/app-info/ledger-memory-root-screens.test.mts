@@ -26,14 +26,10 @@ test('root trip cards avoid retired dark graphite aliases and use Ledger Memory 
   assert.match(source, /upcomingHomeHero:[\s\S]*backgroundColor: theme\.color\.memorySurface/);
 });
 
-test('my root settlement summary uses semantic credit/debit colors instead of Coral for money state', () => {
-  const source = read('../trip-ui/MyPageStyles.ts');
-
-  assert.match(source, /settlementChipReceive:[\s\S]*backgroundColor: theme\.color\.green\[50\]/);
-  assert.match(source, /settlementChipTextReceive:[\s\S]*color: theme\.color\.credit/);
-  assert.match(source, /settlementChipSend:[\s\S]*backgroundColor: theme\.color\.red\[100\]/);
-  assert.match(source, /settlementChipTextSend:[\s\S]*color: theme\.color\.debit/);
-  assert.doesNotMatch(source, /settlementChipReceive:[\s\S]*backgroundColor: theme\.color\.uiAccentSoft/);
+test('My archive shares its headline size with the home album and leaves settlement to the ledger tab', () => {
+  assert.match(read('../trip-ui/MyPageStyles.ts'), /title:[\s\S]*?fontSize: theme\.font\.size\.headline/);
+  assert.match(read('../home-ui/ScheduleAlbum.tsx'), /headingText:[^}]*theme\.font\.size\.headline/);
+  assert.doesNotMatch(read('../trip-ui/useMyPageController.ts'), /getMySettlementSummary/);
 });
 
 test('root action affordances use action, link, and semantic tokens with sufficient contrast', () => {

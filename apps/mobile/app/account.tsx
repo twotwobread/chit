@@ -18,6 +18,7 @@ import {
   MobileAuthError,
   updateDisplayNameWithRefresh,
 } from '../lib/auth/client';
+import { revokeDevicePushRegistration } from '../lib/notifications/runtime';
 import { normalizeDisplayNameInput } from '../lib/auth/display-name';
 import { createLogoutFlow, type LogoutFlow } from '../lib/auth/logout-flow';
 import { getOAuthCredential, getVisibleOAuthProviderConfigs } from '../lib/auth/oauth';
@@ -46,7 +47,14 @@ export default function AccountScreen() {
 
   if (logoutFlowRef.current === null) {
     logoutFlowRef.current = createLogoutFlow({
-      logoutCurrentSession,
+      logoutCurrentSession: async () => {
+        try {
+          await revokeDevicePushRegistration();
+        } catch {
+          /* Continue local logout if device revocation is unavailable. */
+        }
+        await logoutCurrentSession();
+      },
       replace: (path) => router.replace(path),
     });
   }
