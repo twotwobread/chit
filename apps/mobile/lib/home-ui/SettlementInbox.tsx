@@ -65,7 +65,7 @@ export function SettlementInbox({ initialSending = true }: { initialSending?: bo
         ) : !rows ? (
           <Text style={styles.message}>정산 요청을 불러오는 중…</Text>
         ) : !filtered.length ? (
-          <Text style={styles.message}>요청된 정산이 없습니다.</Text>
+          <Text style={styles.message}>{direction ? '요청된 정산이 없습니다.' : '요청한 정산이 없습니다.'}</Text>
         ) : (
           <>
             {filtered.map((r) => (

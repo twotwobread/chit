@@ -78,13 +78,7 @@ export function ScheduleAlbum({
         </Text>
         {cards.length > 0 && (
           <View style={styles.arrows}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={onCreate}
-              style={{ minHeight: 44, justifyContent: 'center' }}
-            >
-              <Text>＋ 일정 만들기</Text>
-            </Pressable>
+            <HomeCreateButton compact label="일정 만들기" onPress={onCreate} />
             {[-1, 1].map((d) => {
               const disabled = !viewport || index + d < 0 || index + d >= cards.length;
               return (
