@@ -1,169 +1,64 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { Clock, MapPin } from 'lucide-react-native';
+import { HeroActions, HeroCard, HeroHeader, InlineAction, PlacePin, theme } from '../design';
 
-import { HeroActions, HeroCard, HeroHeader, InlineAction, PlacePin, SegmentedControl, theme } from '../design';
-
-export type NextPlace = {
-  order: number;
-  type: keyof typeof theme.placeType;
-  name: string;
-  address: string;
-  legText: string;
-  openText?: string;
-};
-
-export type NextPlaceHeroCardProps = {
-  place: NextPlace;
-  travelMode: string;
-  travelOptions?: string[];
-  onTravelMode: (value: string) => void;
-  routeChip?: string;
-  navigationAvailable?: boolean;
-  showRoutePreview?: boolean;
-  onNavigate: () => void;
-  onArrive: () => void;
-  arriveDisabled?: boolean;
-  arriveLabel?: string;
-  onSkip: () => void;
-  skipDisabled?: boolean;
-  skipLabel?: string;
-  onLodging: () => void;
-  lodgingDisabled?: boolean;
-  lodgingHelper?: string;
-  lodgingLabel?: string;
-};
-
-const DEFAULT_TRAVEL_OPTIONS = ['대중교통', '도보', '자동차'];
 const ROUTE_FALLBACK_COPY = '경로 정보를 준비 중이에요';
-
 export function NextPlaceHeroCard({
-  arriveDisabled = false,
-  arriveLabel = '도착',
-  lodgingDisabled = false,
-  lodgingHelper,
-  lodgingLabel = '숙소로',
+  place,
+  recent,
+  routeChip,
+  navigationAvailable,
+  arriveLabel,
+  busy,
   onArrive,
-  onLodging,
-  navigationAvailable = true,
   onNavigate,
   onSkip,
-  onTravelMode,
-  place,
-  routeChip,
-  showRoutePreview = true,
-  skipDisabled = false,
-  skipLabel = '건너뛰기',
-  travelMode,
-  travelOptions = DEFAULT_TRAVEL_OPTIONS,
-}: NextPlaceHeroCardProps) {
+  following,
+}: {
+  place: { order: number; type: keyof typeof theme.placeType; name: string; address: string; legText: string };
+  recent?: string;
+  following?: string;
+  routeChip?: string;
+  navigationAvailable: boolean;
+  arriveLabel: string;
+  busy: boolean;
+  onArrive: () => void;
+  onNavigate: () => void;
+  onSkip: () => void;
+}) {
+  const arrival = { label: arriveLabel, disabled: busy, onPress: onArrive };
   return (
     <HeroCard
-      variant="graphite"
+      variant="panel"
       header={
         <HeroHeader
-          body={place.address}
           eyebrow="다음 장소"
+          title={place.name}
+          body={place.address}
           meta={
-            <View style={styles.placeMetaWrap}>
-              <View style={styles.head}>
-                <PlacePin order={place.order} size={44} type={place.type} />
-                <View style={styles.headBody}>
-                  <View style={styles.metaRow}>
-                    <MapPin color={theme.color.uiAccent} size={15} strokeWidth={2} />
-                    <Text style={styles.meta}>{place.legText}</Text>
-                  </View>
-                  {place.openText ? (
-                    <View style={styles.metaRow}>
-                      <Clock color={theme.color.uiAccent} size={15} strokeWidth={2} />
-                      <Text style={styles.meta}>{place.openText}</Text>
-                    </View>
-                  ) : null}
-                </View>
-              </View>
+            <View style={styles.meta}>
+              <PlacePin order={place.order} size={40} type={place.type} />
+              <Text style={styles.helper}>{place.legText}</Text>
             </View>
           }
-          onDark
-          title={place.name}
         />
       }
     >
-      {navigationAvailable ? (
-        <>
-          {showRoutePreview ? (
-            <View style={styles.routeSummary}>
-              <Text style={styles.routeChipText}>{routeChip ?? ROUTE_FALLBACK_COPY}</Text>
-            </View>
-          ) : null}
-
-          <SegmentedControl dark onChange={onTravelMode} options={travelOptions} value={travelMode} />
-        </>
-      ) : null}
-
+      <Text style={styles.helper}>최근 도착 · {recent ?? '아직 없음'}</Text>
+      {navigationAvailable ? <Text style={styles.chip}>{routeChip ?? ROUTE_FALLBACK_COPY}</Text> : null}
       <HeroActions
-        primary={{ disabled: arriveDisabled, label: arriveLabel, onPress: onArrive }}
-        secondary={navigationAvailable ? { label: '길찾기', onPress: onNavigate } : undefined}
+        primary={navigationAvailable ? { label: '길찾기', onPress: onNavigate } : arrival}
+        secondary={navigationAvailable ? arrival : undefined}
       />
-
-      <View style={styles.subRow}>
-        <InlineAction disabled={skipDisabled} label={skipLabel} onPress={onSkip} style={styles.subAction} />
-        <InlineAction disabled={lodgingDisabled} label={lodgingLabel} onPress={onLodging} style={styles.subAction} />
-      </View>
-      {lodgingHelper ? <Text style={styles.lodgingHelper}>{lodgingHelper}</Text> : null}
+      <InlineAction
+        label={following ? `이곳 건너뛰기 · 다음: ${following}` : '이곳 건너뛰기 · 마지막 방문 예정지'}
+        disabled={busy}
+        onPress={onSkip}
+      />
     </HeroCard>
   );
 }
-
 const styles = StyleSheet.create({
-  head: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: theme.space[4],
-  },
-  headBody: {
-    flex: 1,
-    gap: theme.space[2],
-  },
-  lodgingHelper: {
-    color: theme.color.textOnShellMuted,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.caption,
-    textAlign: 'center',
-  },
-  meta: {
-    color: theme.color.textOnShell,
-    flex: 1,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.caption,
-  },
-  metaRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: theme.space[2],
-  },
-  placeMetaWrap: {
-    marginTop: theme.space[2],
-  },
-  routeChipText: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.subhead,
-    fontWeight: theme.font.weight.bold,
-    textAlign: 'center',
-  },
-  routeSummary: {
-    alignSelf: 'center',
-    backgroundColor: theme.color.surface,
-    borderRadius: theme.radius.pill,
-    maxWidth: '100%',
-    paddingHorizontal: theme.space[3],
-    paddingVertical: theme.space[2],
-    ...theme.shadow.xs,
-  },
-  subAction: {
-    flex: 1,
-  },
-  subRow: {
-    flexDirection: 'row',
-    gap: theme.space[3],
-  },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: theme.space[2] },
+  helper: { color: theme.color.textMuted, fontSize: theme.font.size.label },
+  chip: { color: theme.color.textStrong, fontWeight: '700', fontSize: theme.font.size.subhead },
 });

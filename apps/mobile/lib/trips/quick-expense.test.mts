@@ -142,13 +142,13 @@ test('today quick expense defaults to the latest arrived place before the pendin
   assert.equal(resolved, 'item-arrived-latest');
 });
 
-test('today quick expense falls back to pending item when nothing has arrived', () => {
+test('today quick expense leaves the place unset until arrival', () => {
   const resolved = resolveTodayQuickExpenseInitialItemId([
     item({ id: 'item-skipped', itemOrder: 1, skippedAt: '2026-07-10T09:00:00Z' } as Partial<ScheduleItem>),
     item({ id: 'item-pending', itemOrder: 2 }),
   ]);
 
-  assert.equal(resolved, 'item-pending');
+  assert.equal(resolved, null);
 });
 
 test('does not default quick expense to a skipped schedule item', () => {

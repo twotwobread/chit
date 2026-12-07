@@ -13,6 +13,7 @@ import {
   type TripParticipantListItem,
 } from '@i-um/api-contract';
 
+import { buildTodayJourney, type TodayJourney } from '../trips/today-journey';
 import { getStoredAuthUser } from '../auth/client';
 
 import {
@@ -91,6 +92,7 @@ export type TripTodayState =
   | {
       status: 'ready';
       viewModel: TodayExecutionViewModel;
+      journey: TodayJourney;
       spendSummary: TodaySpendSummaryViewModel;
       flightCard: TodayFlightCardViewModel | null;
       quickExpenseSyncSummary: OfflineQuickExpenseSyncSummary;
@@ -139,6 +141,7 @@ export function useTripTodayController() {
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
   const [quickExpenseState, setQuickExpenseState] = useState<QuickExpenseOverlayState>({ status: 'idle' });
   const [routePreviewState, setRoutePreviewState] = useState<TodayRoutePreviewSummaryState>({ status: 'idle' });
+  const routeMutationInFlight = useRef(false);
   const quickExpenseSyncInFlightRef = useRef(false);
 
   const load = useCallback(async () => {
@@ -214,6 +217,7 @@ export function useTripTodayController() {
       setState({
         status: 'ready',
         viewModel,
+        journey: buildTodayJourney(itinerary, expensesResponse.expenses),
         flightCard: todayFlightCard,
         spendSummary: buildTodaySpendSummaryViewModel({
           actionRoute:
@@ -742,6 +746,8 @@ export function useTripTodayController() {
         return;
       }
 
+      if (routeMutationInFlight.current) return;
+      routeMutationInFlight.current = true;
       setPendingItemId(action.itemId);
       try {
         if (action.kind === 'arrive') {
@@ -764,6 +770,7 @@ export function useTripTodayController() {
         }
         setActionMessage('처리할 수 없어요. 잠시 후 다시 시도해주세요.');
       } finally {
+        routeMutationInFlight.current = false;
         setPendingItemId(null);
       }
     },
