@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { TripWalletCapture } from '../../../../../../lib/trip-ui/TripWalletCapture';
 import {
   ActivityIndicator,
   Keyboard,
@@ -29,9 +31,14 @@ import { useQuickExpenseController } from '../../../../../../lib/trip-ui/useQuic
 import { TripExpenseWriteGate } from '../../../../../../lib/trip-ui/TripExpenseWriteGate';
 
 export default function QuickExpenseScreen() {
+  const { tripId, date, walletKind } = useLocalSearchParams<{ tripId: string; date: string; walletKind?: string }>();
   return (
     <TripExpenseWriteGate>
-      <QuickExpenseEntry />
+      {walletKind === 'regular' || walletKind === 'public_fund' ? (
+        <TripWalletCapture key={`${tripId}:${date}:${walletKind}`} tripId={tripId} dayId={date} kind={walletKind} />
+      ) : (
+        <QuickExpenseEntry />
+      )}
     </TripExpenseWriteGate>
   );
 }

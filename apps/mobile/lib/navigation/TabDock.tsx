@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useWalletSwipe } from './useWalletSwipe';
 import { BlurView } from 'expo-blur';
 import { dockBottom, dockHeight } from './floating-dock-layout';
 import * as Haptics from 'expo-haptics';
@@ -11,16 +12,21 @@ export function TabDock<T extends { id: string; label: string }>({
   selected,
   renderIcon,
   onPress,
+  accessory,
+  onSwipeUp,
   overlay = false,
 }: {
   items: readonly T[];
   selected?: string;
   renderIcon: (item: T, focused: boolean) => React.ReactNode;
   onPress: (item: T, focused: boolean) => void;
+  accessory?: React.ReactNode;
+  onSwipeUp?: () => void;
   overlay?: boolean;
 }) {
   const index = items.findIndex((item) => item.id === selected);
   const insets = useSafeAreaInsets();
+  const swipeHandlers = useWalletSwipe(onSwipeUp);
   const [width, setWidth] = useState(0);
   const [opaque, setOpaque] = useState(Platform.OS === 'ios');
   useEffect(() => {
@@ -85,7 +91,8 @@ export function TabDock<T extends { id: string; label: string }>({
           : { alignItems: 'center', paddingTop: 4, paddingBottom: dockBottom(insets.bottom) }
       }
     >
-      <View style={[styles.bar, { width: items.length * 88 }]}>
+      {accessory}
+      <View {...swipeHandlers} style={[styles.bar, { width: items.length * 88 }]}>
         {!opaque && Platform.OS === 'ios' && (
           <BlurView pointerEvents="none" intensity={10} tint="light" style={StyleSheet.absoluteFill} />
         )}
