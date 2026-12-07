@@ -36,7 +36,7 @@ import {
   type TripTodayStatusLandingViewModel,
 } from '../../../../lib/trips/trip-tabs';
 import { tripFlightDetailPath } from '../../../../lib/trips/routes';
-import { travelModeDisplayLabel, tripDefaultTravelModeDisplayOptions } from '../../../../lib/trips/travel-mode';
+import type { TodayJourney } from '../../../../lib/trips/today-journey';
 
 export default function TripTodayTabScreen() {
   const { tripId: tripIdParam } = useLocalSearchParams<{ tripId?: string | string[] }>();
@@ -47,7 +47,6 @@ export default function TripTodayTabScreen() {
     editFailedQuickExpense,
     goHome,
     goToLogin,
-    handleTravelMode,
     load,
     openQuickExpenseOverlay,
     pendingItemId,
@@ -93,7 +92,7 @@ export default function TripTodayTabScreen() {
           onAction={(action) => void runAction(action)}
           onDeleteFailedQuickExpense={(itemId) => void deleteFailedQuickExpense(itemId)}
           onEditFailedQuickExpense={(itemId) => void editFailedQuickExpense(itemId)}
-          onTravelMode={handleTravelMode}
+          journey={state.journey}
           pendingItemId={pendingItemId}
           onRetryQuickExpenseSync={(itemId) => void retryQuickExpenseSync(itemId)}
           routePreviewState={routePreviewState}
@@ -179,7 +178,7 @@ function FlightEndpoint({ endpoint }: { endpoint: TodayFlightCardViewModel['depa
 function TodayReadyContent({
   actionMessage,
   onAction,
-  onTravelMode,
+  journey,
   pendingItemId,
   failedQuickExpenses,
   onDeleteFailedQuickExpense,
@@ -201,31 +200,31 @@ function TodayReadyContent({
   onDeleteFailedQuickExpense: (itemId: string) => void;
   onEditFailedQuickExpense: (itemId: string) => void;
   onRetryQuickExpenseSync: (itemId?: string) => void;
-  onTravelMode: (label: string) => void;
+  journey: TodayJourney;
 }) {
   return (
     <>
+      {actionMessage ? (
+        <Card>
+          <Text accessibilityLiveRegion="polite" style={styles.message}>
+            {actionMessage}
+          </Text>
+        </Card>
+      ) : null}
       {viewModel.status === 'success' ? (
         <NextPlaceHeroCard
-          arriveDisabled={pendingItemId === viewModel.arrivalAction.itemId}
+          busy={pendingItemId !== null}
+          recent={journey.recent}
+          following={journey.following}
           arriveLabel={pendingItemId === viewModel.arrivalAction.itemId ? '처리 중...' : viewModel.arrivalAction.label}
-          lodgingDisabled={viewModel.lodgingNavigationAction.disabled}
-          lodgingHelper={viewModel.lodgingNavigationAction.helper ?? undefined}
-          lodgingLabel={viewModel.lodgingNavigationAction.label}
           onArrive={() => onAction(viewModel.arrivalAction)}
           navigationAvailable={Boolean(viewModel.nextPlace.navigationAction.label)}
-          onLodging={() => {
-            if (viewModel.lodgingNavigationAction.action) {
-              onAction(viewModel.lodgingNavigationAction.action);
-            }
-          }}
           onNavigate={() => {
             if (viewModel.nextPlace.navigationAction.label) {
               onAction(viewModel.nextPlace.navigationAction);
             }
           }}
           onSkip={() => onAction(viewModel.skipAction)}
-          onTravelMode={onTravelMode}
           place={{
             address: viewModel.nextPlace.address,
             legText: viewModel.nextPlace.placeTypeLabel,
@@ -233,18 +232,10 @@ function TodayReadyContent({
             order: viewModel.nextPlace.order,
             type: viewModel.nextPlace.placeType,
           }}
-          skipDisabled={pendingItemId === viewModel.skipAction.itemId}
           routeChip={buildTodayRoutePreviewSummaryHeroChip(
             routePreviewState,
             viewModel.nextPlace.navigationAction.travelMode,
           )}
-          skipLabel={pendingItemId === viewModel.skipAction.itemId ? '처리 중...' : viewModel.skipAction.label}
-          travelMode={
-            viewModel.nextPlace.navigationAction.label
-              ? travelModeDisplayLabel(viewModel.nextPlace.navigationAction.travelMode)
-              : ''
-          }
-          travelOptions={tripDefaultTravelModeDisplayOptions}
         />
       ) : null}
 
@@ -267,18 +258,23 @@ function TodayReadyContent({
           <Text style={styles.cardTitle}>{viewModel.title}</Text>
           <Text style={styles.cardHelper}>{viewModel.helper}</Text>
           <PrimaryButton label={viewModel.primaryAction.label} onPress={() => onAction(viewModel.primaryAction)} />
-          <SecondaryButton
-            disabled={viewModel.lodgingNavigationAction.disabled}
-            label={viewModel.lodgingNavigationAction.label}
-            onPress={() => {
-              if (viewModel.lodgingNavigationAction.action) {
-                onAction(viewModel.lodgingNavigationAction.action);
-              }
-            }}
-          />
-          {viewModel.lodgingNavigationAction.helper ? (
+        </Card>
+      ) : null}
+
+      {'lodgingNavigationAction' in viewModel ? (
+        <Card>
+          <Text style={styles.eyebrow}>오늘의 숙소</Text>
+          {viewModel.lodgingNavigationAction.action ? (
+            <SecondaryButton
+              label={`${viewModel.lodgingNavigationAction.action.destination.placeName} · 숙소 길찾기`}
+              onPress={() => {
+                const action = viewModel.lodgingNavigationAction.action;
+                if (action) onAction(action);
+              }}
+            />
+          ) : (
             <Text style={styles.cardHelper}>{viewModel.lodgingNavigationAction.helper}</Text>
-          ) : null}
+          )}
         </Card>
       ) : null}
 
@@ -305,6 +301,26 @@ function TodayReadyContent({
         />
       ) : null}
 
+      {journey.groups.length ? (
+        <Card>
+          <Text accessibilityRole="header" style={styles.cardTitle}>
+            오늘의 발자취
+          </Text>
+          {journey.groups.map((group) => (
+            <View key={group.id ?? 'unassigned'} style={styles.sectionHeader}>
+              <Text style={styles.cardTitle}>{group.name}</Text>
+              <Text style={styles.cardHelper}>
+                {[group.status, `지출 ${group.expenses.length}건`, group.subtotal].filter(Boolean).join(' · ')}
+              </Text>
+              {group.expenses.map((e) => (
+                <Text key={e.id} style={styles.message}>
+                  {e.title} · {e.publicFund ? '공금' : '일반'} · {e.amount}
+                </Text>
+              ))}
+            </View>
+          ))}
+        </Card>
+      ) : null}
       {viewModel.status === 'success' || viewModel.status === 'completed' ? (
         <TodaySpendCard
           addLabel={spendSummary.actionLabel}
@@ -337,12 +353,6 @@ function TodayReadyContent({
           onEdit={onEditFailedQuickExpense}
           onRetry={onRetryQuickExpenseSync}
         />
-      ) : null}
-
-      {actionMessage ? (
-        <Card>
-          <Text style={styles.message}>{actionMessage}</Text>
-        </Card>
       ) : null}
     </>
   );
@@ -498,7 +508,8 @@ function SkippedPlacesSection({
           title={`${item.orderLabel}. ${item.placeName}`}
           trailing={
             <SecondaryButton
-              label={pendingItemId === item.itemId ? '처리 중...' : item.restoreAction.label}
+              disabled={pendingItemId !== null}
+              label={pendingItemId === item.itemId ? '처리 중...' : '되돌리기'}
               onPress={() => onRestore(item.restoreAction)}
               style={styles.rowButton}
             />
