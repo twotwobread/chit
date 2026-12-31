@@ -3,10 +3,11 @@ import test from 'node:test';
 
 import type { DayExpenseListItem, GetTripSettlementResponse, SupportedCurrency } from '@i-um/api-contract';
 
+import { selectSettlementEvidence } from './settlement-evidence';
 import { buildSettlementReceiptViewModel } from './settlement-receipt';
 
 function person(id: string, displayName: string) {
-  return { participantId: id, displayName, source: 'current' as const };
+  return { participantId: id, displayName, source: 'live' as const };
 }
 
 function expense(
@@ -45,7 +46,7 @@ const minji = person('p-minji', '민지');
 const junho = person('p-junho', '준호');
 
 function snapshot(p: ReturnType<typeof person>) {
-  return { participantId: p.participantId, displayName: p.displayName, participantStatus: 'active' } as never;
+  return { participantId: p.participantId, displayName: p.displayName, participantStatus: 'current' } as const;
 }
 
 function threePersonSettlement(): GetTripSettlementResponse {
@@ -215,7 +216,7 @@ test('shared excluded expenses are not called personal and empty notices follow 
     ],
   });
   assert.equal(shared.sections[0].excludedGroup?.title, '정산 제외 지출');
-  assert.equal(shared.sections[0].excludedGroup?.rows[0].kindLabel, '정산 제외');
+  assert.equal(shared.sections[0].excludedGroup?.rows[0].kindLabel, '현장 정산 완료');
   assert.equal(shared.emptyNotice, '정산 제외 지출만 있어 송금할 금액이 없어요.');
 
   const none = buildSettlementReceiptViewModel({
@@ -291,4 +292,37 @@ test('missing expense list keeps server settlement and does not guess receipt ro
   assert.equal(krw.people.length, 3);
   assert.equal(vm.canShare, true);
   assert.equal(vm.emptyNotice, null);
+});
+
+test('transfer and balance evidence follows participant IDs in included receipts of this currency', () => {
+  const other = person('other', '민지');
+  const expenses = [
+    ...threePersonExpenses(),
+    expense({ id: 'namesake', payer: other, splits: [split(1, other, 1), split(2, me, 0)], amountMinor: 1 }),
+    expense({ id: 'paid-only', payer: minji, splits: [split(1, other, 1)], amountMinor: 1 }),
+    expense({ id: 'usd', currency: 'USD', payer: me, splits: [split(1, minji, 1)], amountMinor: 1 }),
+  ];
+  const section = buildSettlementReceiptViewModel({ expenses, settlement: threePersonSettlement() }).sections[0];
+  const ids = (people: (string | null)[]) => selectSettlementEvidence(section.receipts, people).map((row) => row.id);
+  assert.deepEqual(ids([section.people[0].participantId]), ['dinner']);
+  assert.deepEqual(ids([section.people[1].participantId]), ['dinner', 'taxi', 'paid-only']);
+  const transfer = section.transfers[1];
+  assert.deepEqual(ids([transfer.fromId, transfer.toId]), ['dinner', 'taxi', 'paid-only']);
+  assert.deepEqual(ids([null]), []);
+});
+
+test('excluded public fund retains its kind even for a payer-only split', () => {
+  const fund = expense({ id: 'fund', expenseKind: 'public_fund', includeInSettlement: false,
+    payer: me, amountMinor: 300, splits: [split(1, me, 300)] });
+  const section = buildSettlementReceiptViewModel({ expenses: [fund], settlement: threePersonSettlement() }).sections[0];
+  assert.equal(section.excludedGroup?.rows[0].kindLabel, '공금 지출');
+});
+
+test('currency notice includes currencies with only excluded expenses', () => {
+  const vm = buildSettlementReceiptViewModel({
+    settlement: threePersonSettlement(),
+    expenses: [expense({ id: 'usd', currency: 'USD', includeInSettlement: false, payer: me, amountMinor: 5,
+      splits: [split(1, me, 5)] })],
+  });
+  assert.equal(vm.currencyNotice, '환율 변환 없이 KRW, USD 금액을 각각 계산해 보여줘요.');
 });

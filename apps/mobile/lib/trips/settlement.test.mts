@@ -1082,11 +1082,11 @@ test('builds latest settlement detail view model with balances transfers and exp
       row.categoryLabel,
       row.settlementLabel,
     ]),
-    [['included-a', '1일차', 'food', '식당', '정산 포함']],
+    [['included-a', '1일차', 'food', '식당', '공동 지출 · 정산 포함']],
   );
   assert.deepEqual(
     viewModel.currencySections[0].excludedExpenses.map((row) => [row.id, row.title, row.settlementLabel]),
-    [['excluded-a', '택시 선결제', '최종 정산 제외']],
+    [['excluded-a', '택시 선결제', '현장 정산 완료 · 정산 제외']],
   );
   assert.deepEqual(
     viewModel.currencySections[0].includedExpenses[0].splitRows.map((row) => row.amountLabel),
@@ -1220,4 +1220,13 @@ test('ignores unknown split participants and keeps known participant order', () 
       ['c', 51, -51],
     ],
   );
+});
+
+test('detail shows the public fund exclusion even for a currency without a settlement balance', () => {
+  const detail = buildSettlementDetailViewModel({
+    tripId: 'trip-a',
+    settlement: { tripId: 'trip-a', defaultCurrency: 'KRW', currencySummaries: [] },
+    expenseDays: [{ day: tripDay(), expenses: [dayExpense({ expenseKind: 'public_fund', includeInSettlement: false })] }],
+  });
+  assert.equal(detail.currencySections[0]?.excludedExpenses[0]?.settlementLabel, '공금 지출 · 정산 제외');
 });
