@@ -80,3 +80,26 @@ func writeClosedLedger(w http.ResponseWriter, err error) bool {
 	}
 	return false
 }
+
+func (s apiServer) MarkSettlementSent(w http.ResponseWriter, r *http.Request, id string) {
+	s.recordTransfer(w, r, id, "sent")
+}
+func (s apiServer) ConfirmSettlementReceipt(w http.ResponseWriter, r *http.Request, id string) {
+	s.recordTransfer(w, r, id, "confirmed")
+}
+func (s apiServer) recordTransfer(w http.ResponseWriter, r *http.Request, id, action string) {
+	user, ok := s.ledgerUser(w, r)
+	if !ok {
+		return
+	}
+	err := s.trips.UpdateTransfer(r.Context(), user, id, action)
+	if errors.Is(err, trip.ErrLedgerConflict) {
+		writeError(w, 409, "TRANSFER_NOT_SENT", "아직 보낸 기록이 없어요.", nil)
+		return
+	}
+	if err != nil {
+		writeTripSettlementError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
