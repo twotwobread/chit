@@ -181,6 +181,13 @@ const (
 	Pay  PaymentMethod = "pay"
 )
 
+// Defines values for PersonalSettlementRequestStatus.
+const (
+	Confirmed PersonalSettlementRequestStatus = "confirmed"
+	Pending   PersonalSettlementRequestStatus = "pending"
+	Sent      PersonalSettlementRequestStatus = "sent"
+)
+
 // Defines values for PushPlatform.
 const (
 	Android PushPlatform = "android"
@@ -1519,17 +1526,21 @@ type PaymentMethod string
 
 // PersonalSettlementRequest defines model for PersonalSettlementRequest.
 type PersonalSettlementRequest struct {
-	AmountMinor int64  `json:"amountMinor"`
-	Counterpart string `json:"counterpart"`
-	Currency    string `json:"currency"`
-	EventId     string `json:"eventId"`
-	EventTitle  string `json:"eventTitle"`
-	Id          string `json:"id"`
-	Sending     bool   `json:"sending"`
+	AmountMinor int64                           `json:"amountMinor"`
+	Counterpart string                          `json:"counterpart"`
+	Currency    string                          `json:"currency"`
+	EventId     string                          `json:"eventId"`
+	EventTitle  string                          `json:"eventTitle"`
+	Id          string                          `json:"id"`
+	Sending     bool                            `json:"sending"`
+	Status      PersonalSettlementRequestStatus `json:"status"`
 
 	// TripId Linked trip for opening its ledger; omitted for outings.
 	TripId *string `json:"tripId,omitempty"`
 }
+
+// PersonalSettlementRequestStatus defines model for PersonalSettlementRequest.Status.
+type PersonalSettlementRequestStatus string
 
 // PlaceScheduleItemDetails defines model for PlaceScheduleItemDetails.
 type PlaceScheduleItemDetails struct {
@@ -2417,6 +2428,12 @@ type ServerInterface interface {
 
 	// (GET /me/settlement-requests)
 	ListMySettlementRequests(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /me/settlement-requests/{requestId}/confirmed)
+	ConfirmSettlementReceipt(w http.ResponseWriter, r *http.Request, requestId string)
+
+	// (PUT /me/settlement-requests/{requestId}/sent)
+	MarkSettlementSent(w http.ResponseWriter, r *http.Request, requestId string)
 	// Return current user's settlement summary
 	// (GET /me/settlement-summary)
 	GetMySettlementSummary(w http.ResponseWriter, r *http.Request)
@@ -2786,6 +2803,16 @@ func (_ Unimplemented) RevokePushToken(w http.ResponseWriter, r *http.Request, i
 
 // (GET /me/settlement-requests)
 func (_ Unimplemented) ListMySettlementRequests(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /me/settlement-requests/{requestId}/confirmed)
+func (_ Unimplemented) ConfirmSettlementReceipt(w http.ResponseWriter, r *http.Request, requestId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /me/settlement-requests/{requestId}/sent)
+func (_ Unimplemented) MarkSettlementSent(w http.ResponseWriter, r *http.Request, requestId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3922,6 +3949,68 @@ func (siw *ServerInterfaceWrapper) ListMySettlementRequests(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMySettlementRequests(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmSettlementReceipt operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmSettlementReceipt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmSettlementReceipt(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkSettlementSent operation middleware
+func (siw *ServerInterfaceWrapper) MarkSettlementSent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkSettlementSent(w, r, requestId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6808,6 +6897,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/settlement-requests", wrapper.ListMySettlementRequests)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/me/settlement-requests/{requestId}/confirmed", wrapper.ConfirmSettlementReceipt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/me/settlement-requests/{requestId}/sent", wrapper.MarkSettlementSent)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/settlement-summary", wrapper.GetMySettlementSummary)

@@ -292,6 +292,12 @@ type SettlementRequest struct {
 	CreatedAt    pgtype.Timestamptz
 }
 
+type SettlementTransferProgress struct {
+	RequestID   pgtype.UUID
+	SentAt      pgtype.Timestamptz
+	ConfirmedAt pgtype.Timestamptz
+}
+
 type StorageObjectDeletionJob struct {
 	ID               pgtype.UUID
 	Bucket           string

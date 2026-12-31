@@ -10,6 +10,7 @@ export type PersonalSettlementRequest = {
      * Linked trip for opening its ledger; omitted for outings.
      */
     tripId?: string;
+    status: 'pending' | 'sent' | 'confirmed';
     sending: boolean;
     counterpart: string;
     currency: string;

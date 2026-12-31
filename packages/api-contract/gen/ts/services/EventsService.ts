@@ -259,6 +259,53 @@ export class EventsService {
         });
     }
     /**
+     * Sender records an external transfer. Repeated calls are idempotent.
+     * @param requestId
+     * @returns void
+     * @throws ApiError
+     */
+    public static markSettlementSent(
+        requestId: string,
+    ): CancelablePromise<void> {
+        return __request(OpenAPI, {
+            method: 'PUT',
+            url: '/me/settlement-requests/{requestId}/sent',
+            path: {
+                'requestId': requestId,
+            },
+            errors: {
+                400: `Invalid request identifier.`,
+                401: `Unauthorized.`,
+                403: `Wrong participant role.`,
+                404: `No visible request.`,
+            },
+        });
+    }
+    /**
+     * Receiver acknowledges a previously sent transfer. Repeated calls are idempotent.
+     * @param requestId
+     * @returns void
+     * @throws ApiError
+     */
+    public static confirmSettlementReceipt(
+        requestId: string,
+    ): CancelablePromise<void> {
+        return __request(OpenAPI, {
+            method: 'PUT',
+            url: '/me/settlement-requests/{requestId}/confirmed',
+            path: {
+                'requestId': requestId,
+            },
+            errors: {
+                400: `Invalid request identifier.`,
+                401: `Unauthorized.`,
+                403: `Wrong participant role.`,
+                404: `No visible request.`,
+                409: `Sender has not recorded the transfer yet.`,
+            },
+        });
+    }
+    /**
      * Get event settlement
      * Calculates settlement for one event using event participants and event-scoped expenses.
      * @param eventId

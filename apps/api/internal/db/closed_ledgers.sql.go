@@ -51,10 +51,31 @@ func (q *Queries) LockLedgerForPreview(ctx context.Context, arg LockLedgerForPre
 	return i, err
 }
 
+const lockPersonalTransfer = `-- name: LockPersonalTransfer :one
+SELECT (sender_id = $1::uuid)::boolean AS sending
+FROM settlement_requests
+WHERE id = $2::uuid AND $1::uuid IN (sender_id, receiver_id)
+FOR UPDATE
+`
+
+type LockPersonalTransferParams struct {
+	UserID    pgtype.UUID
+	RequestID pgtype.UUID
+}
+
+func (q *Queries) LockPersonalTransfer(ctx context.Context, arg LockPersonalTransferParams) (bool, error) {
+	row := q.db.QueryRow(ctx, lockPersonalTransfer, arg.UserID, arg.RequestID)
+	var sending bool
+	err := row.Scan(&sending)
+	return sending, err
+}
+
 const mySettlementRequests = `-- name: MySettlementRequests :many
 SELECT sr.id::text AS id, sr.event_id::text AS event_id, e.title AS event_title, coalesce(e.trip_id::text, '')::text AS trip_id, (sender_id=$1::uuid)::boolean AS sending,
- (CASE WHEN sender_id=$1::uuid THEN receiver_name ELSE sender_name END)::text AS counterpart, currency, amount_minor
-FROM settlement_requests sr JOIN events e ON e.id=sr.event_id WHERE sender_id=$1::uuid OR receiver_id=$1::uuid
+ (CASE WHEN sender_id=$1::uuid THEN receiver_name ELSE sender_name END)::text AS counterpart, currency, amount_minor,
+ (CASE WHEN progress.confirmed_at IS NOT NULL THEN 'confirmed' WHEN progress.sent_at IS NOT NULL THEN 'sent' ELSE 'pending' END)::text AS status
+FROM settlement_requests sr JOIN events e ON e.id=sr.event_id LEFT JOIN settlement_transfer_progress progress ON progress.request_id=sr.id
+WHERE sender_id=$1::uuid OR receiver_id=$1::uuid
 ORDER BY sr.created_at DESC, sr.id
 `
 
@@ -67,6 +88,7 @@ type MySettlementRequestsRow struct {
 	Counterpart string
 	Currency    string
 	AmountMinor int64
+	Status      string
 }
 
 func (q *Queries) MySettlementRequests(ctx context.Context, userID pgtype.UUID) ([]MySettlementRequestsRow, error) {
@@ -87,6 +109,7 @@ func (q *Queries) MySettlementRequests(ctx context.Context, userID pgtype.UUID) 
 			&i.Counterpart,
 			&i.Currency,
 			&i.AmountMinor,
+			&i.Status,
 		); err != nil {
 			return nil, err
 		}
@@ -96,6 +119,36 @@ func (q *Queries) MySettlementRequests(ctx context.Context, userID pgtype.UUID) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const personalTransferStatus = `-- name: PersonalTransferStatus :one
+SELECT (CASE WHEN confirmed_at IS NULL THEN 'sent' ELSE 'confirmed' END)::text AS status
+FROM settlement_transfer_progress WHERE request_id = $1
+`
+
+func (q *Queries) PersonalTransferStatus(ctx context.Context, requestID pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, personalTransferStatus, requestID)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
+const recordTransferConfirmed = `-- name: RecordTransferConfirmed :exec
+UPDATE settlement_transfer_progress SET confirmed_at = clock_timestamp() WHERE request_id = $1
+`
+
+func (q *Queries) RecordTransferConfirmed(ctx context.Context, requestID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, recordTransferConfirmed, requestID)
+	return err
+}
+
+const recordTransferSent = `-- name: RecordTransferSent :exec
+INSERT INTO settlement_transfer_progress (request_id) VALUES ($1)
+`
+
+func (q *Queries) RecordTransferSent(ctx context.Context, requestID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, recordTransferSent, requestID)
+	return err
 }
 
 const saveSettlementRequest = `-- name: SaveSettlementRequest :exec
