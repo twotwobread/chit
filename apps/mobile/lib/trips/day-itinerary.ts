@@ -16,11 +16,14 @@ export type DayItineraryRowViewModel = {
   endTime?: string | null;
   timeLabel?: string;
   placeId?: string;
+  googlePlaceId?: string;
   placeName: string;
   placeType: TripPlaceType;
   placeTypeLabel: string;
   address: string;
   placeMemo?: string;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export type DayItineraryViewModel =
@@ -123,6 +126,13 @@ function scheduleItemToDayItineraryRow(
     placeType: item.place.placeType,
     placeTypeLabel: getPlaceTypeLabel(item.place.placeType),
     address: item.place.address,
+    ...(item.place.routablePlace
+      ? {
+          googlePlaceId: item.place.routablePlace.googlePlaceId,
+          latitude: item.place.routablePlace.latitude,
+          longitude: item.place.routablePlace.longitude,
+        }
+      : {}),
     ...(placeScheduleMemo ? { placeMemo: placeScheduleMemo } : {}),
   };
 }

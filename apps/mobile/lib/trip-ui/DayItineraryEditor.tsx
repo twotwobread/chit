@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import type { TripDay, TripDefaultTravelMode, TripDestination } from '@i-um/api-contract';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
@@ -67,7 +67,8 @@ export function DayItineraryEditor({
     moveState,
     moveReorderItem,
     openLodgingSearchRegister,
-    openPlaceMap,
+    openDirections,
+    clearMapActionFeedback,
     reorderFeedback,
     reorderState,
     requestReorderAutoScroll,
@@ -91,7 +92,14 @@ export function DayItineraryEditor({
   const [travelModeSaving, setTravelModeSaving] = useState(false);
   const [travelModeFeedback, setTravelModeFeedback] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
-  const addFabLayout = buildTripRootFabLayout({ bottomInset: insets.bottom, rightInset: insets.right });
+  // TripTabBar already reserves the bottom safe area below this screen.
+  const addFabLayout = buildTripRootFabLayout({ rightInset: insets.right });
+  const viewportRef = useRef<View>(null);
+  const viewportTop = useRef(0);
+  const measureViewport = () =>
+    viewportRef.current?.measureInWindow((_x, y) => {
+      viewportTop.current = y;
+    });
   const canMovePlaces = Boolean(date && tripDays.some((day) => day.id !== date));
   const showAddFab = shouldShowTripRootFab({
     hasAction: true,
@@ -108,18 +116,10 @@ export function DayItineraryEditor({
 
   return (
     <ScreenBackground style={styles.root}>
-      <KeyboardAwareFormScrollView
-        ref={scrollViewRef}
+      <View
+        style={styles.page}
         accessibilityElementsHidden={isDeleteModalVisible}
-        contentContainerStyle={styles.scrollContent}
         importantForAccessibility={isDeleteModalVisible ? 'no-hide-descendants' : 'auto'}
-        keyboardExtraBottomSpacing={fabScrollExtraBottomSpacing}
-        onContentSizeChange={updateScrollContentSize}
-        onLayout={updateScrollLayout}
-        onScroll={updateScrollOffset}
-        scrollEnabled={!isReorderDragging}
-        scrollEventThrottle={16}
-        style={styles.scroll}
       >
         {headerContent ? <View style={styles.headerContent}>{headerContent}</View> : null}
 
@@ -161,6 +161,30 @@ export function DayItineraryEditor({
               />
             ) : null}
             <DayItineraryContent
+              renderScrollBody={(body) => (
+                <View
+                  ref={viewportRef}
+                  collapsable={false}
+                  style={styles.scroll}
+                  onLayout={(event) => {
+                    updateScrollLayout(event);
+                    measureViewport();
+                  }}
+                >
+                  <KeyboardAwareFormScrollView
+                    ref={scrollViewRef}
+                    contentContainerStyle={styles.scrollContent}
+                    keyboardExtraBottomSpacing={fabScrollExtraBottomSpacing}
+                    onContentSizeChange={updateScrollContentSize}
+                    onScroll={updateScrollOffset}
+                    scrollEnabled={!isReorderDragging}
+                    scrollEventThrottle={16}
+                    style={styles.scroll}
+                  >
+                    {body}
+                  </KeyboardAwareFormScrollView>
+                </View>
+              )}
               canMovePlaces={canMovePlaces}
               editState={editState}
               focusRequest={contentFocusRequest}
@@ -178,9 +202,13 @@ export function DayItineraryEditor({
               onCancelLodgingPicker={cancelLodgingPicker}
               onClearCurrentLodging={() => void submitClearCurrentLodging()}
               onMoveReorderItem={moveReorderItem}
-              onOpenMap={(item) => void openPlaceMap(item)}
-              onReorderDragActiveChange={setReorderDragActive}
-              onReorderDragMove={requestReorderAutoScroll}
+              onDirections={(item) => void openDirections(item, defaultTravelMode)}
+              onClearMapFeedback={clearMapActionFeedback}
+              onReorderDragActiveChange={(active) => {
+                if (active) measureViewport();
+                setReorderDragActive(active);
+              }}
+              onReorderDragMove={(windowY) => requestReorderAutoScroll(windowY - viewportTop.current)}
               onOpenLodgingSearchRegister={openLodgingSearchRegister}
               onSaveReorder={() => void submitReorder()}
               onSelectLodgingPlace={(option) => void submitSelectLodgingPlace(option)}
@@ -229,12 +257,13 @@ export function DayItineraryEditor({
             </Pressable>
           </View>
         ) : null}
-      </KeyboardAwareFormScrollView>
+      </View>
       {showAddFab ? (
         <TripRootFab
           accessibilityHint="장소 검색으로 일정 추가를 시작합니다."
           accessibilityLabel="일정 추가"
           layout={addFabLayout.fab}
+          tone="coral"
           onPress={addPlace}
         />
       ) : null}
@@ -257,40 +286,49 @@ type DefaultTravelModeQuickSelectorProps = {
 };
 
 function DefaultTravelModeQuickSelector({ disabled, feedback, mode, onSelect }: DefaultTravelModeQuickSelectorProps) {
+  const [expanded, setExpanded] = useState(false);
   const viewModel = buildTripDefaultTravelModeSelectorViewModel(mode);
 
   return (
     <View style={styles.defaultTravelModeCard}>
-      <View style={styles.defaultTravelModeTextGroup}>
-        <Text style={styles.defaultTravelModeTitle}>기본 이동 방식</Text>
-        <Text style={styles.defaultTravelModeHelper}>이 Day와 오늘 화면의 길찾기 기준으로 사용해요.</Text>
-      </View>
-      <View style={styles.defaultTravelModeOptions}>
-        {viewModel.options.map((option) => (
-          <Pressable
-            accessibilityLabel={option.accessibilityLabel}
-            accessibilityRole="button"
-            accessibilityState={option.accessibilityState}
-            disabled={disabled}
-            key={option.mode}
-            onPress={() => onSelect(option.mode)}
-            style={[
-              styles.defaultTravelModeChip,
-              option.selected ? styles.defaultTravelModeChipSelected : null,
-              disabled ? styles.defaultTravelModeChipDisabled : null,
-            ]}
-          >
-            <Text
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded(!expanded)}
+        style={styles.defaultTravelModeTextGroup}
+      >
+        <Text style={styles.defaultTravelModeTitle}>
+          {viewModel.label}: {viewModel.options.find((option) => option.selected)?.label} {expanded ? '▴' : '▾'}
+        </Text>
+      </Pressable>
+      {expanded ? (
+        <View style={styles.defaultTravelModeOptions}>
+          {viewModel.options.map((option) => (
+            <Pressable
+              accessibilityLabel={option.accessibilityLabel}
+              accessibilityRole="button"
+              accessibilityState={option.accessibilityState}
+              disabled={disabled}
+              key={option.mode}
+              onPress={() => onSelect(option.mode)}
               style={[
-                styles.defaultTravelModeChipText,
-                option.selected ? styles.defaultTravelModeChipTextSelected : null,
+                styles.defaultTravelModeChip,
+                option.selected ? styles.defaultTravelModeChipSelected : null,
+                disabled ? styles.defaultTravelModeChipDisabled : null,
               ]}
             >
-              {option.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+              <Text
+                style={[
+                  styles.defaultTravelModeChipText,
+                  option.selected ? styles.defaultTravelModeChipTextSelected : null,
+                ]}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {feedback ? <Text style={styles.defaultTravelModeFeedback}>{feedback}</Text> : null}
     </View>
   );

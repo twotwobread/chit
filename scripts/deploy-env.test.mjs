@@ -144,6 +144,12 @@ describe('buildStageConfig', () => {
     assert.equal(config.apiEnv.GCS_BUCKET, undefined);
   });
 
+  it('carries the iOS Google Maps SDK key into EAS without using the server key', () => {
+    const config = buildStageConfig({ env: requiredStageEnv({ EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY: 'ios-maps-key' }) });
+    assert.deepEqual(easEnvSpecs(config, 'https://api.example.com').filter((spec) => spec.name === 'EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY').map((spec) => [spec.value, spec.visibility]), [['ios-maps-key', 'sensitive']]);
+    assert.equal(buildStageConfig({ env: requiredStageEnv() }).eas.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY, undefined);
+  });
+
   it('carries the Android Google Maps SDK key into EAS environment config', () => {
     const config = buildStageConfig({
       env: requiredStageEnv({ EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY: 'android-maps-key' }),
@@ -214,6 +220,7 @@ describe('env examples', () => {
       'EXPO_PUBLIC_AUTH_DEV_MODE',
       'EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY',
       'EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY',
+      'EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY',
       'EXPO_PUBLIC_INVITE_LINK_HOST',
     ];
 

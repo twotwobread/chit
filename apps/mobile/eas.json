@@ -7,6 +7,9 @@
     "preview": {
       "distribution": "internal",
       "environment": "preview",
+      "env": {
+        "GOOGLE_MAPS_IOS_USE_ANDROID_KEY": "true"
+      },
       "android": {
         "buildType": "apk"
       }

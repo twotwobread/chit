@@ -42,13 +42,14 @@ import {
   X,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import MapView, { Marker, type Region } from 'react-native-maps';
+import MapView, { Marker, PROVIDER_GOOGLE, type Region } from 'react-native-maps';
 
 import { ApiError, OpenAPI } from '@i-um/api-contract';
 
 import { MobileAuthError } from '../auth/client';
 import { FilterChip, IconButton, InlineAction, PrimaryButton, SecondaryButton, theme } from '../design';
 import { getGooglePlaceDetails, searchGooglePlaces } from '../places/client';
+import { buildGooglePlacePoiResult, resolveGooglePlaceActiveSearchSource } from '../places/map-interactions';
 import {
   buildDefaultGooglePlaceDestinationSelection,
   buildGooglePlaceCurrentLocationMarkerViewModel,
@@ -784,7 +785,10 @@ export function GooglePlaceMapSearch({
   };
 
   const runActiveSearch = () => {
-    const nextSource = activeBiasSource ?? buildMapRegionBiasSource();
+    const nextSource = resolveGooglePlaceActiveSearchSource(activeBiasSource, mapRegion, regionDirty);
+    if (nextSource?.kind === 'mapRegion') {
+      setSelectedDestinationId(null);
+    }
     setActiveBiasSource(nextSource);
     void runSearch(nextSource);
   };
@@ -826,7 +830,6 @@ export function GooglePlaceMapSearch({
     setHighlightedResultId(null);
     setDetailsState(buildGooglePlaceDetailsIdleState());
     onClearRoutePlaceSelection?.();
-    setRegionDirty(false);
     if (!isBusy) {
       resetActionState();
       setState(buildGooglePlaceSearchInputState(nextQuery));
@@ -878,15 +881,27 @@ export function GooglePlaceMapSearch({
     }
   };
 
+  const handlePoiClick: NonNullable<ComponentProps<typeof MapView>['onPoiClick']> = (event) => {
+    if (isBusy) {
+      return;
+    }
+    const result = buildGooglePlacePoiResult(event.nativeEvent);
+    if (!result) {
+      return;
+    }
+    setQuery('');
+    setState({ status: 'success', results: [result] });
+    setLastSearchBiasSource(null);
+    selectResult(result, 'marker', 'search');
+  };
+
   const handleRegionChangeComplete = (region: Region) => {
     setMapRegion(region);
     if (suppressNextRegionDirtyRef.current) {
       suppressNextRegionDirtyRef.current = false;
       return;
     }
-    if (state.status === 'success' || canSearchGooglePlaces(query)) {
-      setRegionDirty(true);
-    }
+    setRegionDirty(true);
   };
 
   const handleMapTap = () => {
@@ -1055,6 +1070,8 @@ export function GooglePlaceMapSearch({
     <View onLayout={handleContainerLayout} style={[styles.root, style]}>
       <MapView
         initialRegion={initialMapRegion}
+        provider={PROVIDER_GOOGLE}
+        onPoiClick={handlePoiClick}
         onPress={handleMapTap}
         onRegionChangeComplete={handleRegionChangeComplete}
         ref={mapRef}
