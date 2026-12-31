@@ -48,6 +48,8 @@ export type ExpenseBrowserRowViewModel = {
   amountLabel: string;
   currency: SupportedCurrency;
   contextLabel: string;
+  /** MM.DD expense date for the v3 history subtitle. */
+  dateLabel: string;
   payerLabel: string;
   splitLabel: string;
   category: ExpenseCategory;
@@ -439,6 +441,7 @@ function buildRows(entries: FlattenedExpense[], tripId: string): ExpenseBrowserR
       amountLabel,
       currency: expense.currency,
       contextLabel: entry.contextLabel,
+      dateLabel: formatTripDayDate(expense.expenseDate).slice(5),
       payerLabel,
       splitLabel,
       category: expense.expenseCategory,

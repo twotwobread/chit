@@ -23,7 +23,7 @@ describe('event-first trip creation source contract', () => {
   it('asks event-first and meeting-context questions before the reused trip form', () => {
     const screen = readRepoFile('apps/mobile/app/trips/new.tsx');
 
-    assert.match(screen, /무엇을 할까요\?/);
+    assert.match(screen, /어떤 일정을 만들까요\?/);
     assert.match(screen, /누구와 함께하나요\?/);
     assert.match(screen, /기존 모임/);
     assert.match(screen, /새 모임으로 저장/);

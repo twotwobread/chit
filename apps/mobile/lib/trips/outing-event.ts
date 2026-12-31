@@ -148,6 +148,21 @@ export function buildOutingDetailViewModel(response: GetEventResponse): OutingDe
   };
 }
 
+/** Poster copy for 약속 상세. Uses only the saved place/category, never invented places. */
+export function outingMeetSentence(event: { placeName?: string | null; category?: EventCategory | null }): string {
+  const placeName = event.placeName?.trim();
+  if (placeName) {
+    return `${placeName}에서 만나요`;
+  }
+  if (event.category === 'cafe') {
+    return '카페에서 만나요';
+  }
+  if (event.category && event.category !== 'custom') {
+    return `${outingCategoryLabel(event.category)} 약속`;
+  }
+  return '장소는 아직 정하지 않았어요';
+}
+
 export function formatOutingDateTime(date: string, startTime?: string | null): string {
   const label = date.replace(/-/g, '.');
   return startTime ? `${label} ${startTime}` : label;

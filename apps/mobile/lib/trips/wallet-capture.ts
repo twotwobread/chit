@@ -12,6 +12,8 @@ export function buildWalletCapture(input: {
   payer: string | null;
   participants: string[];
 }): { ok: false; message: string } | { ok: true; request: CreateTripExpenseRequest } {
+  if ((input.currency === 'KRW' || input.currency === 'JPY') && input.amount.includes('.'))
+    return { ok: false, message: `${input.currency}는 소수 단위 없이 입력해주세요.` };
   const parsed = parseAmountMinor(input.amount, input.currency);
   if (!parsed.ok) return parsed;
   if (!input.payer || !input.participants.includes(input.payer))

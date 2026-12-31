@@ -1,31 +1,52 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowDownLeft, ArrowUpRight, CircleCheck, type LucideIcon } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
 import KakaoShareLink from 'react-native-kakao-share-link';
 
-import { PrimaryButton, theme } from '../../../../lib/design';
+import type { DayExpenseListItem, ListTripExpensesResponse } from '@i-um/api-contract';
+
+import { theme } from '../../../../lib/design';
+import { ledgerSettlementColors } from '../../../../lib/design/ledger-settlement-colors';
 import { createSettlementShareAction } from '../../../../lib/trips/settlement-share';
+import { ConfirmationModal } from '../../../../lib/trip-ui/ConfirmationModal';
 import { LedgerClosePanel } from '../../../../lib/trip-ui/LedgerClosePanel';
-import { TransferRow } from '../../../../lib/trip-ui/TransferRow';
-import { TripListCard, TripScreen, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
+import { V3_SCREEN_PADDING, V3Button, V3Card } from '../../../../lib/trip-ui/SecondaryScreenRows';
+import { TripScreen, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
+import { listTripExpenses } from '../../../../lib/trips/expense-api';
 import { getTripSettlement } from '../../../../lib/trips/settlement-api';
 import {
   buildKakaoSettlementRequestTemplate,
   buildSettlementRequestMessage,
   buildSettlementTransferViewModel,
   settlementTransferFailureState,
-  type SettlementBalanceDirection,
   type SettlementTransferFailureViewModel,
   type SettlementTransferViewModel,
 } from '../../../../lib/trips/settlement';
-import { tripSettlementDetailDeepLink } from '../../../../lib/trips/routes';
+import {
+  buildSettlementReceiptViewModel,
+  type SettlementExcludedGroupViewModel,
+  type SettlementExcludedRowViewModel,
+  type SettlementReceiptCurrencySectionViewModel,
+  type SettlementReceiptRowViewModel,
+  type SettlementReceiptViewModel,
+} from '../../../../lib/trips/settlement-receipt';
+import { tripExpensesPath, tripSettlementDetailDeepLink, tripSettlementDetailPath } from '../../../../lib/trips/routes';
 import { resolveTripShellDetail } from '../../../../lib/trips/trip-shell-detail';
 import { useTripShellState } from '../../../../lib/trips/trip-shell-context';
 
+const v3 = theme.color.v3;
+const lc = ledgerSettlementColors;
+
 type TripSettleState =
   | { status: 'loading' }
-  | { status: 'settlement'; tripName: string; viewModel: SettlementTransferViewModel }
+  | {
+      status: 'settlement';
+      tripName: string;
+      viewModel: SettlementTransferViewModel;
+      receipt: SettlementReceiptViewModel;
+      loadVersion: number;
+    }
   | { status: 'auth' }
   | { status: 'notFound' }
   | { status: 'error'; error: Extract<SettlementTransferFailureViewModel, { status: 'error' }> };
@@ -35,6 +56,7 @@ export default function TripSettleTabScreen() {
   const tripId = Array.isArray(tripIdParam) ? tripIdParam[0] : tripIdParam;
   const shellState = useTripShellState();
   const [state, setState] = useState<TripSettleState>({ status: 'loading' });
+  const loadCount = useRef(0);
 
   const load = useCallback(async () => {
     if (!tripId) {
@@ -53,11 +75,18 @@ export default function TripSettleTabScreen() {
 
     setState({ status: 'loading' });
     try {
-      const settlement = await getTripSettlement(tripId);
+      // The settlement response stays authoritative; the expense list only feeds receipt rows
+      // and is allowed to fail without blocking transfers or sharing.
+      const [settlement, expenses] = await Promise.all([
+        getTripSettlement(tripId),
+        listTripExpenses(tripId).then(flattenExpenses, () => null),
+      ]);
       setState({
         status: 'settlement',
         tripName: shellDetail.detail.trip.name.trim() || '여행',
         viewModel: buildSettlementTransferViewModel({ settlement }),
+        receipt: buildSettlementReceiptViewModel({ settlement, expenses }),
+        loadVersion: ++loadCount.current,
       });
     } catch (error) {
       setState(settleFailureState(error));
@@ -71,7 +100,7 @@ export default function TripSettleTabScreen() {
   );
 
   return (
-    <TripScreen>
+    <TripScreen contentContainerStyle={styles.content}>
       {state.status === 'loading' ? <TripStateCard loading title="정산을 불러오는 중..." /> : null}
       {state.status === 'auth' ? (
         <TripStateCard
@@ -98,94 +127,311 @@ export default function TripSettleTabScreen() {
           {shellState?.status === 'success' && shellState.detail.trip.eventContext ? (
             <LedgerClosePanel eventId={shellState.detail.trip.eventContext.eventId} />
           ) : null}
-          <SettlementContent tripId={tripId ?? ''} tripName={state.tripName} viewModel={state.viewModel} />
+          <SettlementContent
+            loadVersion={state.loadVersion}
+            receipt={state.receipt}
+            tripId={tripId ?? ''}
+            tripName={state.tripName}
+            viewModel={state.viewModel}
+          />
         </>
       ) : null}
     </TripScreen>
   );
 }
 
+function flattenExpenses(response: ListTripExpensesResponse): DayExpenseListItem[] {
+  return [...response.tripExpenses, ...response.days.flatMap((day) => day.expenses)];
+}
+
 function SettlementContent({
+  loadVersion,
+  receipt,
   tripId,
   tripName,
   viewModel,
 }: {
+  loadVersion: number;
+  receipt: SettlementReceiptViewModel;
   tripId: string;
   tripName: string;
   viewModel: SettlementTransferViewModel;
 }) {
+  const multiCurrency = receipt.sections.length > 1;
   return (
     <>
-      {viewModel.sections.map((section) => (
-        <TripListCard key={`transfer-${section.currency}`}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
-            <Text style={styles.sectionHelper}>{section.helper}</Text>
-          </View>
-          <View style={styles.transferList}>
-            {section.transfers.map((transfer, index) => (
-              <TransferRow
-                amount={transfer.amountMinor}
-                currency={section.currency}
-                fromName={transfer.fromName}
-                key={`${section.currency}-${index}-${transfer.fromName}-${transfer.toName}-${transfer.amountMinor}`}
-                toName={transfer.toName}
-              />
-            ))}
-          </View>
-        </TripListCard>
+      {/* `.audit h1` is hidden while the share check is shown, matching the approved mock. */}
+      {!receipt.canShare ? (
+        <Text accessibilityRole="header" style={styles.heroTitle}>
+          {receipt.hero.title}
+        </Text>
+      ) : null}
+      {multiCurrency ? <Text style={styles.note}>{receipt.currencyNotice}</Text> : null}
+      {!receipt.receiptsAvailable ? (
+        <Text accessibilityLiveRegion="polite" style={styles.note}>
+          지출 내역을 불러오지 못해 지출별 영수증은 숨겼어요. 정산 결과는 서버 계산 그대로예요.
+        </Text>
+      ) : null}
+
+      {receipt.sections.map((section) => (
+        <SettlementCurrencySection key={section.currency} multiCurrency={multiCurrency} section={section} />
       ))}
 
-      <SettlementRequestButton
-        detailLink={tripSettlementDetailDeepLink(tripId)}
-        tripName={tripName}
-        viewModel={viewModel}
-      />
+      {receipt.canShare ? (
+        <>
+          <SettlementRequestButton
+            key={`share-${loadVersion}`}
+            detailLink={tripSettlementDetailDeepLink(tripId)}
+            tripName={tripName}
+            viewModel={viewModel}
+          />
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => router.push(tripSettlementDetailPath(tripId))}
+            style={styles.detailLink}
+          >
+            <Text style={styles.detailLinkText}>정산 장부 상세 보기 ›</Text>
+          </Pressable>
+        </>
+      ) : (
+        <>
+          {receipt.emptyNotice ? <Text style={styles.note}>{receipt.emptyNotice}</Text> : null}
+          <V3Button
+            label="장부 확인하기"
+            onPress={() => router.push(tripExpensesPath(tripId))}
+            style={styles.auditButton}
+            tone="plain"
+          />
+        </>
+      )}
+    </>
+  );
+}
 
-      <TripListCard>
-        <View style={styles.heroCard}>
-          <Text style={styles.heroEyebrow}>정산 장부</Text>
-          <Text style={styles.heroTitle}>기록은 정확하게, 정산은 한눈에.</Text>
-          <Text style={styles.heroHelper}>사람별 결제 금액과 부담 금액을 확인하세요.</Text>
-          <Text style={styles.heroFormula}>결제 금액 - 부담 금액 = 받을/보낼 금액</Text>
-        </View>
-      </TripListCard>
-
-      <TripListCard>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{viewModel.currencyRuleNotice.title}</Text>
-          <Text style={styles.sectionHelper}>{viewModel.currencyRuleNotice.helper}</Text>
-        </View>
-      </TripListCard>
-
-      {viewModel.balanceSections.map((section) => (
-        <TripListCard key={`balance-${section.currency}`}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
-            <Text style={styles.sectionHelper}>{section.helper}</Text>
+function SettlementCurrencySection({
+  multiCurrency,
+  section,
+}: {
+  multiCurrency: boolean;
+  section: SettlementReceiptCurrencySectionViewModel;
+}) {
+  const excludedOnly = section.receipts.length === 0 && section.excludedGroup;
+  return (
+    <>
+      {multiCurrency ? <Text style={styles.sectionTitle}>{section.currency}</Text> : null}
+      <V3Card style={styles.auditCard}>
+        {section.basisRows.map((row, index) => (
+          <View key={row.key} style={styles.line}>
+            <Text style={[styles.lineLabel, index === section.basisRows.length - 1 ? styles.bold : null]}>
+              {row.label}
+            </Text>
+            <Text style={styles.amountText}>{row.amountLabel}</Text>
           </View>
-          <View style={styles.balanceList}>
-            {section.rows.map((row, index) => (
-              <View key={`${section.currency}-${index}-${row.displayName}-${row.netMinor}`} style={styles.balanceRow}>
-                <View style={styles.balanceRowHeader}>
-                  <Text style={styles.balanceName}>{row.displayName}</Text>
-                  {row.statusLabel ? (
-                    <View style={styles.statusBadge}>
-                      <Text style={styles.statusBadgeText}>{row.statusLabel}</Text>
-                    </View>
-                  ) : null}
-                </View>
-                <View style={styles.balanceMetricList}>
-                  <BalanceMetric label="결제" value={row.paidAmountLabel} />
-                  <BalanceMetric label="부담" value={row.shareAmountLabel} />
-                  <BalanceMetric direction={row.netDirection} label={row.netLabel} value={row.netAmountLabel} />
-                </View>
+        ))}
+      </V3Card>
+
+      {section.receipts.length > 0 ? (
+        <V3Card style={styles.auditCard}>
+          {section.receipts.map((row, index) => (
+            <ReceiptDetails first={index === 0} key={row.id} row={row} />
+          ))}
+          {section.excludedGroup ? <ExcludedGroupDetails group={section.excludedGroup} /> : null}
+        </V3Card>
+      ) : null}
+
+      {excludedOnly && section.excludedGroup ? (
+        <>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>
+            제외 내역
+          </Text>
+          <V3Card style={styles.auditCard}>
+            {section.excludedGroup.rows.map((row, index) => (
+              <ExcludedDetails first={index === 0} key={row.id} row={row} />
+            ))}
+          </V3Card>
+        </>
+      ) : null}
+
+      {section.people.length > 0 ? (
+        <>
+          <View style={styles.sectionHeading}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>
+              개인별 내역
+            </Text>
+            <Text style={styles.sectionSpan}>결제액 / 부담액</Text>
+          </View>
+          <V3Card style={styles.auditCard}>
+            {section.people.map((row, index) => (
+              <View
+                accessible
+                accessibilityLabel={`${row.displayName}${row.statusLabel ? `, ${row.statusLabel}` : ''}, 결제 ${row.paidAmountLabel}, 부담 ${row.shareAmountLabel}, ${row.netLabel} ${row.netAmountLabel}`}
+                key={`${section.currency}-${index}-${row.displayName}`}
+                style={styles.line}
+              >
+                <Text numberOfLines={1} style={styles.lineLabel}>
+                  {row.displayName}
+                  {row.statusLabel ? ` · ${row.statusLabel}` : ''}
+                </Text>
+                <Text style={styles.amountText}>
+                  {row.paidAmountLabel} / {row.shareAmountLabel}
+                </Text>
               </View>
             ))}
-          </View>
-        </TripListCard>
-      ))}
+          </V3Card>
+        </>
+      ) : null}
+
+      {section.transfers.length > 0 ? (
+        <>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>
+            송금 안내
+          </Text>
+          <V3Card style={styles.auditCard}>
+            {section.transfers.map((transfer, index) => (
+              <View
+                accessible
+                accessibilityLabel={`${transfer.fromName}님이 ${transfer.toName}님에게 ${transfer.amountLabel} 보내요.`}
+                key={`${section.currency}-${index}-${transfer.fromName}-${transfer.toName}-${transfer.amountMinor}`}
+                style={styles.line}
+              >
+                <Text numberOfLines={1} style={styles.lineLabel}>
+                  {transfer.fromName} → {transfer.toName}
+                </Text>
+                <Text style={styles.amountText}>{transfer.amountLabel}</Text>
+              </View>
+            ))}
+          </V3Card>
+        </>
+      ) : null}
     </>
+  );
+}
+
+/** `details > summary`: ▶/▼ title with the amount on the right, expanding a `.slip` receipt. */
+function Details({
+  accessibilityHint,
+  accessibilityLabel,
+  amountLabel,
+  children,
+  first,
+  title,
+}: {
+  accessibilityHint: string;
+  accessibilityLabel: string;
+  amountLabel: string;
+  children: ReactNode;
+  first: boolean;
+  title: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <View style={first ? null : styles.detailsDivider}>
+      <Pressable
+        accessibilityHint={accessibilityHint}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded((value) => !value)}
+        style={styles.summary}
+      >
+        <Text style={styles.marker}>{expanded ? '▼' : '▶'}</Text>
+        <Text numberOfLines={1} style={styles.summaryTitle}>
+          {title}
+        </Text>
+        <Text style={styles.summaryAmount}>{amountLabel}</Text>
+      </Pressable>
+      {expanded ? <View style={styles.slip}>{children}</View> : null}
+    </View>
+  );
+}
+
+function ReceiptDetails({ first, row }: { first: boolean; row: SettlementReceiptRowViewModel }) {
+  return (
+    <Details
+      accessibilityHint="결제자와 각자 부담한 금액을 펼쳐 봅니다."
+      accessibilityLabel={`${row.title}, ${row.amountLabel}, ${row.payerName} 결제`}
+      amountLabel={row.amountLabel}
+      first={first}
+      title={row.title}
+    >
+      <SlipLine header label="결제자" value={row.payerName} />
+      {row.shareRows.map((share, index) => (
+        <SlipLine key={`${row.id}-${index}-${share.displayName}`} label={share.displayName} value={share.amountLabel} />
+      ))}
+      <SlipLine label="분담 합계" total value={row.shareTotalLabel} />
+    </Details>
+  );
+}
+
+function ExcludedGroupDetails({ group }: { group: SettlementExcludedGroupViewModel }) {
+  return (
+    <Details
+      accessibilityHint="정산에서 제외한 지출을 펼쳐 봅니다."
+      accessibilityLabel={`${group.title} ${group.countLabel}, ${group.amountLabel}`}
+      amountLabel={group.amountLabel}
+      first={false}
+      title={group.title}
+    >
+      {group.rows.map((row) => (
+        <SlipLine
+          key={row.id}
+          label={`${row.title} · ${row.payerName} 결제`}
+          value={`${row.kindLabel} · ${row.amountLabel}`}
+        />
+      ))}
+    </Details>
+  );
+}
+
+function ExcludedDetails({ first, row }: { first: boolean; row: SettlementExcludedRowViewModel }) {
+  return (
+    <Details
+      accessibilityHint="결제자와 정산 반영 금액을 펼쳐 봅니다."
+      accessibilityLabel={`${row.title}, ${row.amountLabel}, ${row.payerName} 결제, ${row.kindLabel}`}
+      amountLabel={row.amountLabel}
+      first={first}
+      title={row.title}
+    >
+      <SlipLine header label="결제자" value={row.payerName} />
+      <SlipLine label={row.dateLabel} value={row.kindLabel} />
+      <SlipLine label="정산 반영" total value={row.settledAmountLabel} />
+    </Details>
+  );
+}
+
+function SlipLine({
+  header = false,
+  label,
+  total = false,
+  value,
+}: {
+  header?: boolean;
+  label: string;
+  total?: boolean;
+  value: string;
+}) {
+  const tone = header ? styles.slipHeader : total ? styles.slipTotal : null;
+  return (
+    <>
+      {total ? <DashedRule /> : null}
+      <View style={[styles.slipLine, header ? styles.slipHeaderLine : null]}>
+        <Text numberOfLines={1} style={[styles.slipLabel, tone]}>
+          {label}
+        </Text>
+        <Text style={[styles.slipValue, tone]}>{value}</Text>
+      </View>
+      {header ? <DashedRule /> : null}
+    </>
+  );
+}
+
+/** Android draws dashed borders only on full outlines, so clip a dashed box to a 1dp rule. */
+function DashedRule() {
+  return (
+    <View style={styles.dashClip}>
+      <View style={styles.dash} />
+    </View>
   );
 }
 
@@ -202,6 +448,10 @@ function SettlementRequestButton({
   const disabled = viewModel.requestAction.disabled || !message;
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState(false);
+  const [previewVisible, setPreviewVisible] = useState(false);
+  // Reset on every reload: the parent remounts this component with a new key.
+  const [confirmed, setConfirmed] = useState(false);
+  const previewDisabled = disabled || !confirmed;
   const lock = useRef(false);
   const share = useMemo(
     () =>
@@ -226,85 +476,67 @@ function SettlementRequestButton({
     } finally {
       lock.current = false;
       setSharing(false);
+      setPreviewVisible(false);
     }
   };
 
+  // Opening the preview never shares; only the modal's explicit 정산 내역 공유 action does.
+  const openPreview = () => {
+    if (!previewDisabled) setPreviewVisible(true);
+  };
+
   return (
-    <View style={styles.shareSection}>
-      <PrimaryButton
-        accessibilityLabel={disabled ? '공유할 정산 내역이 없어요.' : undefined}
+    <View>
+      <Pressable
+        accessibilityLabel="정산의 지출과 분담 내역을 확인했어요"
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: confirmed, disabled }}
         disabled={disabled}
-        label={shareError ? '다시 공유하기' : '정산 내역 공유'}
-        loading={sharing}
-        loadingLabel="공유 준비 중..."
-        onPress={() => void handleShare()}
-      />
+        onPress={() => setConfirmed((value) => !value)}
+        style={styles.tick}
+      >
+        <View style={[styles.tickBox, confirmed ? styles.tickBoxChecked : null]}>
+          {confirmed ? <Check color={v3.button.onPrimary} size={14} strokeWidth={3} /> : null}
+        </View>
+        <Text style={styles.tickLabel}>정산의 지출과 분담 내역을 확인했어요</Text>
+      </Pressable>
+      <Pressable
+        accessibilityLabel={disabled ? '공유할 정산 내역이 없어요.' : '최종 내역 미리보기'}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: previewDisabled }}
+        disabled={previewDisabled}
+        onPress={openPreview}
+        style={({ pressed }) => [
+          styles.previewButton,
+          previewDisabled ? styles.previewButtonDisabled : null,
+          pressed ? styles.pressed : null,
+        ]}
+      >
+        <Text style={[styles.previewButtonText, previewDisabled ? styles.previewButtonTextDisabled : null]}>
+          최종 내역 미리보기
+        </Text>
+      </Pressable>
       {shareError ? (
         <Text accessibilityLiveRegion="polite" style={styles.shareError}>
-          공유 화면을 열지 못했어요. 다시 시도해주세요.
+          공유 화면을 열지 못했어요. 미리보기에서 다시 공유해주세요.
         </Text>
       ) : null}
+      <ConfirmationModal
+        cancelLabel="취소"
+        confirmDisabled={!message}
+        confirmLabel="정산 내역 공유"
+        confirmLoading={sharing}
+        confirmLoadingLabel="공유 준비 중..."
+        message={message ?? ''}
+        onCancel={() => {
+          if (!sharing) setPreviewVisible(false);
+        }}
+        onConfirm={() => void handleShare()}
+        title="정산 내역 미리보기"
+        visible={previewVisible && Boolean(message)}
+      />
     </View>
   );
-}
-
-function BalanceMetric({
-  direction,
-  label,
-  value,
-}: {
-  direction?: SettlementBalanceDirection;
-  label: string;
-  value: string;
-}) {
-  return (
-    <View style={styles.balanceMetric}>
-      {direction ? <BalanceMetricIcon direction={direction} /> : null}
-      <View style={styles.balanceMetricTextColumn}>
-        <Text style={styles.balanceMetricLabel}>{label}</Text>
-        <Text style={[styles.balanceMetricValue, direction ? netAmountStyle(direction) : null]}>{value}</Text>
-      </View>
-    </View>
-  );
-}
-
-function BalanceMetricIcon({ direction }: { direction: SettlementBalanceDirection }) {
-  const Icon: LucideIcon = direction === 'receive' ? ArrowDownLeft : direction === 'send' ? ArrowUpRight : CircleCheck;
-  return (
-    <View style={[styles.balanceMetricIcon, balanceMetricIconStyle(direction)]}>
-      <Icon color={balanceMetricIconColor(direction)} size={16} strokeWidth={2.5} />
-    </View>
-  );
-}
-
-function netAmountStyle(direction: SettlementBalanceDirection) {
-  if (direction === 'receive') {
-    return styles.balanceMetricValueReceive;
-  }
-  if (direction === 'send') {
-    return styles.balanceMetricValueSend;
-  }
-  return styles.balanceMetricValueSettled;
-}
-
-function balanceMetricIconStyle(direction: SettlementBalanceDirection) {
-  if (direction === 'receive') {
-    return styles.balanceMetricIconReceive;
-  }
-  if (direction === 'send') {
-    return styles.balanceMetricIconSend;
-  }
-  return styles.balanceMetricIconSettled;
-}
-
-function balanceMetricIconColor(direction: SettlementBalanceDirection): string {
-  if (direction === 'receive') {
-    return theme.color.credit;
-  }
-  if (direction === 'send') {
-    return theme.color.debit;
-  }
-  return theme.color.textMuted;
 }
 
 function settleShellFailureState(status: 'auth' | 'notFound' | 'error'): TripSettleState {
@@ -334,161 +566,219 @@ function settleFailureState(error: unknown): TripSettleState {
 }
 
 const styles = StyleSheet.create({
-  shareSection: {
-    gap: theme.space[3],
-    maxWidth: theme.layout.cardMaxW,
-    width: '100%',
-  },
-  shareError: {
-    color: theme.color.debit,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.body,
-  },
-  balanceList: {
-    gap: theme.space[3],
-    paddingBottom: theme.space[4],
-    paddingHorizontal: theme.space[5],
-  },
-  balanceMetric: {
-    alignItems: 'center',
-    backgroundColor: theme.color.surfaceSunken,
-    borderRadius: theme.radius.md,
-    flex: 1,
-    flexDirection: 'row',
-    gap: theme.space[2],
-    minWidth: 104,
-    paddingHorizontal: theme.space[3],
-    paddingVertical: theme.space[3],
-  },
-  balanceMetricIcon: {
-    alignItems: 'center',
-    borderRadius: theme.radius.pill,
-    height: 28,
-    justifyContent: 'center',
-    width: 28,
-  },
-  balanceMetricIconReceive: {
-    backgroundColor: theme.color.chit.fintechBlueSoft,
-  },
-  balanceMetricIconSend: {
-    backgroundColor: theme.color.chit.punchRedSoft,
-  },
-  balanceMetricIconSettled: {
-    backgroundColor: theme.color.surface,
-  },
-  balanceMetricLabel: {
-    color: theme.color.textMuted,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.micro,
-  },
-  balanceMetricList: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.space[3],
-  },
-  balanceMetricTextColumn: {
-    flex: 1,
-    gap: theme.space[1],
-  },
-  balanceMetricValue: {
+  amountText: {
+    color: v3.ink,
+    fontFamily: theme.font.family.bold,
+    fontSize: 14,
     fontVariant: ['tabular-nums'],
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.label,
     fontWeight: theme.font.weight.bold,
   },
-  balanceMetricValueReceive: {
-    color: theme.color.credit,
+  auditButton: {
+    height: 46,
+    marginVertical: 2,
   },
-  balanceMetricValueSend: {
-    color: theme.color.debit,
+  auditCard: {
+    borderRadius: 16,
+    marginVertical: 3,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
   },
-  balanceMetricValueSettled: {
-    color: theme.color.textMuted,
-  },
-  balanceName: {
-    color: theme.color.textStrong,
-    flexShrink: 1,
-    fontFamily: theme.font.family.semibold,
-    fontSize: theme.font.size.body,
-    fontWeight: theme.font.weight.semibold,
-  },
-  balanceRow: {
-    borderTopColor: theme.color.borderSubtle,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    gap: theme.space[3],
-    paddingTop: theme.space[4],
-  },
-  balanceRowHeader: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.space[3],
-  },
-  heroCard: {
-    backgroundColor: theme.color.shellHighest,
-    borderRadius: theme.radius.xl,
-    gap: theme.space[3],
-    paddingHorizontal: theme.space[5],
-    paddingVertical: theme.space[5],
-  },
-  heroEyebrow: {
-    color: theme.color.textAccentOnDark,
+  bold: {
     fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.micro,
-    fontWeight: theme.font.weight.bold,
-    letterSpacing: 0.8,
-  },
-  heroFormula: {
-    color: theme.color.textAccentOnDark,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.label,
     fontWeight: theme.font.weight.bold,
   },
-  heroHelper: {
-    color: theme.color.ink[100],
+  content: {
+    alignItems: 'stretch',
+    gap: 0,
+    paddingBottom: theme.space[8],
+    paddingHorizontal: V3_SCREEN_PADDING,
+    paddingTop: 14,
+  },
+  dash: {
+    borderColor: lc.slipRule,
+    borderRadius: 1,
+    borderStyle: 'dashed',
+    borderWidth: 1,
+    height: 2,
+  },
+  dashClip: {
+    height: 1,
+    overflow: 'hidden',
+  },
+  detailLink: {
+    alignSelf: 'center',
+    justifyContent: 'center',
+    minHeight: theme.layout.tapMin,
+  },
+  detailLinkText: {
+    color: v3.muted,
     fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.body,
-    lineHeight: theme.font.size.body * theme.font.leading.normal,
+    fontSize: 14,
+  },
+  detailsDivider: {
+    borderTopColor: lc.detailsRule,
+    borderTopWidth: 1,
   },
   heroTitle: {
-    color: theme.color.textOnDark,
+    color: v3.ink,
+    fontFamily: theme.font.family.display,
+    fontSize: 23,
+    lineHeight: 29,
+    marginBottom: 8,
+  },
+  line: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
+    justifyContent: 'space-between',
+    minHeight: 25,
+  },
+  lineLabel: {
+    color: v3.ink,
+    flexShrink: 1,
+    fontFamily: theme.font.family.regular,
+    fontSize: 14,
+  },
+  marker: {
+    color: v3.ink,
+    fontSize: 11,
+    width: 16,
+  },
+  note: {
+    color: v3.muted,
+    fontFamily: theme.font.family.regular,
+    fontSize: 13,
+    lineHeight: 18,
+    marginVertical: 8,
+    textAlign: 'center',
+  },
+  pressed: {
+    opacity: 0.72,
+  },
+  previewButton: {
+    alignItems: 'center',
+    backgroundColor: v3.button.primary,
+    borderRadius: 15,
+    height: 46,
+    justifyContent: 'center',
+    marginVertical: 2,
+  },
+  previewButtonDisabled: {
+    backgroundColor: lc.disabledButton.bg,
+  },
+  previewButtonText: {
+    color: v3.button.onPrimary,
     fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.title,
+    fontSize: 16,
     fontWeight: theme.font.weight.bold,
   },
-  sectionHeader: {
-    gap: theme.space[2],
-    paddingHorizontal: theme.space[5],
-    paddingVertical: theme.space[4],
+  previewButtonTextDisabled: {
+    color: lc.disabledButton.fg,
   },
-  sectionHelper: {
-    color: theme.color.textMuted,
+  sectionHeading: {
+    alignItems: 'baseline',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  sectionSpan: {
+    color: v3.muted,
     fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.body,
-    lineHeight: theme.font.size.body * theme.font.leading.normal,
+    fontSize: 13,
   },
   sectionTitle: {
-    color: theme.color.textStrong,
+    color: v3.ink,
+    fontFamily: theme.font.family.display,
+    fontSize: 17,
+    lineHeight: 21,
+    marginBottom: 2,
+    marginTop: 6,
+  },
+  shareError: {
+    color: v3.accent,
+    fontFamily: theme.font.family.regular,
+    fontSize: 13,
+    marginTop: 6,
+    textAlign: 'center',
+  },
+  slip: {
+    backgroundColor: lc.slip,
+    borderRadius: 10,
+    marginBottom: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  slipHeader: {
+    color: lc.slipHeader,
+  },
+  slipHeaderLine: {
+    paddingBottom: 1,
+  },
+  slipLabel: {
+    color: v3.ink,
+    flexShrink: 1,
+    fontFamily: theme.font.family.regular,
+    fontSize: 14,
+  },
+  slipLine: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
+    justifyContent: 'space-between',
+    minHeight: 25,
+  },
+  slipTotal: {
+    color: lc.slipTotal,
     fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.subhead,
     fontWeight: theme.font.weight.bold,
   },
-  statusBadge: {
-    backgroundColor: theme.color.surfaceSunken,
-    borderRadius: theme.radius.pill,
-    paddingHorizontal: theme.space[3],
-    paddingVertical: theme.space[1],
-  },
-  statusBadgeText: {
-    color: theme.color.textMuted,
+  slipValue: {
+    color: v3.ink,
     fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.micro,
+    fontSize: 14,
+    fontVariant: ['tabular-nums'],
     fontWeight: theme.font.weight.bold,
   },
-  transferList: {
-    gap: theme.space[3],
-    paddingBottom: theme.space[4],
-    paddingHorizontal: theme.space[5],
+  summary: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    minHeight: 44,
+  },
+  summaryAmount: {
+    color: v3.ink,
+    fontFamily: theme.font.family.bold,
+    fontSize: 15,
+    fontVariant: ['tabular-nums'],
+    fontWeight: theme.font.weight.bold,
+  },
+  summaryTitle: {
+    color: v3.ink,
+    flex: 1,
+    fontFamily: theme.font.family.regular,
+    fontSize: 15,
+    marginRight: 12,
+  },
+  tick: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 7,
+    minHeight: 44,
+  },
+  tickBox: {
+    alignItems: 'center',
+    borderColor: lc.tick,
+    borderRadius: 4,
+    borderWidth: 2,
+    height: 19,
+    justifyContent: 'center',
+    width: 19,
+  },
+  tickBoxChecked: {
+    backgroundColor: lc.tick,
+  },
+  tickLabel: {
+    color: lc.tickLabel,
+    flexShrink: 1,
+    fontFamily: theme.font.family.regular,
+    fontSize: 14,
   },
 });

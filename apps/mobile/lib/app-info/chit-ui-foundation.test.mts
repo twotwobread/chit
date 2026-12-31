@@ -71,11 +71,16 @@ const representativeMapPartsSource = readMobileSource('../trip-ui/TripMapScreenP
 const representativePlaceSearchSource = readMobileSource('../../app/trips/[tripId]/days/[date]/place-search.tsx');
 
 test('Issue 395 representative surfaces adopt Hero and shared action primitives', () => {
-  assert.match(representativeNextPlaceHeroSource, /import \{[\s\S]*HeroActions[\s\S]*HeroCard[\s\S]*HeroHeader/);
+  // v3 places the next-place headline above the hero card in the display face, so HeroHeader is no longer used.
+  // v3 (mock 00) builds the hero from the shared V3 primitives instead of HeroCard/HeroActions.
+  assert.match(
+    representativeNextPlaceHeroSource,
+    /import \{[\s\S]*V3Button[\s\S]*V3Card[\s\S]*V3Hero[\s\S]*\} from '\.\/SecondaryScreenRows'/,
+  );
   assert.doesNotMatch(representativeNextPlaceHeroSource, /<Pressable/);
   assert.match(todaySpendSource, /import \{[\s\S]*HeroActions[\s\S]*HeroCard[\s\S]*HeroMetricPanel/);
   assert.doesNotMatch(todaySpendSource, /tone: 'lime'|tone="lime"/);
-  assert.match(expensesSource, /import \{[\s\S]*FilterChip[\s\S]*InlineAction[\s\S]*TextLink/);
+  assert.match(expensesSource, /import \{[\s\S]*FilterChip[\s\S]*IconButton/);
   assert.doesNotMatch(expensesSource, /function FilterChip\(/);
   assert.match(representativeMapPartsSource, /import \{[\s\S]*FilterChip[\s\S]*PrimaryButton/);
   assert.doesNotMatch(representativeMapPartsSource, /tone="lime"|tone: 'lime'/);
@@ -306,8 +311,9 @@ test('Issue 395 high-emphasis journey heroes use Ledger Memory Hero and Coral ac
   assertStyleContains(tripCardsSource, 'heroCtaText', /color: theme\.color\.onActionPrimary/);
   assertStyleContains(tripCardsSource, 'upcomingHomeHero', /backgroundColor: theme\.color\.memorySurface/);
 
-  assert.match(representativeNextPlaceHeroSource, /<HeroCard[\s\S]*variant="panel"/);
-  assert.match(representativeNextPlaceHeroSource, /HeroActions/);
+  // v3 next-place hero: coral V3Hero tile with the primary (coral) V3Button as the main action.
+  assert.match(representativeNextPlaceHeroSource, /<V3Hero[\s\S]*tone="coral"/);
+  assert.match(representativeNextPlaceHeroSource, /<V3Button[\s\S]*icon=\{<Check/);
   assert.doesNotMatch(representativeNextPlaceHeroSource, /actionGreen|actionTextLight/);
 });
 
@@ -351,14 +357,21 @@ test('Issue 401 itinerary/list rows use shared action primitives without losing 
     /<InlineAction[\s\S]*accessibilityLabel=\{panel\.actions\.openMap\.accessibilityLabel\}/,
   );
 
-  assert.match(timelineSource, /import \{ Badge, InlineAction, PlaceTag, theme \} from '\.\.\/design';/);
+  // v3 rows show the place type as an icon tile plus caption text instead of a PlaceTag chip.
+  // Mock 01 rows carry no badges/pills: the lodging shortcut is plain accent text that stays a labelled button.
+  assert.match(timelineSource, /import \{ theme \} from '\.\.\/design';/);
   assert.match(timelineSource, /import \{ CompactActionRow \} from '\.\/CompactActionRow';/);
-  assert.doesNotMatch(timelineSource, /<Pressable/);
-  assert.match(timelineSource, /<InlineAction[\s\S]*accessibilityLabel=\{`\$\{item\.name\} 대표 숙소 관리`\}/);
+  assert.match(timelineSource, /import \{ PlaceTypeIconTile \} from '\.\/PlaceTypeIcon';/);
+  assert.doesNotMatch(timelineSource, /<Pressable|<Badge|<InlineAction/);
+  assert.match(
+    timelineSource,
+    /accessibilityLabel=\{`\$\{item\.name\} 대표 숙소 관리`\}\s*accessibilityRole="button"\s*onPress=\{\(\) => onPressLodgingBadge\(item\)\}/,
+  );
 
   assert.match(lodgingPanelSource, /import \{ ActionRow, Badge, InlineAction, SecondaryButton \} from '\.\.\/design';/);
   assert.doesNotMatch(lodgingPanelSource, /<Pressable/);
-  assert.match(lodgingPanelSource, /<ActionRow[\s\S]*selected=\{highlighted\}/);
+  // v3 summary uses the shared V3ListRow; the Today lodging focus request still highlights it.
+  assert.match(lodgingPanelSource, /highlighted \? localStyles\.highlighted[\s\S]*<V3ListRow/);
   assert.match(lodgingPanelSource, /<InlineAction[\s\S]*tone="danger"/);
 
   assert.match(expenseRowSource, /import \{ CompactActionRow \} from '\.\/CompactActionRow';/);

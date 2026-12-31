@@ -64,6 +64,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           './assets/fonts/Pretendard-Regular.otf',
           './assets/fonts/Pretendard-SemiBold.otf',
           './assets/fonts/Pretendard-Bold.otf',
+          './assets/fonts/Jua-Regular.ttf',
         ],
       },
     ],

@@ -1,11 +1,14 @@
 import { useCallback, useRef, useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import type { TripDay, TripDefaultTravelMode } from '@i-um/api-contract';
-import { SecondaryButton } from '../../../../lib/design';
-import { DayChips } from '../../../../lib/trip-ui/DayChips';
+import { Heart } from 'lucide-react-native';
 import { DayItineraryEditor } from '../../../../lib/trip-ui/DayItineraryEditor';
+import { ItineraryDayHeader } from '../../../../lib/trip-ui/ItineraryDayHeader';
 import { TripScreen, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
+import { V3Button, v3ButtonColor } from '../../../../lib/trip-ui/SecondaryScreenRows';
+import { formatKoreanDateLabel } from '../../../../lib/trips/korean-date-label';
 import { tripDetailPath } from '../../../../lib/trips/routes';
 import { localDateString } from '../../../../lib/trips/status';
 import { resolveTripShellDetail } from '../../../../lib/trips/trip-shell-detail';
@@ -114,11 +117,33 @@ export default function TripItineraryTabScreen() {
       <DayItineraryEditor
         date={state.selectedDay.id}
         headerContent={
-          <>
-            {tripId && <SecondaryButton label="여행 정보" onPress={() => router.push(tripDetailPath(tripId))} />}
-            <DayChips days={state.dayChips} selectedDayId={state.selectedDay.id} onSelectDay={selectDay} />
-            <SecondaryButton label="찜한 장소" onPress={() => router.push(`/trips/${tripId}/bookmarks`)} />
-          </>
+          <ItineraryDayHeader
+            action={
+              tripId
+                ? {
+                    accessibilityLabel: '여행 정보 보기',
+                    label: '여행 정보 ›',
+                    onPress: () => router.push(tripDetailPath(tripId)),
+                  }
+                : undefined
+            }
+            days={state.dayChips.map((chip) => ({ ...chip, dateLabel: shortDayDate(chip.dateLabel) }))}
+            onSelectDay={selectDay}
+            selectedDayId={state.selectedDay.id}
+            title={formatKoreanDateLabel(state.selectedDay.date)}
+          />
+        }
+        footerContent={
+          tripId ? (
+            <V3Button
+              accessibilityLabel="찜한 장소 보기"
+              icon={<Heart color={v3ButtonColor('plain')} size={19} strokeWidth={2.2} />}
+              label="찜한 장소 보기"
+              onPress={() => router.push(`/trips/${tripId}/bookmarks`)}
+              style={styles.bookmarks}
+              tone="plain"
+            />
+          ) : null
         }
         initialAction={initialAction}
         defaultTravelMode={state.defaultTravelMode}
@@ -161,6 +186,15 @@ export default function TripItineraryTabScreen() {
   );
 }
 
+/** `2026.12.31` → `12.31`; the mock day tags drop the year and leading zeros. */
+function shortDayDate(dateLabel: string | undefined): string | undefined {
+  if (!dateLabel) {
+    return dateLabel;
+  }
+  const match = /^\d{4}\.(\d{2})\.(\d{2})$/.exec(dateLabel);
+  return match ? `${Number(match[1])}.${Number(match[2])}` : dateLabel;
+}
+
 function EmptyDaysState({ tripId }: { tripId: string }) {
   return (
     <TripStateCard
@@ -174,3 +208,8 @@ function EmptyDaysState({ tripId }: { tripId: string }) {
 function itineraryShellFailureState(status: 'auth' | 'notFound' | 'error'): ItineraryState {
   return { status };
 }
+
+const styles = StyleSheet.create({
+  // Mock 01: plain heart button 8dp under the lodging card (6dp scroll gap + 2).
+  bookmarks: { marginTop: 2 },
+});

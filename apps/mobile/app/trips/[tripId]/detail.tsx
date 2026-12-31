@@ -1,4 +1,4 @@
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView } from 'react-native';
 
 import { EmptyState, ErrorState, ScreenBackground, SkeletonCard } from '../../../lib/design';
 import { TripDetailCard } from '../../../lib/trip-ui/TripDetailScreenParts';
@@ -10,11 +10,7 @@ export default function TripDetailScreen() {
 
   return (
     <ScreenBackground>
-      <ScrollView contentContainerStyle={styles.scrollContent} style={styles.scroll}>
-        <View style={styles.header}>
-          <Text style={styles.screenTitle}>여행 상세</Text>
-        </View>
-
+      <ScrollView accessibilityLabel="여행 상세" contentContainerStyle={styles.scrollContent} style={styles.scroll}>
         {state.status === 'loading' ? <SkeletonCard title="여행 정보를 불러오는 중..." /> : null}
 
         {state.status === 'success' ? (

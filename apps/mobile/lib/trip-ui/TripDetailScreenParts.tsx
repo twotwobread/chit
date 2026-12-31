@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
+import { Coins, Luggage, Pencil, Trash2, UserRound, Users } from 'lucide-react-native';
 
 import { type GetTripDetailResponse, type TripParticipantListItem } from '@i-um/api-contract';
 
 import { apiErrorStatus, isMobileAuthSessionError } from '../auth/errors';
-import { Badge, PrimaryButton, SecondaryButton, theme } from '../design';
+import { theme } from '../design';
 import {
   beginTripDelete,
   cancelTripDelete,
@@ -13,15 +14,26 @@ import {
   openTripDeleteConfirmation,
   type TripDeleteState,
 } from '../trips/delete-flow';
-import { formatTripDayDate } from '../trips/days';
+import { formatKoreanDotDateRange } from '../trips/korean-date-label';
 import {
   buildPromoteMeetingDefaultName,
   canShowOneOffMeetingPromotion,
   validatePromoteMeetingName,
   type PromoteMeetingState,
 } from '../trips/promote-meeting';
-import { buildTripDetailPrimaryAction } from '../trips/trip-detail';
 import { deleteTrip } from '../trips/trip-api';
+import {
+  IconTile,
+  iconTileColor,
+  V3_ICON_SIZE,
+  V3Button,
+  v3ButtonColor,
+  V3Card,
+  V3ListRow,
+  V3Poster,
+  V3SectionHeader,
+  v3PosterIconColor,
+} from './SecondaryScreenRows';
 import { styles } from './TripDetailScreenStyles';
 
 export function TripDetailCard({
@@ -40,10 +52,10 @@ export function TripDetailCard({
   onPromoteMeeting: (meetingName: string) => Promise<void>;
 }) {
   const canManage = currentUserId === detail.trip.createdBy;
-  const primaryAction = buildTripDetailPrimaryAction(detail.trip.id);
   const canPromoteOneOffMeeting = canShowOneOffMeetingPromotion(detail, currentUserId);
   const [deleteState, setDeleteState] = useState<TripDeleteState>({ status: 'idle' });
   const deletingRef = useRef(false);
+  const periodLabel = formatKoreanDotDateRange(detail.trip.startDate, detail.trip.endDate);
 
   const confirmDelete = async () => {
     const nextState = beginTripDelete(deleteState);
@@ -74,15 +86,25 @@ export function TripDetailCard({
 
   return (
     <View style={styles.card}>
-      <Text style={styles.tripName}>{detail.trip.name}</Text>
-      <View style={styles.infoList}>
-        <InfoRow
-          label="기간"
-          value={`${formatTripDayDate(detail.trip.startDate)} ~ ${formatTripDayDate(detail.trip.endDate)}`}
+      <V3Poster
+        accessibilityLabel={`${detail.trip.name}, ${periodLabel}`}
+        caption={formatKoreanDotDateRange(detail.trip.startDate, detail.trip.endDate)}
+        icon={<Luggage color={v3PosterIconColor} size={42} strokeWidth={1.8} />}
+      >
+        {detail.trip.name}
+      </V3Poster>
+      <V3Card>
+        <V3ListRow
+          icon={
+            <IconTile tone="gold">
+              <Coins color={iconTileColor('gold')} size={V3_ICON_SIZE} strokeWidth={2} />
+            </IconTile>
+          }
+          label="기본 통화"
+          trailing={detail.trip.defaultCurrency}
+          trailingTone="strong"
         />
-        <InfoRow label="기본 통화" value={detail.trip.defaultCurrency} />
-        <InfoRow label="참여자" value={`참여자 ${detail.participantSummary.totalCount}명`} />
-      </View>
+      </V3Card>
       <ParticipantSection
         fallbackSummary={detail.participantSummary}
         loadFailed={participantsLoadFailed}
@@ -91,19 +113,32 @@ export function TripDetailCard({
       {canPromoteOneOffMeeting || promotionState.status === 'success' ? (
         <PromotionSection detail={detail} onPromoteMeeting={onPromoteMeeting} promotionState={promotionState} />
       ) : null}
-      <PrimaryButton label={primaryAction.label} onPress={() => router.push(primaryAction.route)} />
       {canManage ? (
         <>
-          <SecondaryButton label="여행 정보 수정" onPress={() => router.push(`/trips/${detail.trip.id}/edit`)} />
-          {deleteState.status === 'idle' ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setDeleteState(openTripDeleteConfirmation(deleteState))}
-              style={styles.dangerOutlineButton}
-            >
-              <Text style={styles.dangerOutlineButtonText}>여행 삭제</Text>
-            </Pressable>
-          ) : null}
+          <V3Card style={styles.manageCard}>
+            <V3ListRow
+              disclosure="navigate"
+              icon={
+                <IconTile>
+                  <Pencil color={iconTileColor('coral')} size={V3_ICON_SIZE} strokeWidth={2} />
+                </IconTile>
+              }
+              label="여행 정보 수정"
+              onPress={() => router.push(`/trips/${detail.trip.id}/edit`)}
+            />
+            {deleteState.status === 'idle' ? (
+              <V3ListRow
+                accessibilityHint="모든 참여자에게서 여행이 삭제돼요."
+                icon={
+                  <IconTile>
+                    <Trash2 color={iconTileColor('coral')} size={V3_ICON_SIZE} strokeWidth={2} />
+                  </IconTile>
+                }
+                label="여행 삭제"
+                onPress={() => setDeleteState(openTripDeleteConfirmation(deleteState))}
+              />
+            ) : null}
+          </V3Card>
           <Modal
             animationType="fade"
             onRequestClose={() => setDeleteState(cancelTripDelete(deleteState))}
@@ -115,48 +150,44 @@ export function TripDetailCard({
                 <Text style={styles.deleteTitle}>여행을 삭제할까요?</Text>
                 <Text style={styles.message}>이 여행은 모든 참여자에게서 삭제되고 되돌릴 수 없어요.</Text>
                 <View style={styles.actionRow}>
-                  <SecondaryButton
+                  <V3Button
                     label="취소"
                     onPress={() => setDeleteState(cancelTripDelete(deleteState))}
-                    style={styles.secondaryActionButton}
+                    style={styles.flexButton}
+                    tone="plain"
                   />
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => void confirmDelete()}
-                    style={styles.dangerButton}
-                  >
-                    <Text style={styles.buttonText}>삭제하기</Text>
-                  </Pressable>
+                  <V3Button label="삭제하기" onPress={() => void confirmDelete()} style={styles.flexButton} />
                 </View>
               </View>
             </View>
           </Modal>
           {deleteState.status === 'deleting' ? (
-            <View style={styles.dangerPanel}>
+            <V3Card style={styles.dangerPanel}>
               <ActivityIndicator color={theme.color.danger} />
               <Text style={styles.message}>여행을 삭제하는 중...</Text>
-            </View>
+            </V3Card>
           ) : null}
           {deleteState.status === 'auth' ? (
-            <View style={styles.dangerPanel}>
+            <V3Card style={styles.dangerPanel}>
               <Text style={styles.errorTitle}>{deleteState.message}</Text>
-              <PrimaryButton label="로그인하기" onPress={() => router.replace('/login')} />
-            </View>
+              <V3Button label="로그인하기" onPress={() => router.replace('/login')} />
+            </V3Card>
           ) : null}
           {deleteState.status === 'safeFailure' ? (
-            <View style={styles.dangerPanel}>
+            <V3Card style={styles.dangerPanel}>
               <Text style={styles.errorTitle}>{deleteState.message}</Text>
-              <PrimaryButton label="마이페이지로" onPress={() => router.replace('/mypage')} />
-            </View>
+              <V3Button label="마이페이지로" onPress={() => router.replace('/mypage')} />
+            </V3Card>
           ) : null}
           {deleteState.status === 'error' ? (
-            <View style={styles.dangerPanel}>
+            <V3Card style={styles.dangerPanel}>
               <Text style={styles.errorTitle}>{deleteState.message}</Text>
-              <SecondaryButton
+              <V3Button
                 label="다시 시도"
                 onPress={() => setDeleteState(openTripDeleteConfirmation(deleteState))}
+                tone="plain"
               />
-            </View>
+            </V3Card>
           ) : null}
         </>
       ) : null}
@@ -175,6 +206,7 @@ function PromotionSection({
 }) {
   const [meetingName, setMeetingName] = useState(() => buildPromoteMeetingDefaultName(detail));
   const [localError, setLocalError] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const submitting = promotionState.status === 'submitting';
 
   const submit = () => {
@@ -193,43 +225,48 @@ function PromotionSection({
   const feedbackStyle = promotionState.status === 'success' && !localError ? styles.successText : styles.errorText;
 
   return (
-    <View style={styles.promotionSection}>
-      <View style={styles.promotionHeader}>
-        <Text style={styles.sectionTitle}>이 멤버로 모임 저장</Text>
-        <Text style={styles.sectionHelper}>초대 없이 지금 참여자를 그대로 모임 멤버로 남겨요.</Text>
-      </View>
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>모임 이름</Text>
-        <TextInput
-          accessibilityLabel="모임 이름"
-          editable={!submitting && promotionState.status !== 'success'}
-          maxLength={80}
-          onChangeText={(value) => {
-            setMeetingName(value);
-            if (localError) {
-              setLocalError(null);
-            }
-          }}
-          placeholder="예: 성수 저녁 모임"
-          placeholderTextColor={theme.color.textFaint}
-          style={styles.textInput}
-          value={meetingName}
-        />
-      </View>
-      {feedbackMessage ? <Text style={feedbackStyle}>{feedbackMessage}</Text> : null}
-      {promotionState.status === 'success' ? null : (
-        <PrimaryButton label="모임으로 저장하기" loading={submitting} loadingLabel="저장하는 중..." onPress={submit} />
-      )}
-    </View>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
-    </View>
+    <>
+      <V3SectionHeader title="다음에도 함께한다면" />
+      <V3Card style={styles.promotionCard}>
+        <Text style={styles.promotionBody}>모임으로 저장하면 다음 일정에도 같은 멤버를 초대할 수 있어요.</Text>
+        {formOpen || promotionState.status !== 'idle' ? (
+          <View style={styles.promotionForm}>
+            <Text style={styles.sectionHelper}>초대 없이 지금 참여자를 그대로 모임 멤버로 남겨요.</Text>
+            <TextInput
+              accessibilityLabel="모임 이름"
+              editable={!submitting && promotionState.status !== 'success'}
+              maxLength={80}
+              onChangeText={(value) => {
+                setMeetingName(value);
+                if (localError) {
+                  setLocalError(null);
+                }
+              }}
+              placeholder="예: 성수 저녁 모임"
+              placeholderTextColor={theme.color.v3.muted}
+              style={styles.textInput}
+              value={meetingName}
+            />
+            {feedbackMessage ? <Text style={feedbackStyle}>{feedbackMessage}</Text> : null}
+            {promotionState.status === 'success' ? null : (
+              <V3Button
+                label="모임으로 저장하기"
+                loading={submitting}
+                loadingLabel="저장하는 중..."
+                onPress={submit}
+              />
+            )}
+          </View>
+        ) : (
+          <V3Button
+            icon={<Users color={v3ButtonColor('plain')} size={19} strokeWidth={2} />}
+            label="이 멤버로 모임 저장"
+            onPress={() => setFormOpen(true)}
+            tone="plain"
+          />
+        )}
+      </V3Card>
+    </>
   );
 }
 
@@ -245,28 +282,27 @@ function ParticipantSection({
   const rows = participants.length > 0 ? participants : fallbackParticipants(fallbackSummary);
 
   return (
-    <View style={styles.participantSection}>
-      <View style={styles.participantSectionHeader}>
-        <Text style={styles.sectionTitle}>참여자</Text>
-        <Text style={styles.sectionHelper}>
-          {loadFailed ? '전체 참여자 목록을 불러오지 못해 요약 정보를 보여줘요.' : `총 ${fallbackSummary.totalCount}명`}
-        </Text>
-      </View>
-      <View style={styles.participantList}>
+    <>
+      <V3SectionHeader title={`참여자 ${fallbackSummary.totalCount}명`} />
+      {loadFailed ? (
+        <Text style={styles.sectionHelper}>전체 참여자 목록을 불러오지 못해 요약 정보를 보여줘요.</Text>
+      ) : null}
+      <V3Card>
         {rows.map((participant, index) => (
-          <View
+          <V3ListRow
+            icon={
+              <IconTile>
+                <UserRound color={iconTileColor('coral')} size={V3_ICON_SIZE} strokeWidth={2} />
+              </IconTile>
+            }
             key={`${participant.participantId}-${index}`}
-            style={[styles.participantRow, index === 0 ? null : styles.participantDivider]}
-          >
-            <View style={styles.participantAvatar}>
-              <Text style={styles.participantAvatarText}>{participant.displayName.trim().slice(0, 1) || '여'}</Text>
-            </View>
-            <Text style={styles.participantName}>{participant.displayName.trim() || '참여자'}</Text>
-            {participant.role === 'owner' ? <Badge label="주최자" tone="primary" /> : <Badge label="동행자" />}
-          </View>
+            label={participant.displayName.trim() || '참여자'}
+            trailing={participant.role === 'owner' ? '주최자' : '동행자'}
+            trailingTone="accent"
+          />
         ))}
-      </View>
-    </View>
+      </V3Card>
+    </>
   );
 }
 

@@ -6,11 +6,28 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@i-um/api-contract';
 import KakaoShareLink from 'react-native-kakao-share-link';
+import { CalendarDays, CheckCheck, Link2, LogOut, UserRound, Wallet } from 'lucide-react-native';
 
 import { getStoredAuthUser, MobileAuthError } from '../../lib/auth/client';
 import { clearStoredSession } from '../../lib/auth/session';
-import { ErrorState, PrimaryButton, ScreenBackground, SecondaryButton, SkeletonCard, theme } from '../../lib/design';
-import { getRootScreenContentTopPadding } from '../../lib/navigation/root-screen-layout';
+import { ErrorState, ScreenBackground, SkeletonCard, theme } from '../../lib/design';
+import {
+  IconTile,
+  iconTileColor,
+  V3_ICON_SIZE,
+  V3_SCREEN_PADDING,
+  V3Button,
+  v3ButtonColor,
+  V3Card,
+  V3CenterText,
+  V3Label,
+  V3ListRow,
+  V3Poster,
+  V3SectionHeader,
+  V3Title,
+  v3PosterIconColor,
+  v3ScrollContentStyle,
+} from '../../lib/trip-ui/SecondaryScreenRows';
 import { createMeetingInvite, getMeeting, leaveMeeting, removeMeetingMember } from '../../lib/trips/meeting-api';
 import {
   buildMeetingDetailViewModel,
@@ -41,6 +58,8 @@ type MeetingInviteState =
   | { status: 'ready'; viewModel: InviteViewModel }
   | { status: 'error'; message: string };
 
+type BusyAction = 'copy' | 'fallback' | 'kakao' | 'leave' | 'remove' | null;
+
 export default function MeetingDetailScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ meetingId?: string | string[] }>();
@@ -48,7 +67,7 @@ export default function MeetingDetailScreen() {
   const [state, setState] = useState<MeetingDetailScreenState>({ status: 'loading' });
   const [inviteState, setInviteState] = useState<MeetingInviteState>({ status: 'idle' });
   const [actionMessage, setActionMessage] = useState<string | null>(null);
-  const [busyAction, setBusyAction] = useState<'copy' | 'fallback' | 'kakao' | 'leave' | 'remove' | null>(null);
+  const [busyAction, setBusyAction] = useState<BusyAction>(null);
 
   const load = useCallback(async () => {
     if (!meetingId) {
@@ -193,7 +212,10 @@ export default function MeetingDetailScreen() {
   return (
     <ScreenBackground style={styles.screen}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: getRootScreenContentTopPadding(insets.top) }]}
+        contentContainerStyle={[
+          v3ScrollContentStyle,
+          { paddingBottom: insets.bottom + 24, paddingTop: insets.top + V3_SCREEN_PADDING },
+        ]}
         style={styles.scroll}
       >
         <MeetingDetailContent
@@ -214,21 +236,9 @@ export default function MeetingDetailScreen() {
   );
 }
 
-function MeetingDetailContent({
-  actionMessage,
-  busyAction,
-  inviteState,
-  onCopyInvite,
-  onCreateInvite,
-  onFallbackShare,
-  onKakaoShare,
-  onLeaveMeeting,
-  onRemoveMember,
-  onRetry,
-  state,
-}: {
+type ReadyHandlers = {
   actionMessage: string | null;
-  busyAction: 'copy' | 'fallback' | 'kakao' | 'leave' | 'remove' | null;
+  busyAction: BusyAction;
   inviteState: MeetingInviteState;
   onCopyInvite: (inviteUrl: string) => void;
   onCreateInvite: () => void;
@@ -236,9 +246,13 @@ function MeetingDetailContent({
   onKakaoShare: (meetingName: string, inviteUrl: string) => void;
   onLeaveMeeting: () => void;
   onRemoveMember: (member: MeetingDetailMemberViewModel) => void;
-  onRetry: () => void;
-  state: MeetingDetailScreenState;
-}) {
+};
+
+function MeetingDetailContent({
+  onRetry,
+  state,
+  ...handlers
+}: ReadyHandlers & { onRetry: () => void; state: MeetingDetailScreenState }) {
   if (state.status === 'loading') {
     return <SkeletonCard body="모임 일정과 멤버를 불러오는 중이에요." title="모임을 불러오고 있어요" />;
   }
@@ -248,20 +262,7 @@ function MeetingDetailContent({
     return <ErrorState action={{ label: state.retryLabel, onPress: action }} body={state.helper} title={state.title} />;
   }
 
-  return (
-    <MeetingDetailReady
-      actionMessage={actionMessage}
-      busyAction={busyAction}
-      inviteState={inviteState}
-      onCopyInvite={onCopyInvite}
-      onCreateInvite={onCreateInvite}
-      onFallbackShare={onFallbackShare}
-      onKakaoShare={onKakaoShare}
-      onLeaveMeeting={onLeaveMeeting}
-      onRemoveMember={onRemoveMember}
-      viewModel={state.viewModel}
-    />
-  );
+  return <MeetingDetailReady {...handlers} viewModel={state.viewModel} />;
 }
 
 function MeetingDetailReady({
@@ -275,149 +276,170 @@ function MeetingDetailReady({
   onLeaveMeeting,
   onRemoveMember,
   viewModel,
-}: {
-  actionMessage: string | null;
-  busyAction: 'copy' | 'fallback' | 'kakao' | 'leave' | 'remove' | null;
-  inviteState: MeetingInviteState;
-  onCopyInvite: (inviteUrl: string) => void;
-  onCreateInvite: () => void;
-  onFallbackShare: (meetingName: string, inviteUrl: string) => void;
-  onKakaoShare: (meetingName: string, inviteUrl: string) => void;
-  onLeaveMeeting: () => void;
-  onRemoveMember: (member: MeetingDetailMemberViewModel) => void;
-  viewModel: MeetingDetailViewModel;
-}) {
+}: ReadyHandlers & { viewModel: MeetingDetailViewModel }) {
+  const [nextEvent, ...laterEvents] = viewModel.upcomingEvents;
   return (
-    <View style={styles.body}>
-      <View style={styles.heroCard}>
-        <Text style={styles.eyebrow}>내 모임</Text>
-        <Text style={styles.title}>{viewModel.title}</Text>
-        <Text style={styles.subtitle}>{viewModel.subtitle}</Text>
-        {viewModel.memberPreviewLabel ? <Text style={styles.memberPreview}>{viewModel.memberPreviewLabel}</Text> : null}
-      </View>
-
-      {viewModel.canCreateInvite ? (
-        <MeetingInviteSection
-          busyAction={busyAction}
-          inviteState={inviteState}
-          meetingName={viewModel.title}
-          onCopyInvite={onCopyInvite}
-          onCreateInvite={onCreateInvite}
-          onFallbackShare={onFallbackShare}
-          onKakaoShare={onKakaoShare}
-        />
-      ) : null}
-      {actionMessage ? <Text style={styles.actionMessage}>{actionMessage}</Text> : null}
-
-      <MeetingEventsSection
-        emptyTitle="다가오는 일정이 없어요."
-        events={viewModel.upcomingEvents}
-        title="다가오는 일정"
-      />
-      <SettlementSection tasks={viewModel.settlementTasks} />
-      <MembersSection busyAction={busyAction} members={viewModel.members} onRemoveMember={onRemoveMember} />
-      {viewModel.canLeaveMeeting ? (
-        <SecondaryButton
-          disabled={busyAction === 'leave'}
-          label={busyAction === 'leave' ? '모임 나가는 중...' : '모임 나가기'}
-          onPress={onLeaveMeeting}
-        />
-      ) : null}
-      <MeetingEventsSection emptyTitle="지난 일정이 아직 없어요." events={viewModel.pastEvents} title="지난 일정" />
-      <SecondaryButton label="홈으로" onPress={() => router.push('/')} />
-    </View>
-  );
-}
-
-function MeetingEventsSection({
-  emptyTitle,
-  events,
-  title,
-}: {
-  emptyTitle: string;
-  events: MeetingDetailEventViewModel[];
-  title: string;
-}) {
-  return (
-    <Section title={title}>
-      {events.length === 0 ? (
-        <InfoCard body="이 모임에 연결된 일정이 생기면 여기에 보여요." title={emptyTitle} />
-      ) : (
-        <View style={styles.listCard}>
-          {events.map((event, index) => (
-            <EventRow event={event} first={index === 0} key={event.id} />
-          ))}
-        </View>
-      )}
-    </Section>
-  );
-}
-
-function EventRow({ event, first }: { event: MeetingDetailEventViewModel; first: boolean }) {
-  const disabled = !event.route;
-  return (
-    <Pressable
-      accessibilityRole={disabled ? undefined : 'button'}
-      disabled={disabled}
-      onPress={() => {
-        if (event.route) {
-          router.push(event.route);
-        }
-      }}
-      style={({ pressed }) => [styles.row, first ? null : styles.rowDivider, pressed ? styles.pressed : null]}
-    >
-      <View style={styles.rowBody}>
-        <Text numberOfLines={2} style={styles.rowTitle}>
-          {event.title}
+    <>
+      <V3Label>{`내 모임 · ${viewModel.members.length}명`}</V3Label>
+      <V3Title>{viewModel.title}</V3Title>
+      {actionMessage ? (
+        <Text accessibilityLiveRegion="polite" style={styles.actionMessage}>
+          {actionMessage}
         </Text>
-        <Text style={styles.rowMeta}>{event.dateRangeLabel}</Text>
-        <View style={styles.pillRow}>
-          <Text style={styles.metaPill}>{event.eventTypeLabel}</Text>
-          <Text style={styles.metaPill}>{event.statusLabel}</Text>
-        </View>
-      </View>
-      {event.route ? <Text style={styles.rowAction}>열기</Text> : <Text style={styles.rowMutedAction}>준비 중</Text>}
-    </Pressable>
+      ) : null}
+
+      <V3SectionHeader title="다가오는 일정" />
+      {nextEvent ? (
+        <>
+          <UpcomingEventPoster event={nextEvent} />
+          {laterEvents.length > 0 ? <EventList events={laterEvents} /> : null}
+        </>
+      ) : (
+        <V3Card>
+          <V3ListRow
+            caption="이 모임에 연결된 일정이 생기면 여기에 보여요."
+            icon={
+              <IconTile tone="mint">
+                <CalendarDays color={iconTileColor('mint')} size={V3_ICON_SIZE} strokeWidth={2} />
+              </IconTile>
+            }
+            label="다가오는 일정이 없어요"
+          />
+        </V3Card>
+      )}
+
+      <SettlementSection tasks={viewModel.settlementTasks} />
+
+      <MembersSection
+        busyAction={busyAction}
+        members={viewModel.members}
+        onRemoveMember={onRemoveMember}
+        title={`멤버 ${viewModel.members.length}`}
+      >
+        {viewModel.canCreateInvite ? (
+          <MeetingInviteSection
+            busyAction={busyAction}
+            inviteState={inviteState}
+            meetingName={viewModel.title}
+            onCopyInvite={onCopyInvite}
+            onCreateInvite={onCreateInvite}
+            onFallbackShare={onFallbackShare}
+            onKakaoShare={onKakaoShare}
+          />
+        ) : null}
+      </MembersSection>
+
+      <PastEventsSection events={viewModel.pastEvents} />
+
+      {viewModel.canLeaveMeeting ? (
+        <V3Button
+          disabled={busyAction === 'leave'}
+          icon={<LogOut color={v3ButtonColor('plain')} size={19} strokeWidth={2} />}
+          label="모임 나가기"
+          loading={busyAction === 'leave'}
+          loadingLabel="모임 나가는 중..."
+          onPress={onLeaveMeeting}
+          tone="plain"
+        />
+      ) : null}
+    </>
+  );
+}
+
+function UpcomingEventPoster({ event }: { event: MeetingDetailEventViewModel }) {
+  const route = event.route;
+  return (
+    <V3Poster
+      accessibilityLabel={`${event.title}, ${event.scheduleLabel}, ${event.eventTypeLabel} ${event.statusLabel}`}
+      caption={event.scheduleLabel}
+      icon={<CalendarDays color={v3PosterIconColor} size={40} strokeWidth={1.8} />}
+      onPress={route ? () => router.push(route) : undefined}
+    >
+      {event.title}
+    </V3Poster>
+  );
+}
+
+function EventList({ events }: { events: MeetingDetailEventViewModel[] }) {
+  return (
+    <V3Card>
+      {events.map((event) => {
+        const route = event.route;
+        return (
+          <V3ListRow
+            accessibilityLabel={`${event.title}, ${event.scheduleLabel}, ${event.eventTypeLabel} ${event.statusLabel}`}
+            caption={`${event.scheduleLabel} · ${event.eventTypeLabel} ${event.statusLabel}`}
+            disclosure={route ? 'navigate' : undefined}
+            icon={
+              <IconTile tone="mint">
+                <CalendarDays color={iconTileColor('mint')} size={V3_ICON_SIZE} strokeWidth={2} />
+              </IconTile>
+            }
+            key={event.id}
+            label={event.title}
+            onPress={route ? () => router.push(route) : undefined}
+            trailing={route ? undefined : '준비 중'}
+          />
+        );
+      })}
+    </V3Card>
+  );
+}
+
+/** Past events stay folded under `전체 보기 ›`, as in the approved mock. */
+function PastEventsSection({ events }: { events: MeetingDetailEventViewModel[] }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <>
+      <V3SectionHeader
+        action={
+          events.length > 0
+            ? {
+                accessibilityLabel: expanded ? '지난 일정 접기' : `지난 일정 ${events.length}개 전체 보기`,
+                label: expanded ? '접기' : '전체 보기 ›',
+                onPress: () => setExpanded((value) => !value),
+              }
+            : undefined
+        }
+        title="지난 일정"
+      />
+      {events.length === 0 ? <V3CenterText>지난 일정이 아직 없어요.</V3CenterText> : null}
+      {expanded && events.length > 0 ? <EventList events={events} /> : null}
+    </>
   );
 }
 
 function SettlementSection({ tasks }: { tasks: MeetingDetailSettlementTaskViewModel[] }) {
   return (
-    <Section title="정산할 일">
+    <V3Card>
       {tasks.length === 0 ? (
-        <InfoCard body="보내거나 받을 금액이 있는 일정이 생기면 알려드릴게요." title="정산할 일이 없어요." />
+        <V3ListRow
+          icon={
+            <IconTile tone="mint">
+              <CheckCheck color={iconTileColor('mint')} size={V3_ICON_SIZE} strokeWidth={2} />
+            </IconTile>
+          }
+          label="정산할 일이 없어요"
+        />
       ) : (
-        <View style={styles.listCard}>
-          {tasks.map((task, index) => (
-            <Pressable
-              accessibilityRole="button"
-              key={task.tripId}
-              onPress={() => router.push(task.route)}
-              style={({ pressed }) => [
-                styles.row,
-                index === 0 ? null : styles.rowDivider,
-                pressed ? styles.pressed : null,
-              ]}
-            >
-              <View style={styles.rowBody}>
-                <Text numberOfLines={2} style={styles.rowTitle}>
-                  {task.tripName}
-                </Text>
-                <Text style={styles.rowMeta}>{task.dateRangeLabel}</Text>
-                <View style={styles.pillRow}>
-                  {task.summaryLabels.map((label) => (
-                    <Text key={label} style={styles.metaPill}>
-                      {label}
-                    </Text>
-                  ))}
-                </View>
-              </View>
-              <Text style={styles.rowAction}>정산 보기</Text>
-            </Pressable>
-          ))}
-        </View>
+        tasks.map((task) => (
+          <V3ListRow
+            accessibilityLabel={`${task.tripName} 정산 보기, ${task.summaryLabels.join(', ')}`}
+            caption={[task.dateRangeLabel, ...task.summaryLabels].join(' · ')}
+            disclosure="navigate"
+            emphasis
+            icon={
+              <IconTile tone="mint">
+                <Wallet color={iconTileColor('mint')} size={V3_ICON_SIZE} strokeWidth={2} />
+              </IconTile>
+            }
+            key={task.tripId}
+            label={task.tripName}
+            onPress={() => router.push(task.route)}
+          />
+        ))
       )}
-    </Section>
+    </V3Card>
   );
 }
 
@@ -430,7 +452,7 @@ function MeetingInviteSection({
   onFallbackShare,
   onKakaoShare,
 }: {
-  busyAction: 'copy' | 'fallback' | 'kakao' | 'leave' | 'remove' | null;
+  busyAction: BusyAction;
   inviteState: MeetingInviteState;
   meetingName: string;
   onCopyInvite: (inviteUrl: string) => void;
@@ -442,103 +464,108 @@ function MeetingInviteSection({
   const busy =
     inviteState.status === 'creating' || busyAction === 'copy' || busyAction === 'fallback' || busyAction === 'kakao';
   return (
-    <Section title="모임 초대 링크">
-      <View style={styles.infoCard}>
-        <Text style={styles.infoTitle}>다음 일정도 다시 초대하지 않아도 돼요.</Text>
-        <Text style={styles.infoBody}>
-          이 링크를 수락하면 모임 멤버가 되고, 이후 이 모임에 만든 일정에 함께 들어와요.
-        </Text>
-        {inviteState.status === 'error' ? <Text style={styles.errorText}>{inviteState.message}</Text> : null}
-        {viewModel ? (
-          <View style={styles.inviteResult}>
-            <Text numberOfLines={2} selectable style={styles.inviteUrl}>
-              {viewModel.inviteUrl}
-            </Text>
-            <Text style={styles.infoBody}>{viewModel.expiryLabel}</Text>
-            <PrimaryButton
-              disabled={busy}
-              label={busyAction === 'kakao' ? '카카오톡 여는 중...' : '카카오톡으로 공유'}
-              onPress={() => onKakaoShare(meetingName, viewModel.inviteUrl)}
-            />
-            <SecondaryButton disabled={busy} label="링크 복사" onPress={() => onCopyInvite(viewModel.inviteUrl)} />
-            <SecondaryButton
-              disabled={busy}
-              label="다른 앱으로 공유"
-              onPress={() => onFallbackShare(meetingName, viewModel.inviteUrl)}
-            />
-          </View>
-        ) : (
-          <PrimaryButton
+    <View>
+      {inviteState.status === 'error' ? <Text style={styles.errorText}>{inviteState.message}</Text> : null}
+      {viewModel ? (
+        <View style={styles.inviteResult}>
+          <Text style={styles.inviteTitle}>모임 초대 링크</Text>
+          <Text style={styles.inviteBody}>
+            이 링크를 수락하면 모임 멤버가 되고, 이후 이 모임에 만든 일정에 함께 들어와요.
+          </Text>
+          <Text numberOfLines={2} selectable style={styles.inviteUrl}>
+            {viewModel.inviteUrl}
+          </Text>
+          <Text style={styles.inviteBody}>{viewModel.expiryLabel}</Text>
+          <V3Button
             disabled={busy}
-            label={inviteState.status === 'creating' ? '초대 링크 만드는 중...' : '초대 링크 만들기'}
-            onPress={onCreateInvite}
+            label={busyAction === 'kakao' ? '카카오톡 여는 중...' : '카카오톡으로 공유'}
+            onPress={() => onKakaoShare(meetingName, viewModel.inviteUrl)}
           />
-        )}
-      </View>
-    </Section>
+          <V3Button
+            disabled={busy}
+            label="링크 복사"
+            onPress={() => onCopyInvite(viewModel.inviteUrl)}
+            style={styles.tightButton}
+            tone="pale"
+          />
+          <V3Button
+            disabled={busy}
+            label="다른 앱으로 공유"
+            onPress={() => onFallbackShare(meetingName, viewModel.inviteUrl)}
+            style={styles.tightButton}
+            tone="plain"
+          />
+        </View>
+      ) : (
+        <V3Button
+          accessibilityHint="모임 초대 링크를 만들면 다음 일정도 다시 초대하지 않아도 돼요."
+          disabled={busy}
+          icon={<Link2 color={v3ButtonColor('pale')} size={19} strokeWidth={2} />}
+          label="초대 링크 만들기"
+          loading={inviteState.status === 'creating'}
+          loadingLabel="초대 링크 만드는 중..."
+          onPress={onCreateInvite}
+          tone="pale"
+        />
+      )}
+    </View>
   );
 }
 
 function MembersSection({
   busyAction,
+  children,
   members,
   onRemoveMember,
+  title,
 }: {
-  busyAction: 'copy' | 'fallback' | 'kakao' | 'leave' | 'remove' | null;
+  busyAction: BusyAction;
+  children?: ReactNode;
   members: MeetingDetailMemberViewModel[];
   onRemoveMember: (member: MeetingDetailMemberViewModel) => void;
+  title: string;
 }) {
   return (
-    <Section title="멤버">
-      {members.length === 0 ? (
-        <InfoCard body="모임 멤버 정보가 아직 없어요." title="멤버를 불러올 수 없어요." />
-      ) : (
-        <View style={styles.listCard}>
-          {members.map((member, index) => (
-            <View key={member.id} style={[styles.memberRow, index === 0 ? null : styles.rowDivider]}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{member.displayName.trim().slice(0, 1) || '멤'}</Text>
-              </View>
-              <View style={styles.rowBody}>
-                <Text style={styles.rowTitle}>{member.displayName}</Text>
-                <Text style={styles.rowMeta}>
-                  {member.isCurrentUser ? `${member.roleLabel} · 나` : member.roleLabel}
-                </Text>
-              </View>
-              {member.canRemove ? (
-                <Pressable
-                  accessibilityLabel={`${member.displayName} 멤버 내보내기`}
-                  accessibilityRole="button"
-                  disabled={busyAction === 'remove'}
-                  onPress={() => onRemoveMember(member)}
-                  style={({ pressed }) => [styles.memberRemoveButton, pressed ? styles.pressed : null]}
-                >
-                  <Text style={styles.memberRemoveText}>내보내기</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ))}
-        </View>
-      )}
-    </Section>
-  );
-}
-
-function Section({ children, title }: { children: ReactNode; title: string }) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {children}
-    </View>
-  );
-}
-
-function InfoCard({ body, title }: { body: string; title: string }) {
-  return (
-    <View style={styles.infoCard}>
-      <Text style={styles.infoTitle}>{title}</Text>
-      <Text style={styles.infoBody}>{body}</Text>
-    </View>
+    <>
+      <V3SectionHeader title={title} />
+      <V3Card>
+        {members.length === 0 ? (
+          <V3ListRow caption="모임 멤버 정보가 아직 없어요." label="멤버를 불러올 수 없어요." />
+        ) : (
+          members.map((member) => (
+            <V3ListRow
+              caption={member.isCurrentUser ? `${member.roleLabel} · 나` : member.roleLabel}
+              icon={
+                <IconTile tone={member.isCurrentUser ? 'coral' : 'blue'}>
+                  <UserRound
+                    color={iconTileColor(member.isCurrentUser ? 'coral' : 'blue')}
+                    size={V3_ICON_SIZE}
+                    strokeWidth={2}
+                  />
+                </IconTile>
+              }
+              key={member.id}
+              label={member.displayName}
+              trailing={
+                member.canRemove ? (
+                  <Pressable
+                    accessibilityLabel={`${member.displayName} 멤버 내보내기`}
+                    accessibilityRole="button"
+                    disabled={busyAction === 'remove'}
+                    hitSlop={12}
+                    onPress={() => onRemoveMember(member)}
+                    style={({ pressed }) => [styles.memberRemoveButton, pressed ? styles.pressed : null]}
+                  >
+                    <Text style={styles.memberRemoveText}>내보내기</Text>
+                  </Pressable>
+                ) : undefined
+              }
+            />
+          ))
+        )}
+        {children}
+      </V3Card>
+    </>
   );
 }
 
@@ -555,176 +582,52 @@ async function handleAuthError(error: unknown): Promise<boolean> {
 }
 
 const styles = StyleSheet.create({
-  avatar: {
-    alignItems: 'center',
-    backgroundColor: theme.color.uiAccentSoft,
-    borderRadius: theme.radius.pill,
-    height: 42,
-    justifyContent: 'center',
-    width: 42,
-  },
   actionMessage: {
-    color: theme.color.textOnShell,
+    color: theme.color.v3.ink,
     fontFamily: theme.font.family.semibold,
-    fontSize: theme.font.size.caption,
+    fontSize: 14,
     fontWeight: theme.font.weight.semibold,
-  },
-  avatarText: {
-    color: theme.color.uiAccent,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.body,
-    fontWeight: theme.font.weight.bold,
-  },
-  body: {
-    gap: theme.space[4],
-    maxWidth: theme.layout.cardMaxW,
-    width: '100%',
-  },
-  content: {
-    alignItems: 'center',
-    flexGrow: 1,
-    gap: theme.space[4],
-    padding: theme.space[7],
   },
   errorText: {
     color: theme.color.danger,
     fontFamily: theme.font.family.semibold,
-    fontSize: theme.font.size.caption,
+    fontSize: 14,
     fontWeight: theme.font.weight.semibold,
+    marginTop: 8,
   },
-  eyebrow: {
-    color: theme.color.textOnShellMuted,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.caption,
-    fontWeight: theme.font.weight.bold,
-  },
-  heroCard: {
-    backgroundColor: theme.color.surface,
-    borderColor: theme.color.borderSubtle,
-    borderRadius: theme.radius['2xl'],
-    borderWidth: 1,
-    gap: theme.space[2],
-    padding: theme.space[5],
-  },
-  infoBody: {
-    color: theme.color.textMuted,
+  inviteBody: {
+    color: theme.color.v3.muted,
     fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.caption,
-    lineHeight: 19,
-  },
-  infoCard: {
-    backgroundColor: theme.color.surface,
-    borderColor: theme.color.borderSubtle,
-    borderRadius: theme.radius.xl,
-    borderWidth: 1,
-    gap: theme.space[1],
-    padding: theme.space[4],
-  },
-  infoTitle: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.body,
-    fontWeight: theme.font.weight.bold,
+    fontSize: 14,
+    lineHeight: 20,
   },
   inviteResult: {
-    gap: theme.space[2],
+    gap: 4,
+    paddingTop: 8,
+  },
+  inviteTitle: {
+    color: theme.color.v3.ink,
+    fontFamily: theme.font.family.bold,
+    fontSize: 16,
+    fontWeight: theme.font.weight.bold,
   },
   inviteUrl: {
-    color: theme.color.textStrong,
+    color: theme.color.v3.ink,
     fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.caption,
-  },
-  listCard: {
-    backgroundColor: theme.color.surface,
-    borderColor: theme.color.borderSubtle,
-    borderRadius: theme.radius.xl,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  memberPreview: {
-    color: theme.color.textOnShell,
-    fontFamily: theme.font.family.semibold,
-    fontSize: theme.font.size.caption,
-    fontWeight: theme.font.weight.semibold,
+    fontSize: 14,
   },
   memberRemoveButton: {
-    borderColor: theme.color.danger,
-    borderRadius: theme.radius.pill,
-    borderWidth: 1,
-    paddingHorizontal: theme.space[3],
-    paddingVertical: theme.space[2],
+    justifyContent: 'center',
+    minHeight: theme.layout.tapMin,
   },
   memberRemoveText: {
-    color: theme.color.danger,
+    color: theme.color.v3.accent,
     fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.caption,
+    fontSize: 14,
     fontWeight: theme.font.weight.bold,
-  },
-  memberRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: theme.space[3],
-    minHeight: theme.layout.tapMin,
-    paddingHorizontal: theme.space[4],
-    paddingVertical: theme.space[3],
-  },
-  metaPill: {
-    backgroundColor: theme.color.surfaceSunken,
-    borderRadius: theme.radius.pill,
-    color: theme.color.textMuted,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.micro,
-    fontWeight: theme.font.weight.bold,
-    overflow: 'hidden',
-    paddingHorizontal: theme.space[2],
-    paddingVertical: theme.space[1],
-  },
-  pillRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.space[1],
   },
   pressed: {
-    opacity: 0.82,
-  },
-  row: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: theme.space[3],
-    minHeight: theme.layout.tapMin,
-    paddingHorizontal: theme.space[4],
-    paddingVertical: theme.space[3],
-  },
-  rowAction: {
-    color: theme.color.primary,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.caption,
-    fontWeight: theme.font.weight.bold,
-  },
-  rowBody: {
-    flex: 1,
-    gap: theme.space[1],
-  },
-  rowDivider: {
-    borderTopColor: theme.color.borderSubtle,
-    borderTopWidth: 1,
-  },
-  rowMeta: {
-    color: theme.color.textMuted,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.caption,
-  },
-  rowMutedAction: {
-    color: theme.color.textFaint,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.caption,
-    fontWeight: theme.font.weight.bold,
-  },
-  rowTitle: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.body,
-    fontWeight: theme.font.weight.bold,
+    opacity: 0.72,
   },
   screen: {
     flex: 1,
@@ -732,24 +635,7 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1,
   },
-  section: {
-    gap: theme.space[3],
-  },
-  sectionTitle: {
-    color: theme.color.textOnShell,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.label,
-    fontWeight: theme.font.weight.bold,
-  },
-  subtitle: {
-    color: theme.color.textOnShellMuted,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.body,
-  },
-  title: {
-    color: theme.color.textOnShell,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.titleLg,
-    fontWeight: theme.font.weight.bold,
+  tightButton: {
+    marginVertical: 0,
   },
 });

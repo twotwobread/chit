@@ -1,19 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { GetEventResponse, GetEventSettlementResponse, ListEventExpensesResponse } from '@i-um/api-contract';
 
-import {
-  ErrorState,
-  LoadingState,
-  PrimaryButton,
-  ScreenBackground,
-  SecondaryButton,
-  SectionCard,
-  theme,
-} from '../../../lib/design';
+import { Plus, ReceiptText, Users } from 'lucide-react-native';
+
+import { ErrorState, LoadingState, ScreenBackground, theme } from '../../../lib/design';
 import { createEventExpense, getEvent, getEventSettlement, listEventExpenses } from '../../../lib/trips/meeting-api';
 import {
   buildCreateEventExpenseRequest,
@@ -24,6 +18,22 @@ import {
 } from '../../../lib/trips/event-ledger';
 
 import { LedgerClosePanel } from '../../../lib/trip-ui/LedgerClosePanel';
+import {
+  IconTile,
+  iconTileColor,
+  V3_ICON_SIZE,
+  V3Button,
+  v3ButtonColor,
+  V3Card,
+  V3CenterText,
+  V3Hero,
+  V3Label,
+  V3ListRow,
+  V3Num,
+  V3SectionHeader,
+  V3Title,
+  v3ScrollContentStyle,
+} from '../../../lib/trip-ui/SecondaryScreenRows';
 
 export default function EventExpensesScreen() {
   const insets = useSafeAreaInsets();
@@ -37,6 +47,7 @@ export default function EventExpensesScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [closed, setClosed] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -93,6 +104,7 @@ export default function EventExpensesScreen() {
       );
       setTitleInput('');
       setAmountInput('');
+      setComposerOpen(false);
       await load();
     } catch {
       setError('지출을 저장하지 못했어요. 제목과 금액을 확인해주세요.');
@@ -130,214 +142,142 @@ export default function EventExpensesScreen() {
   const canSave =
     titleInput.trim().length > 0 && amountInput.trim().length > 0 && eventResponse.participants.length > 0;
 
+  const hasExpenses = viewModel.rows.length > 0;
+  const settlementIcon = (
+    <IconTile tone="mint">
+      <Users color={iconTileColor('mint')} size={V3_ICON_SIZE} strokeWidth={2} />
+    </IconTile>
+  );
+
   return (
-    <ScreenBackground>
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + theme.space[8] }]}>
-        <View style={styles.header}>
-          <Text style={styles.eyebrow}>이벤트 장부</Text>
-          <Text style={styles.title}>{eventResponse.event.title}</Text>
-          <Text style={styles.subtitle}>약속에서 쓴 돈을 한곳에 기록하고 바로 정산해요.</Text>
-        </View>
+    <ScreenBackground style={{ paddingTop: insets.top }}>
+      <ScrollView contentContainerStyle={[v3ScrollContentStyle, { paddingBottom: insets.bottom + 24 }]}>
+        <V3Label>{eventResponse.event.title}</V3Label>
+        <V3Title>
+          함께 쓴 돈{'  '}
+          <V3Num>{viewModel.totalLabel}</V3Num>
+        </V3Title>
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-        <SectionCard title="이번 약속 합계">
-          <View style={styles.totalCard}>
-            <Text style={styles.totalLabel}>{viewModel.totalLabel}</Text>
-            <Text style={styles.totalCaption}>기록은 정확하게, 기억은 다정하게.</Text>
-          </View>
-        </SectionCard>
-
         <LedgerClosePanel eventId={eventId} onClosed={setClosed} />
-        {!closed && (
-          <SectionCard title="지출 추가">
-            <View style={styles.formStack}>
-              <TextInput
-                accessibilityLabel="지출 제목"
-                onChangeText={setTitleInput}
-                placeholder="예: 저녁 식사"
-                placeholderTextColor={theme.color.textMuted}
-                style={styles.input}
-                value={titleInput}
-              />
-              <TextInput
-                accessibilityLabel="지출 금액"
-                keyboardType="number-pad"
-                onChangeText={setAmountInput}
-                placeholder="금액"
-                placeholderTextColor={theme.color.textMuted}
-                style={styles.input}
-                value={amountInput}
-              />
-              <PrimaryButton disabled={!canSave} label="지출 저장" loading={saving} onPress={onSave} />
-            </View>
-          </SectionCard>
-        )}
 
-        <SectionCard title="지출 내역">
-          {viewModel.rows.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>{viewModel.emptyTitle}</Text>
-              <Text style={styles.emptyBody}>{viewModel.emptyBody}</Text>
-            </View>
+        <V3Card>
+          {hasExpenses ? (
+            viewModel.rows.map((row) => (
+              <V3ListRow
+                caption={row.payerLabel}
+                emphasis
+                key={row.id}
+                label={row.title}
+                trailing={<V3Num style={styles.rowAmount}>{row.amountLabel}</V3Num>}
+              />
+            ))
           ) : (
-            <View style={styles.rowStack}>
-              {viewModel.rows.map((row) => (
-                <View key={row.id} style={styles.expenseRow}>
-                  <View style={styles.rowTextStack}>
-                    <Text style={styles.rowTitle}>{row.title}</Text>
-                    <Text style={styles.rowDetail}>{row.payerLabel}</Text>
-                  </View>
-                  <Text style={styles.rowAmount}>{row.amountLabel}</Text>
-                </View>
-              ))}
-            </View>
+            <>
+              <V3Hero tone="gold">
+                <ReceiptText color={iconTileColor('gold')} size={44} strokeWidth={1.8} />
+              </V3Hero>
+              <V3CenterText>아직 기록한 지출이 없어요.</V3CenterText>
+            </>
           )}
-        </SectionCard>
+          {!closed && !composerOpen ? (
+            <V3Button
+              icon={<Plus color={v3ButtonColor('primary')} size={19} strokeWidth={2.4} />}
+              label={hasExpenses ? '지출 추가하기' : '첫 지출 기록하기'}
+              onPress={() => {
+                setError(null);
+                setComposerOpen(true);
+              }}
+            />
+          ) : null}
+        </V3Card>
 
-        <SectionCard title="정산 미리보기">
+        {!closed && composerOpen ? (
+          <V3Card style={styles.formCard}>
+            <TextInput
+              accessibilityLabel="지출 제목"
+              autoFocus
+              onChangeText={setTitleInput}
+              placeholder="예: 저녁 식사"
+              placeholderTextColor={theme.color.v3.muted}
+              style={styles.input}
+              value={titleInput}
+            />
+            <TextInput
+              accessibilityLabel="지출 금액"
+              keyboardType="number-pad"
+              onChangeText={setAmountInput}
+              placeholder={`금액 (${eventResponse.event.defaultCurrency})`}
+              placeholderTextColor={theme.color.v3.muted}
+              style={[styles.input, styles.amountInput]}
+              value={amountInput}
+            />
+            <V3Button disabled={!canSave} label="지출 저장" loading={saving} onPress={onSave} />
+            <V3Button
+              disabled={saving}
+              label="취소"
+              onPress={() => {
+                setComposerOpen(false);
+                setTitleInput('');
+                setAmountInput('');
+              }}
+              style={styles.tightButton}
+              tone="plain"
+            />
+          </V3Card>
+        ) : null}
+
+        <V3SectionHeader title="정산 미리보기" />
+        <V3Card>
           {settlementLabels.length === 0 ? (
-            <Text style={styles.emptyBody}>아직 주고받을 금액이 없어요.</Text>
+            <V3ListRow
+              caption={hasExpenses ? '지금은 주고받을 금액이 없어요.' : '지출을 기록하면 여기에 보여요.'}
+              icon={settlementIcon}
+              label="정산할 금액이 없어요"
+            />
           ) : (
-            <View style={styles.rowStack}>
-              {settlementLabels.map((label) => (
-                <Text key={label} style={styles.settlementLabel}>
-                  {label}
-                </Text>
-              ))}
-            </View>
+            settlementLabels.map((label) => <V3ListRow emphasis icon={settlementIcon} key={label} label={label} />)
           )}
-        </SectionCard>
-
-        <SecondaryButton label="약속 상세로" onPress={() => router.back()} />
+        </V3Card>
       </ScrollView>
     </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  emptyBody: {
-    color: theme.color.textMuted,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.body,
-    lineHeight: theme.font.size.body * theme.font.leading.normal,
-  },
-  emptyBox: {
-    gap: theme.space[2],
-  },
-  emptyTitle: {
-    color: theme.color.textStrong,
+  amountInput: {
     fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.headline,
+    fontVariant: ['tabular-nums'],
     fontWeight: theme.font.weight.bold,
   },
   errorText: {
     color: theme.color.danger,
     fontFamily: theme.font.family.semibold,
-    fontSize: theme.font.size.body,
+    fontSize: 14,
   },
-  expenseRow: {
-    alignItems: 'center',
-    backgroundColor: theme.color.surfaceSoft,
-    borderColor: theme.color.borderDefault,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: theme.space[3],
-    justifyContent: 'space-between',
-    padding: theme.space[4],
-  },
-  eyebrow: {
-    color: theme.color.brandAccent,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.caption,
-    fontWeight: theme.font.weight.bold,
-  },
-  formStack: {
-    gap: theme.space[3],
-  },
-  header: {
-    gap: theme.space[2],
+  formCard: {
+    gap: 8,
+    paddingVertical: 16,
   },
   input: {
-    backgroundColor: theme.color.surfaceSoft,
-    borderColor: theme.color.borderDefault,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    color: theme.color.textStrong,
+    backgroundColor: theme.color.v3.button.plain.bg,
+    borderRadius: 15,
+    color: theme.color.v3.ink,
     fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.body,
-    minHeight: theme.layout.controlH,
-    paddingHorizontal: theme.space[4],
+    fontSize: 16,
+    height: 50,
+    paddingHorizontal: 16,
   },
   rowAmount: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.body,
-    fontWeight: theme.font.weight.bold,
-  },
-  rowDetail: {
-    color: theme.color.textMuted,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.caption,
-  },
-  rowStack: {
-    gap: theme.space[3],
-  },
-  rowTextStack: {
-    flex: 1,
-    gap: theme.space[1],
-  },
-  rowTitle: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.semibold,
-    fontSize: theme.font.size.body,
-    fontWeight: theme.font.weight.semibold,
-  },
-  scrollContent: {
-    gap: theme.space[5],
-    paddingHorizontal: theme.space[5],
-    paddingTop: theme.space[6],
-  },
-  settlementLabel: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.semibold,
-    fontSize: theme.font.size.body,
+    color: theme.color.v3.ink,
+    fontSize: 14,
   },
   stateContent: {
     justifyContent: 'center',
     paddingHorizontal: theme.space[5],
   },
-  subtitle: {
-    color: theme.color.textMuted,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.body,
-    lineHeight: theme.font.size.body * theme.font.leading.normal,
-  },
-  title: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.title,
-    fontWeight: theme.font.weight.bold,
-    letterSpacing: -0.4,
-  },
-  totalCaption: {
-    color: theme.color.textMuted,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.caption,
-  },
-  totalCard: {
-    backgroundColor: theme.color.surfaceSoft,
-    borderColor: theme.color.borderDefault,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    gap: theme.space[2],
-    padding: theme.space[5],
-  },
-  totalLabel: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.title,
-    fontWeight: theme.font.weight.bold,
+  tightButton: {
+    marginTop: 0,
   },
 });

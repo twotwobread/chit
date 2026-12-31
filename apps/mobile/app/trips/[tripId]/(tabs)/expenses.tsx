@@ -1,16 +1,40 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { X } from 'lucide-react-native';
+import { ClipboardList, Plus, Search, Wallet, X } from 'lucide-react-native';
 import { SearchField } from '../../../../lib/design/patterns/search-field';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ListTripExpensesResponse } from '@i-um/api-contract';
 
-import { FilterChip, IconButton, InlineAction, SecondaryButton, TextLink, theme } from '../../../../lib/design';
-import { ExpenseRow } from '../../../../lib/trip-ui/ExpenseRow';
-import { TripRootFab } from '../../../../lib/trip-ui/TripRootFab';
-import { TripListCard, TripScreen, TripScreenHeader, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
+import { FilterChip, IconButton, theme } from '../../../../lib/design';
+import { ledgerSettlementColors } from '../../../../lib/design/ledger-settlement-colors';
+import { PlaceTypeIconTile } from '../../../../lib/trip-ui/PlaceTypeIcon';
+import {
+  IconTile,
+  iconTileColor,
+  V3_ICON_SIZE,
+  V3_SCREEN_PADDING,
+  V3_SECTION_GAP,
+  V3Button,
+  V3Card,
+  V3CenterText,
+  V3Label,
+  V3ListRow,
+  V3Num,
+  V3SectionHeader,
+  V3Title,
+} from '../../../../lib/trip-ui/SecondaryScreenRows';
+import { TripScreen, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
 import { listTripExpenses } from '../../../../lib/trips/expense-api';
 import {
   buildExpenseCategoryBrowserViewModel,
@@ -18,7 +42,6 @@ import {
   buildExpenseDayBrowserViewModel,
   type ExpenseBrowserRowViewModel,
   type ExpenseCategoryBrowserViewModel,
-  type ExpenseDashboardCategorySectionViewModel,
   type ExpenseDashboardViewModel,
   type ExpenseDayBrowserViewModel,
   tripExpenseBucketId,
@@ -30,6 +53,7 @@ import {
   hasTripExpenseRows,
   normalizeTripExpenseSearchQuery,
 } from '../../../../lib/trips/expense-search';
+import { buildLedgerBreakdownRows, ledgerExcludedCountLabel, ledgerRowSubtitle } from '../../../../lib/trips/ledger-v3';
 import {
   resolveTripExpensesRouteState,
   tripExpensesStatePath,
@@ -38,9 +62,10 @@ import {
 } from '../../../../lib/trips/routes';
 import { buildQuickExpenseRoute } from '../../../../lib/trips/quick-expense';
 import { localDateString } from '../../../../lib/trips/status';
-import { buildTripRootFabLayout, shouldShowTripRootFab } from '../../../../lib/trips/trip-root-fab-layout';
 import { resolveTripShellDetail } from '../../../../lib/trips/trip-shell-detail';
 import { useTripShellState } from '../../../../lib/trips/trip-shell-context';
+
+const v3 = theme.color.v3;
 
 type TripExpensesState =
   | { status: 'loading' }
@@ -48,6 +73,16 @@ type TripExpensesState =
   | { status: 'auth' }
   | { status: 'notFound' }
   | { status: 'error' };
+
+type SearchProps = {
+  query: string;
+  activeQuery: string;
+  hasResults: boolean;
+  isSearching: boolean;
+  onChange: (value: string) => void;
+  onClear: () => void;
+  onSubmit: () => void;
+};
 
 export default function TripExpensesTabScreen() {
   const {
@@ -74,7 +109,6 @@ export default function TripExpensesTabScreen() {
   const [isSearching, setIsSearching] = useState(false);
   const requestSeq = useRef(0);
   const stateStatusRef = useRef<TripExpensesState['status']>('loading');
-  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     stateStatusRef.current = state.status;
@@ -153,16 +187,10 @@ export default function TripExpensesTabScreen() {
   const detail = shellDetail.status === 'success' ? shellDetail.detail : null;
   const expenseEntryRoute =
     tripId && detail && !detail.trip.ledgerClosed ? buildExpenseEntryRoute(tripId, detail.days) : null;
-  const fabLayout = buildTripRootFabLayout({ bottomInset: insets.bottom, rightInset: insets.right });
-  const showFab = shouldShowTripRootFab({
-    hasAction: Boolean(expenseEntryRoute),
-    isBlocked: false,
-    status: state.status === 'ready' ? 'ready' : state.status,
-  });
 
   return (
     <View style={styles.root}>
-      <TripScreen keyboardAware contentContainerStyle={showFab ? fabLayout.scrollContent : undefined}>
+      <TripScreen keyboardAware contentContainerStyle={styles.content}>
         {detail?.trip.ledgerClosed ? (
           <TripStateCard title="마감된 장부" helper="지출 내역을 확인할 수 있지만 변경할 수는 없어요." />
         ) : null}
@@ -191,21 +219,25 @@ export default function TripExpensesTabScreen() {
           <ExpenseContent
             mode={expenseRouteState.mode}
             onBack={() => updateExpenseRouteState({ mode: 'main', selectedCategory: null, selectedDayId: null })}
-            isSearching={isSearching}
             onCategorySelect={(category) =>
               updateExpenseRouteState({ mode: 'categories', selectedCategory: category, selectedDayId: null })
             }
-            onClearSearch={clearSearch}
+            onAddExpense={expenseEntryRoute ? () => router.push(expenseEntryRoute) : undefined}
             onDaySelect={(dayId) =>
               updateExpenseRouteState({ mode: 'days', selectedCategory: null, selectedDayId: dayId })
             }
             onOpenCategories={() => updateExpenseRouteState({ mode: 'categories', selectedDayId: null })}
             onOpenDays={() => updateExpenseRouteState({ mode: 'days', selectedCategory: null })}
-            onSearchInputChange={setSearchInput}
-            onSubmitSearch={submitSearch}
             response={state.response}
-            searchInput={searchInput}
-            searchQuery={debouncedSearchQuery}
+            search={{
+              activeQuery: debouncedSearchQuery,
+              hasResults: hasTripExpenseRows(state.response),
+              isSearching,
+              onChange: setSearchInput,
+              onClear: clearSearch,
+              onSubmit: submitSearch,
+              query: searchInput,
+            }}
             selectedCategory={expenseRouteState.selectedCategory}
             selectedDayId={expenseRouteState.selectedDayId}
             tripDays={detail.days}
@@ -213,32 +245,20 @@ export default function TripExpensesTabScreen() {
           />
         ) : null}
       </TripScreen>
-      {showFab && expenseEntryRoute ? (
-        <TripRootFab
-          accessibilityHint="선택한 여행의 지출 등록 방식을 선택합니다."
-          accessibilityLabel="지출 추가"
-          layout={fabLayout.fab}
-          onPress={() => router.push(expenseEntryRoute)}
-        />
-      ) : null}
     </View>
   );
 }
 
 function ExpenseContent({
-  isSearching,
   mode,
+  onAddExpense,
   onBack,
   onCategorySelect,
-  onClearSearch,
   onDaySelect,
   onOpenCategories,
   onOpenDays,
-  onSearchInputChange,
-  onSubmitSearch,
   response,
-  searchInput,
-  searchQuery,
+  search,
   selectedCategory,
   selectedDayId,
   tripDays,
@@ -250,40 +270,14 @@ function ExpenseContent({
   mode: TripExpensesRouteMode;
   selectedDayId: string | null;
   selectedCategory: string | null;
-  searchInput: string;
-  searchQuery: string;
-  isSearching: boolean;
+  search: SearchProps;
+  onAddExpense?: () => void;
   onOpenDays: () => void;
   onOpenCategories: () => void;
   onBack: () => void;
-  onClearSearch: () => void;
-  onSearchInputChange: (value: string) => void;
-  onSubmitSearch: () => void;
   onDaySelect: (dayId: string) => void;
   onCategorySelect: (category: string) => void;
 }) {
-  const hasRows = hasTripExpenseRows(response);
-  const searchCard = (
-    <ExpenseSearchCard
-      activeQuery={searchQuery}
-      hasResults={hasRows}
-      isSearching={isSearching}
-      onChange={onSearchInputChange}
-      onClear={onClearSearch}
-      onSubmit={onSubmitSearch}
-      query={searchInput}
-    />
-  );
-  if (searchQuery && !isSearching && !hasRows) {
-    const emptyState = buildExpenseSearchEmptyState(searchQuery);
-    return (
-      <>
-        {searchCard}
-        <TripStateCard helper={emptyState.helper} title={emptyState.title} />
-      </>
-    );
-  }
-
   if (mode === 'days') {
     const viewModel = buildExpenseDayBrowserViewModel({
       tripId,
@@ -291,12 +285,7 @@ function ExpenseContent({
       response,
       selectedSectionId: selectedDayId,
     });
-    return (
-      <>
-        {searchCard}
-        <ExpenseDayBrowserContent onBack={onBack} onSelectDay={onDaySelect} viewModel={viewModel} />
-      </>
-    );
+    return <ExpenseDayBrowserContent onBack={onBack} onSelectDay={onDaySelect} search={search} viewModel={viewModel} />;
   }
 
   if (mode === 'categories') {
@@ -309,206 +298,340 @@ function ExpenseContent({
       >[0]['selectedCategory'],
     });
     return (
-      <>
-        {searchCard}
-        <ExpenseCategoryBrowserContent onBack={onBack} onSelectCategory={onCategorySelect} viewModel={viewModel} />
-      </>
+      <ExpenseCategoryBrowserContent
+        onBack={onBack}
+        onSelectCategory={onCategorySelect}
+        search={search}
+        viewModel={viewModel}
+      />
     );
   }
 
   const viewModel = buildExpenseDashboardViewModel({ tripId, days: tripDays, response });
-  return (
-    <>
-      {searchCard}
-      <ExpenseDashboardContent onOpenCategories={onOpenCategories} onOpenDays={onOpenDays} viewModel={viewModel} />
-    </>
-  );
-}
-
-function ExpenseSearchCard({
-  activeQuery,
-  hasResults,
-  isSearching,
-  onChange,
-  onClear,
-  onSubmit,
-  query,
-}: {
-  query: string;
-  activeQuery: string;
-  hasResults: boolean;
-  isSearching: boolean;
-  onChange: (value: string) => void;
-  onClear: () => void;
-  onSubmit: () => void;
-}) {
-  const status = buildExpenseSearchStatus({ hasResults, isSearching, query: activeQuery });
-
-  return (
-    <TripListCard>
-      <View style={styles.searchCard}>
-        <View style={styles.cardHeaderText}>
-          <Text style={styles.sectionTitle}>장부 검색</Text>
-          <Text style={styles.sectionHelper}>기록명, 장소, 메모, 영수증 품목까지 찾아요.</Text>
-        </View>
-        <SearchField
-          submitLabel="장부 검색 실행"
-          accessibilityHint="입력한 검색어로 장부 기록을 필터링합니다."
-          accessibilityLabel="장부 검색어"
-          maxLength={EXPENSE_SEARCH_QUERY_MAX_LENGTH}
-          onChangeText={onChange}
-          onSubmit={onSubmit}
-          placeholder="라멘, 택시, 숙소 기록"
-          value={query}
-          trailing={
-            <>
-              {isSearching ? <ActivityIndicator color={theme.color.textLink} size="small" /> : null}
-              {query ? (
-                <IconButton
-                  accessibilityLabel="검색어 지우기"
-                  onPress={onClear}
-                  style={styles.searchClearButton}
-                  variant="plain"
-                >
-                  <X color={theme.color.textMuted} size={17} strokeWidth={2.5} />
-                </IconButton>
-              ) : null}
-            </>
-          }
-        />
-        {status ? (
-          <View accessibilityLiveRegion="polite" style={styles.searchStatusRow}>
-            <Text style={styles.searchStatusLabel}>{status.label}</Text>
-            <Text style={styles.searchStatusHelper}>{status.helper}</Text>
-          </View>
-        ) : null}
-      </View>
-    </TripListCard>
-  );
-}
-
-function ExpenseDashboardContent({
-  onOpenCategories,
-  onOpenDays,
-  viewModel,
-}: {
-  viewModel: ExpenseDashboardViewModel;
-  onOpenDays: () => void;
-  onOpenCategories: () => void;
-}) {
   if (viewModel.status === 'empty') {
+    if (search.activeQuery || search.query || search.isSearching) return renderEmptySearch(search);
     return (
-      <>
-        <TripStateCard helper={viewModel.helper} title={viewModel.emptyTitle} />
-      </>
+      <TripStateCard
+        helper={viewModel.helper}
+        primaryAction={onAddExpense ? { label: '지출 추가', onPress: onAddExpense } : undefined}
+        title={viewModel.emptyTitle}
+      />
     );
   }
 
   return (
     <>
-      <ExpenseTotalCard viewModel={viewModel} />
-      <ExpenseCategorySummaryCard categorySections={viewModel.categorySections} onOpenCategories={onOpenCategories} />
-      <ExpenseRowsCard
-        actionLabel="일자별 보기"
+      <ExpenseTotalCard onAddExpense={onAddExpense} viewModel={viewModel} />
+      <ExpenseCategorySummaryCard onOpenCategories={onOpenCategories} viewModel={viewModel} />
+      <ExpenseHistorySection
+        key="history"
         emptyTitle="최근 장부 기록이 없어요."
-        onAction={onOpenDays}
+        onOpenDays={onOpenDays}
         rows={viewModel.recentRows}
-        title="최근 장부 기록"
+        search={search}
+        title="지출 내역"
       />
     </>
   );
 }
 
-function ExpenseTotalCard({ viewModel }: { viewModel: Extract<ExpenseDashboardViewModel, { status: 'success' }> }) {
+function ExpenseTotalCard({
+  onAddExpense,
+  viewModel,
+}: {
+  viewModel: Extract<ExpenseDashboardViewModel, { status: 'success' }>;
+  onAddExpense?: () => void;
+}) {
+  const multiCurrency = viewModel.totalSections.length > 1;
   return (
-    <TripListCard>
-      <View style={styles.cardHeader}>
-        <Text style={styles.sectionTitle}>장부 합계</Text>
-        <Text style={styles.sectionHelper}>통화별로 환산 없이 정확히 따로 보여줘요.</Text>
-      </View>
-      <View style={styles.totalSectionList}>
+    <>
+      <Text accessibilityRole="header" style={styles.srHeading}>
+        장부 합계
+      </Text>
+      {viewModel.totalSections.map((section) => (
+        <View
+          accessibilityLabel={`${section.currency} 여행에서 쓴 돈 ${section.totalAmountLabel}`}
+          accessible
+          key={section.currency}
+          style={styles.totalHeading}
+        >
+          <V3Label>여행에서 쓴 돈 · {section.currency}</V3Label>
+          <V3Title>
+            <V3Num style={styles.heroAmount}>{section.totalAmountLabel}</V3Num>
+          </V3Title>
+        </View>
+      ))}
+      <V3Card style={styles.card}>
         {viewModel.totalSections.map((section) => (
-          <View key={section.currency} style={styles.totalSection}>
-            <View style={styles.totalHeaderRow}>
-              <Text style={styles.totalCurrency}>{section.currency}</Text>
-              <Text style={styles.totalAmount}>{section.totalAmountLabel}</Text>
-            </View>
-            <View style={styles.metricRow}>
-              <Metric label="정산 포함" value={section.includedAmountLabel} />
-              <Metric label="정산 제외" value={section.excludedCountLabel} />
-            </View>
-          </View>
+          <V3ListRow
+            caption={ledgerExcludedCountLabel(section)}
+            icon={
+              <IconTile tone="mint">
+                <ClipboardList color={iconTileColor('mint')} size={V3_ICON_SIZE} strokeWidth={2} />
+              </IconTile>
+            }
+            key={section.currency}
+            label={multiCurrency ? `정산에 포함한 금액 · ${section.currency}` : '정산에 포함한 금액'}
+            trailing={section.includedAmountLabel}
+            trailingTone="strong"
+          />
         ))}
-      </View>
-    </TripListCard>
+        {onAddExpense ? (
+          <V3Button
+            accessibilityHint="선택한 여행의 지출 등록 방식을 선택합니다."
+            icon={<Plus color={v3.button.onPrimary} size={19} strokeWidth={2.2} />}
+            label="지출 추가"
+            onPress={onAddExpense}
+          />
+        ) : null}
+      </V3Card>
+    </>
   );
 }
 
 function ExpenseCategorySummaryCard({
-  categorySections,
   onOpenCategories,
+  viewModel,
 }: {
-  categorySections: ExpenseDashboardCategorySectionViewModel[];
+  viewModel: Extract<ExpenseDashboardViewModel, { status: 'success' }>;
   onOpenCategories: () => void;
 }) {
+  const multiCurrency = viewModel.totalSections.length > 1;
   return (
-    <TripListCard>
-      <View style={styles.cardHeaderRow}>
-        <View style={styles.cardHeaderText}>
-          <Text style={styles.sectionTitle}>카테고리별 사용</Text>
-          <Text style={styles.sectionHelper}>어디에 많이 썼는지 확인해요.</Text>
-        </View>
-        <TextLink label="전체 보기" onPress={onOpenCategories} tone="strong" />
-      </View>
-      {categorySections.map((section) => (
-        <View key={section.currency} style={styles.categorySection}>
-          <View style={styles.totalHeaderRow}>
-            <Text style={styles.totalCurrency}>{section.currency}</Text>
-            <Text style={styles.categorySectionTotal}>{section.totalAmountLabel}</Text>
-          </View>
-          <View style={styles.categoryBar}>
-            {section.rows.map((row) => (
+    <>
+      <V3SectionHeader
+        action={{ label: '전체 보기 ›', accessibilityLabel: '지출 비중 전체 보기', onPress: onOpenCategories }}
+        title="지출 비중"
+      />
+      <V3Card style={styles.card}>
+        {viewModel.totalSections.map((section) => {
+          const rows = buildLedgerBreakdownRows(section);
+          return (
+            <View key={section.currency}>
               <View
-                accessibilityLabel={row.accessibilityLabel}
+                accessibilityLabel={rows.map((row) => `${row.label} ${Math.round(row.ratio * 100)}%`).join(', ')}
                 accessible
-                key={row.category}
-                style={[
-                  styles.categoryBarSegment,
-                  { backgroundColor: row.color, flexGrow: Math.max(row.percentage, 1) },
-                ]}
-              />
-            ))}
-          </View>
-          <View style={styles.categoryList}>
-            {section.rows.slice(0, 4).map((row) => (
-              <View key={row.category} style={styles.categoryRow}>
-                <View style={[styles.categoryMarker, { backgroundColor: row.color }]} />
-                <View style={styles.categoryTextColumn}>
-                  <Text style={styles.categoryLabel}>{row.label}</Text>
-                  <Text style={styles.sectionHelper}>
-                    {row.expenseCountLabel} · {row.percentageLabel}
-                  </Text>
-                </View>
-                <Text style={styles.categoryAmount}>{row.amountLabel}</Text>
+                style={styles.bar}
+              >
+                {rows.map((row) => (
+                  <View key={row.key} style={[styles.barSegment, { flexGrow: Math.max(row.ratio, 0.01) }]} />
+                ))}
               </View>
-            ))}
-          </View>
-        </View>
-      ))}
-    </TripListCard>
+              {rows.map((row) => (
+                <V3ListRow
+                  caption={row.countLabel}
+                  icon={
+                    row.key === 'excluded' ? (
+                      <IconTile tone="gold">
+                        <Wallet color={iconTileColor('gold')} size={V3_ICON_SIZE} strokeWidth={2} />
+                      </IconTile>
+                    ) : (
+                      <IconTile tone="mint">
+                        <ClipboardList color={iconTileColor('mint')} size={V3_ICON_SIZE} strokeWidth={2} />
+                      </IconTile>
+                    )
+                  }
+                  key={row.key}
+                  label={multiCurrency ? `${row.label} · ${section.currency}` : row.label}
+                  trailing={row.amountLabel}
+                  trailingTone="strong"
+                />
+              ))}
+            </View>
+          );
+        })}
+      </V3Card>
+    </>
   );
+}
+
+/** `h2` 지출 내역 with a magnifier that expands into an inline search field; 취소 collapses and clears it. */
+// Keep the same input mounted as the last match disappears or returns.
+function renderEmptySearch(search: SearchProps) {
+  const empty = buildExpenseSearchEmptyState(search.activeQuery);
+  return (
+    <ExpenseHistorySection
+      key="history"
+      emptyHelper={empty.helper}
+      emptyTitle={empty.title}
+      rows={[]}
+      search={search}
+      title="지출 내역"
+    />
+  );
+}
+
+function ExpenseHistorySection({
+  emptyHelper,
+  emptyTitle,
+  onOpenDays,
+  rows,
+  search,
+  title,
+}: {
+  title: string;
+  emptyTitle: string;
+  emptyHelper?: string;
+  rows: ExpenseBrowserRowViewModel[];
+  search: SearchProps;
+  onOpenDays?: () => void;
+}) {
+  const { activeQuery, hasResults, isSearching, onChange, onClear, onSubmit, query } = search;
+  const [searchOpen, setSearchOpen] = useState(false);
+  const open = searchOpen || Boolean(query || activeQuery);
+  const reduceMotion = useReduceMotion();
+  const expand = useRef(new Animated.Value(open ? 1 : 0)).current;
+  const status = buildExpenseSearchStatus({ hasResults, isSearching, query: activeQuery });
+
+  useEffect(() => {
+    if (reduceMotion) {
+      expand.setValue(open ? 1 : 0);
+      return;
+    }
+    const animation = Animated.timing(expand, {
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      toValue: open ? 1 : 0,
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [expand, open, reduceMotion]);
+
+  const closeSearch = () => {
+    setSearchOpen(false);
+    onClear();
+  };
+
+  return (
+    <>
+      <View style={[styles.historyHeader, open ? styles.historyHeaderOpen : null]}>
+        {open ? (
+          // Grows leftward from the magnifier's slot to the full header width; reduced motion snaps open.
+          <Animated.View
+            style={[
+              styles.searchRow,
+              {
+                opacity: expand,
+                width: expand.interpolate({ inputRange: [0, 1], outputRange: ['12%', '100%'] }),
+              },
+            ]}
+          >
+            <SearchField
+              accessibilityHint="입력한 검색어로 장부 기록을 필터링합니다."
+              accessibilityLabel="장부 검색어"
+              autoFocus={searchOpen}
+              maxLength={EXPENSE_SEARCH_QUERY_MAX_LENGTH}
+              onChangeText={onChange}
+              onSubmit={onSubmit}
+              placeholder="지출 검색"
+              submitLabel="장부 검색 실행"
+              trailing={
+                <>
+                  {isSearching ? <ActivityIndicator color={theme.color.textLink} size="small" /> : null}
+                  {query ? (
+                    <IconButton accessibilityLabel="검색어 지우기" onPress={onClear} variant="plain">
+                      <X color={v3.muted} size={17} strokeWidth={2.5} />
+                    </IconButton>
+                  ) : null}
+                </>
+              }
+              value={query}
+            />
+            <Pressable
+              accessibilityHint="검색어를 지우고 검색을 닫습니다."
+              accessibilityLabel="장부 검색 닫기"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={closeSearch}
+              style={styles.cancel}
+            >
+              <Text numberOfLines={1} style={styles.cancelText}>
+                취소
+              </Text>
+            </Pressable>
+          </Animated.View>
+        ) : (
+          <>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>
+              {title}
+            </Text>
+            <Pressable
+              accessibilityLabel="장부 검색 열기"
+              accessibilityRole="button"
+              hitSlop={12}
+              onPress={() => setSearchOpen(true)}
+              style={styles.searchIcon}
+            >
+              <Search color={v3.muted} size={19} strokeWidth={2} />
+            </Pressable>
+          </>
+        )}
+      </View>
+      {status ? (
+        <Text accessibilityLiveRegion="polite" style={styles.searchStatus}>
+          {status.label}
+        </Text>
+      ) : null}
+      <V3Card style={styles.card}>
+        {rows.length === 0 ? (
+          <V3CenterText>{emptyHelper ? `${emptyTitle} ${emptyHelper}` : emptyTitle}</V3CenterText>
+        ) : (
+          rows.map((row) => (
+            <V3ListRow
+              accessibilityHint="지출을 수정합니다."
+              accessibilityLabel={row.accessibilityLabel}
+              caption={ledgerRowSubtitle(row)}
+              icon={<PlaceTypeIconTile type={row.category} />}
+              key={row.id}
+              label={row.title}
+              onPress={() => router.push(row.editRoute)}
+              trailing={row.amountLabel}
+              trailingTone="strong"
+            />
+          ))
+        )}
+      </V3Card>
+      {onOpenDays && rows.length > 0 ? (
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={onOpenDays} style={styles.secondaryLink}>
+          <Text style={styles.secondaryLinkText}>일자별 보기 ›</Text>
+        </Pressable>
+      ) : null}
+    </>
+  );
+}
+
+function useReduceMotion(): boolean {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((value) => {
+        if (active) setReduce(value);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, []);
+  return reduce;
 }
 
 function ExpenseDayBrowserContent({
   onBack,
   onSelectDay,
+  search,
   viewModel,
 }: {
   viewModel: ExpenseDayBrowserViewModel;
+  search: SearchProps;
   onBack: () => void;
   onSelectDay: (dayId: string) => void;
 }) {
   if (viewModel.status === 'empty') {
+    if (search.activeQuery || search.query || search.isSearching) return renderEmptySearch(search);
     return (
       <TripStateCard
         helper={viewModel.helper}
@@ -520,7 +643,7 @@ function ExpenseDayBrowserContent({
 
   return (
     <>
-      <SubscreenHeader helper="Day별로 장부 기록을 나눠 확인해요." onBack={onBack} title={viewModel.title} />
+      <SubscreenHeader onBack={onBack} title={viewModel.title} />
       <View style={styles.chipList}>
         {viewModel.sections.map((section) => (
           <FilterChip
@@ -532,10 +655,11 @@ function ExpenseDayBrowserContent({
           />
         ))}
       </View>
-      <ExpenseRowsCard
+      <ExpenseHistorySection
+        key="history"
         emptyTitle="이 구간에 장부 기록이 없어요."
         rows={viewModel.selectedSection.rows}
-        subtitle={viewModel.selectedSection.statusLabel}
+        search={search}
         title={viewModel.selectedSection.title}
       />
     </>
@@ -545,13 +669,16 @@ function ExpenseDayBrowserContent({
 function ExpenseCategoryBrowserContent({
   onBack,
   onSelectCategory,
+  search,
   viewModel,
 }: {
   viewModel: ExpenseCategoryBrowserViewModel;
+  search: SearchProps;
   onBack: () => void;
   onSelectCategory: (category: string) => void;
 }) {
   if (viewModel.status === 'empty') {
+    if (search.activeQuery || search.query || search.isSearching) return renderEmptySearch(search);
     return (
       <TripStateCard
         helper={viewModel.helper}
@@ -563,7 +690,7 @@ function ExpenseCategoryBrowserContent({
 
   return (
     <>
-      <SubscreenHeader helper="카테고리별로 장부 기록을 필터링해요." onBack={onBack} title={viewModel.title} />
+      <SubscreenHeader onBack={onBack} title={viewModel.title} />
       <View style={styles.chipList}>
         {viewModel.categoryChips.map((chip) => (
           <FilterChip
@@ -574,85 +701,30 @@ function ExpenseCategoryBrowserContent({
           />
         ))}
       </View>
-      <TripListCard>
-        <View style={styles.cardHeader}>
-          <Text style={styles.sectionTitle}>{viewModel.selectedCategorySummary.label}</Text>
-          <Text style={styles.sectionHelper}>
-            {viewModel.selectedCategorySummary.expenseCountLabel} · {viewModel.selectedCategorySummary.percentageLabel}
-          </Text>
-        </View>
-        <Text style={styles.totalAmount}>{viewModel.selectedCategorySummary.amountLabel}</Text>
-      </TripListCard>
-      <ExpenseRowsCard emptyTitle="이 카테고리에 장부 기록이 없어요." rows={viewModel.rows} title="장부 기록" />
+      <V3Card style={styles.card}>
+        <V3ListRow
+          caption={`${viewModel.selectedCategorySummary.expenseCountLabel} · ${viewModel.selectedCategorySummary.percentageLabel}`}
+          label={viewModel.selectedCategorySummary.label}
+          trailing={viewModel.selectedCategorySummary.amountLabel}
+          trailingTone="strong"
+        />
+      </V3Card>
+      <ExpenseHistorySection
+        key="history"
+        emptyTitle="이 카테고리에 장부 기록이 없어요."
+        rows={viewModel.rows}
+        search={search}
+        title="장부 기록"
+      />
     </>
   );
 }
 
-function ExpenseRowsCard({
-  actionLabel,
-  emptyTitle,
-  onAction,
-  rows,
-  subtitle,
-  title,
-}: {
-  title: string;
-  subtitle?: string;
-  emptyTitle: string;
-  rows: ExpenseBrowserRowViewModel[];
-  actionLabel?: string;
-  onAction?: () => void;
-}) {
-  return (
-    <TripListCard>
-      <View style={styles.cardHeaderRow}>
-        <View style={styles.cardHeaderText}>
-          <Text style={styles.sectionTitle}>{title}</Text>
-          {subtitle ? <Text style={styles.sectionHelper}>{subtitle}</Text> : null}
-        </View>
-        {actionLabel && onAction ? <InlineAction label={actionLabel} onPress={onAction} /> : null}
-      </View>
-      {rows.length === 0 ? (
-        <View style={styles.emptyRows}>
-          <Text style={styles.emptyRowsTitle}>{emptyTitle}</Text>
-        </View>
-      ) : (
-        <View style={styles.expenseList}>
-          {rows.map((row, index) => (
-            <ExpenseRow
-              accessibilityLabel={row.accessibilityLabel}
-              amount={row.amountMinor}
-              category={row.category}
-              currency={row.currency}
-              first={index === 0}
-              key={row.id}
-              onPress={() => router.push(row.editRoute)}
-              payerLabel={row.payerLabel}
-              settlementLabel={row.settlementLabel}
-              splitLabel={`${row.contextLabel} · ${row.splitLabel}`}
-              title={row.title}
-            />
-          ))}
-        </View>
-      )}
-    </TripListCard>
-  );
-}
-
-function SubscreenHeader({ helper, onBack, title }: { title: string; helper: string; onBack: () => void }) {
+function SubscreenHeader({ onBack, title }: { title: string; onBack: () => void }) {
   return (
     <View style={styles.subscreenHeader}>
-      <SecondaryButton label="장부로 돌아가기" onPress={onBack} />
-      <TripScreenHeader helper={helper} title={title} />
-    </View>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.metricBox}>
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={styles.metricValue}>{value}</Text>
+      <V3Button label="장부로 돌아가기" onPress={onBack} tone="plain" />
+      <V3Title>{title}</V3Title>
     </View>
   );
 }
@@ -673,196 +745,103 @@ function expenseShellFailureState(status: 'auth' | 'notFound' | 'error'): TripEx
 
 const styles = StyleSheet.create({
   root: {
-    backgroundColor: theme.color.bg,
+    backgroundColor: v3.canvas,
     flex: 1,
   },
-  cardHeader: {
-    gap: theme.space[2],
-    paddingHorizontal: theme.space[5],
-    paddingVertical: theme.space[4],
-  },
-  cardHeaderRow: {
-    alignItems: 'flex-start',
+  bar: {
+    borderRadius: 8,
     flexDirection: 'row',
-    gap: theme.space[3],
-    justifyContent: 'space-between',
-    paddingHorizontal: theme.space[5],
-    paddingVertical: theme.space[4],
-  },
-  cardHeaderText: {
-    flex: 1,
-    gap: theme.space[2],
-  },
-  categoryAmount: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.label,
-    fontWeight: theme.font.weight.bold,
-  },
-  categoryBar: {
-    backgroundColor: theme.color.surfaceSunken,
-    borderRadius: theme.radius.pill,
-    flexDirection: 'row',
-    height: theme.space[4],
-    marginHorizontal: theme.space[5],
+    gap: 2,
+    height: 10,
+    marginBottom: 4,
+    marginTop: 12,
     overflow: 'hidden',
   },
-  categoryBarSegment: {
-    minWidth: 2,
+  barSegment: {
+    backgroundColor: ledgerSettlementColors.bar,
   },
-  categoryLabel: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.semibold,
-    fontSize: theme.font.size.label,
-    fontWeight: theme.font.weight.semibold,
+  cancel: {
+    justifyContent: 'center',
+    minHeight: theme.layout.tapMin,
+    paddingHorizontal: 4,
   },
-  categoryList: {
-    gap: theme.space[3],
-    padding: theme.space[5],
-    paddingTop: theme.space[4],
+  cancelText: {
+    color: v3.muted,
+    fontFamily: theme.font.family.regular,
+    fontSize: 14,
   },
-  categoryMarker: {
-    borderRadius: theme.radius.pill,
-    height: theme.space[3],
-    width: theme.space[3],
-  },
-  categoryRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: theme.space[3],
-  },
-  categorySection: {
-    borderTopColor: theme.color.borderSubtle,
-    borderTopWidth: 1,
-    paddingBottom: theme.space[3],
-  },
-  categorySectionTotal: {
-    color: theme.color.textBody,
-    fontFamily: theme.font.family.semibold,
-    fontSize: theme.font.size.label,
-    fontWeight: theme.font.weight.semibold,
-  },
-  categoryTextColumn: {
-    flex: 1,
-    gap: theme.space[1],
+  card: {
+    marginVertical: 12,
   },
   chipList: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: theme.space[3],
-    maxWidth: theme.layout.cardMaxW,
-    width: '100%',
+    marginTop: 12,
   },
-  emptyRows: {
-    paddingHorizontal: theme.space[5],
-    paddingVertical: theme.space[6],
+  content: {
+    alignItems: 'stretch',
+    gap: 0,
+    paddingHorizontal: V3_SCREEN_PADDING,
+    paddingTop: V3_SCREEN_PADDING,
   },
-  emptyRowsTitle: {
-    color: theme.color.textMuted,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.body,
-    textAlign: 'center',
-  },
-  expenseList: {
-    paddingBottom: theme.space[2],
-  },
-  metricBox: {
-    backgroundColor: theme.color.surfaceSunken,
-    borderRadius: theme.radius.md,
-    flex: 1,
-    gap: theme.space[1],
-    minWidth: 112,
-    paddingHorizontal: theme.space[4],
-    paddingVertical: theme.space[3],
-  },
-  metricLabel: {
-    color: theme.color.textMuted,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.micro,
-  },
-  metricRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.space[3],
-  },
-  metricValue: {
-    color: theme.color.textStrong,
+  totalHeading: { gap: V3_SECTION_GAP },
+  heroAmount: {
+    color: v3.ink,
     fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.label,
-    fontWeight: theme.font.weight.bold,
+    fontSize: 27,
   },
-  searchCard: {
-    gap: theme.space[4],
-    paddingHorizontal: theme.space[5],
-    paddingVertical: theme.space[4],
-  },
-  searchClearButton: {
-    backgroundColor: theme.color.surfaceSunken,
-  },
-  searchStatusHelper: {
-    color: theme.color.textMuted,
-    flex: 1,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.caption,
-    lineHeight: theme.font.size.caption * theme.font.leading.normal,
-  },
-  searchStatusLabel: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.semibold,
-    fontSize: theme.font.size.label,
-    fontWeight: theme.font.weight.semibold,
-  },
-  searchStatusRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: theme.space[3],
-    minHeight: theme.layout.tapMin,
-  },
-  sectionHelper: {
-    color: theme.color.textMuted,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.caption,
-    lineHeight: theme.font.size.caption * theme.font.leading.normal,
-  },
-  sectionTitle: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.subhead,
-    fontWeight: theme.font.weight.bold,
-  },
-  subscreenHeader: {
-    gap: theme.space[4],
-    maxWidth: theme.layout.cardMaxW,
-    width: '100%',
-  },
-  totalAmount: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.title,
-    fontWeight: theme.font.weight.bold,
-    paddingHorizontal: theme.space[5],
-    paddingBottom: theme.space[5],
-  },
-  totalCurrency: {
-    color: theme.color.textMuted,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.caption,
-    fontWeight: theme.font.weight.bold,
-  },
-  totalHeaderRow: {
+  historyHeader: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: theme.space[3],
+    marginHorizontal: 2,
+    marginTop: 10,
+    minHeight: 24,
   },
-  totalSection: {
-    borderTopColor: theme.color.borderSubtle,
-    borderTopWidth: 1,
+  historyHeaderOpen: {
+    justifyContent: 'flex-end',
+  },
+  searchIcon: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  searchRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  searchStatus: {
+    color: v3.muted,
+    fontFamily: theme.font.family.regular,
+    fontSize: 13,
+    marginHorizontal: 2,
+    marginTop: 6,
+  },
+  secondaryLink: {
+    alignSelf: 'center',
+    justifyContent: 'center',
+    minHeight: theme.layout.tapMin,
+  },
+  secondaryLinkText: {
+    color: v3.muted,
+    fontFamily: theme.font.family.regular,
+    fontSize: 14,
+  },
+  sectionTitle: {
+    color: v3.ink,
+    fontFamily: theme.font.family.display,
+    fontSize: 19,
+    lineHeight: 24,
+  },
+  srHeading: {
+    height: 1,
+    opacity: 0,
+    position: 'absolute',
+    width: 1,
+  },
+  subscreenHeader: {
     gap: theme.space[4],
-    paddingHorizontal: theme.space[5],
-    paddingVertical: theme.space[4],
-  },
-  totalSectionList: {
-    paddingBottom: theme.space[2],
+    marginTop: 12,
   },
 });

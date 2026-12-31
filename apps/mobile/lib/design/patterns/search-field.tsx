@@ -21,6 +21,7 @@ export function SearchField({
   | 'accessibilityHint'
   | 'maxLength'
   | 'editable'
+  | 'autoFocus'
 > & { onSubmit: () => void; submitLabel: string; canSubmit?: boolean; background?: ReactNode; trailing?: ReactNode }) {
   const submit = () => {
     if (canSubmit) onSubmit();

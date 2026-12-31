@@ -11,6 +11,7 @@ import {
   type QuickExpenseSubmitPayload,
 } from '../../../../lib/trip-ui/QuickExpenseForm';
 import { TodaySpendCard } from '../../../../lib/trip-ui/TodaySpendCard';
+import { V3_SCREEN_PADDING } from '../../../../lib/trip-ui/SecondaryScreenRows';
 import { TripScreen, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
 import { openTodayFlightBoardingPass, type TodayFlightCardViewModel } from '../../../../lib/flights/today';
 import { openMyFlightBoardingPass } from '../../../../lib/flights/flight-api';
@@ -23,6 +24,7 @@ import { buildQuickExpenseViewModel, type QuickExpenseRouteTarget } from '../../
 import {
   type TodayAction,
   type TodayExecutionViewModel,
+  type TodayNavigateAction,
   type TodayRestoreAction,
   type TodaySkippedPlacesSectionViewModel,
 } from '../../../../lib/trips/today-execution';
@@ -36,6 +38,8 @@ import {
   type TripTodayStatusLandingViewModel,
 } from '../../../../lib/trips/trip-tabs';
 import { tripFlightDetailPath } from '../../../../lib/trips/routes';
+import { formatKoreanDateLabel } from '../../../../lib/trips/korean-date-label';
+import { formatTripDayOrdinal } from '../../../../lib/trips/today-hero';
 import type { TodayJourney } from '../../../../lib/trips/today-journey';
 
 export default function TripTodayTabScreen() {
@@ -63,7 +67,7 @@ export default function TripTodayTabScreen() {
   const flightCard = 'flightCard' in state ? state.flightCard : null;
 
   return (
-    <TripScreen>
+    <TripScreen contentContainerStyle={styles.v3Content}>
       {state.status === 'loading' ? <TripStateCard loading title="오늘 일정을 불러오는 중..." /> : null}
       {flightCard && tripId ? <TodayFlightCard card={flightCard} tripId={tripId} /> : null}
       {state.status === 'auth' ? (
@@ -213,12 +217,23 @@ function TodayReadyContent({
       ) : null}
       {viewModel.status === 'success' ? (
         <NextPlaceHeroCard
+          arriving={pendingItemId === viewModel.arrivalAction.itemId}
           busy={pendingItemId !== null}
+          dateLabel={`${formatKoreanDateLabel(viewModel.formattedDate.replace(/\./g, '-'))} · ${formatTripDayOrdinal(viewModel.dayLabel)}`}
           recent={journey.recent}
           following={journey.following}
-          arriveLabel={pendingItemId === viewModel.arrivalAction.itemId ? '처리 중...' : viewModel.arrivalAction.label}
+          lodging={{
+            name: viewModel.lodgingNavigationAction.action?.destination.placeName ?? null,
+            onAssign: () => onAction(viewModel.primaryAction),
+            onNavigate: viewModel.lodgingNavigationAction.action
+              ? () => {
+                  const action = viewModel.lodgingNavigationAction.action;
+                  if (action) onAction(action);
+                }
+              : null,
+          }}
           onArrive={() => onAction(viewModel.arrivalAction)}
-          navigationAvailable={Boolean(viewModel.nextPlace.navigationAction.label)}
+          navigationAvailable={hasExactDestination(viewModel.nextPlace.navigationAction)}
           onNavigate={() => {
             if (viewModel.nextPlace.navigationAction.label) {
               onAction(viewModel.nextPlace.navigationAction);
@@ -261,7 +276,7 @@ function TodayReadyContent({
         </Card>
       ) : null}
 
-      {'lodgingNavigationAction' in viewModel ? (
+      {'lodgingNavigationAction' in viewModel && viewModel.status !== 'success' ? (
         <Card>
           <Text style={styles.eyebrow}>오늘의 숙소</Text>
           {viewModel.lodgingNavigationAction.action ? (
@@ -356,6 +371,11 @@ function TodayReadyContent({
       ) : null}
     </>
   );
+}
+
+/** Directions need real coordinates; a name/address text search could open the wrong place. */
+function hasExactDestination(action: TodayNavigateAction): boolean {
+  return Boolean(action.label) && typeof action.destination.latitude === 'number';
 }
 
 function FailedQuickExpensesCard({
@@ -569,6 +589,8 @@ function TodayStatusLandingCard({ viewModel }: { viewModel: TripTodayStatusLandi
 }
 
 const styles = StyleSheet.create({
+  // Mock 00: 18dp side gutters (TripScreen defaults to 16dp).
+  v3Content: { paddingHorizontal: V3_SCREEN_PADDING },
   cardHelper: {
     color: theme.color.textMuted,
     fontFamily: theme.font.family.regular,

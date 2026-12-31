@@ -39,14 +39,14 @@ test('notification screen wires controller recovery and explicit unread/busy sem
 
 test('settlement places existing per-currency transfer results and sharing before explanatory balances', () => {
   const source = read('../../app/trips/[tripId]/(tabs)/settle.tsx');
-  const results = source.indexOf('viewModel.sections.map');
+  // v3: per-currency basis/receipts/people/transfers render before the share action.
+  const results = source.indexOf('<SettlementCurrencySection');
   const action = source.indexOf('<SettlementRequestButton');
-  const balances = source.indexOf('viewModel.balanceSections.map');
-  assert.ok(results > 0 && results < action && action < balances);
-  assert.match(source, /currency=\{section\.currency\}/);
-  assert.match(source, /currencyRuleNotice\.helper/);
+  assert.ok(results > 0 && results < action);
+  assert.match(source, /key={section.currency}/);
+  assert.match(source, /receipt\.currencyNotice/);
   assert.match(source, /createSettlementShareAction/);
-  assert.match(source, /loading=\{sharing\}/);
+  assert.match(source, /confirmLoading=\{sharing\}/);
   assert.match(source, /Share\.dismissedAction/);
   assert.match(source, /outcome === 'failed'/);
   assert.match(source, /정산 내역 공유/);

@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
 import { Modal, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { theme } from '../design';
+import { itineraryWalletColors } from '../design/itinerary-wallet-colors';
 import { KeyboardAwareFormScrollView } from './KeyboardAwareFormScrollView';
 import { StickyActionFooter, useStickyActionFooterLayout } from './StickyActionFooter';
 
@@ -15,6 +17,8 @@ export type BottomSheetProps = {
   footer?: ReactNode;
   footerActionCount?: number;
   footerKeyboardMinClearance?: number;
+  /** v3 flat sheet (mocks 04/12): no border or shadow, radius 26, 24x2 handle, blurred dim veil. */
+  flat?: boolean;
   scrollable?: boolean;
   showCloseButton?: boolean;
 };
@@ -24,6 +28,7 @@ export function BottomSheet({
   footer,
   footerActionCount = 1,
   footerKeyboardMinClearance,
+  flat = false,
   onClose,
   scrollable = false,
   presentation = 'standard',
@@ -50,16 +55,31 @@ export function BottomSheet({
   return (
     <Modal animationType="slide" onRequestClose={onClose} transparent visible={visible}>
       <View style={styles.root}>
-        <Pressable accessibilityLabel="닫기" accessibilityRole="button" onPress={onClose} style={styles.scrim} />
+        {flat ? (
+          <BlurView
+            experimentalBlurMethod="dimezisBlurView"
+            intensity={18}
+            pointerEvents="none"
+            style={StyleSheet.absoluteFill}
+            tint="dark"
+          />
+        ) : null}
+        <Pressable
+          accessibilityLabel="닫기"
+          accessibilityRole="button"
+          onPress={onClose}
+          style={flat ? styles.flatScrim : styles.scrim}
+        />
         <View
           style={[
             styles.sheet,
+            flat ? styles.flatSheet : null,
             scrollable ? styles.scrollableSheet : null,
             isDetail ? { height: detailHeight } : null,
             presentation === 'map'
               ? { height: '100%', maxHeight: '100%', paddingTop: Math.max(insets.top, theme.space[5]) }
               : null,
-            { paddingBottom: footer ? 0 : Math.max(insets.bottom, theme.space[6]) },
+            { paddingBottom: footer ? 0 : Math.max(insets.bottom, flat ? 26 : theme.space[6]) },
           ]}
         >
           {showCloseButton ? (
@@ -75,7 +95,11 @@ export function BottomSheet({
           ) : null}
           {isDetail ? (
             <View style={styles.dragArea} {...swipe}>
-              <View style={styles.grabber} />
+              <View style={flat ? styles.flatGrabber : styles.grabber} />
+            </View>
+          ) : flat ? (
+            <View style={styles.flatGrabberArea}>
+              <View style={styles.flatGrabber} />
             </View>
           ) : (
             <View style={styles.grabber} />
@@ -95,7 +119,12 @@ export function BottomSheet({
             children
           )}
           {footer ? (
-            <StickyActionFooter actionCount={footerActionCount} layout={footerLayout}>
+            <StickyActionFooter
+              actionCount={footerActionCount}
+              innerStyle={flat ? styles.flatFooterInner : undefined}
+              layout={footerLayout}
+              style={flat ? styles.flatFooter : undefined}
+            >
               {footer}
             </StickyActionFooter>
           ) : null}
@@ -122,6 +151,37 @@ const styles = StyleSheet.create({
     ...theme.shadow.xs,
   },
   dragArea: { paddingTop: theme.space[2], justifyContent: 'center' },
+  // Mock 04/12 `.sheet center`: 35dp handle row (2dp margins) holding a 24x2 bar.
+  flatFooter: {
+    backgroundColor: theme.color.v3.section,
+    borderTopWidth: 0,
+    elevation: 0,
+    paddingHorizontal: 20,
+    shadowOpacity: 0,
+  },
+  flatFooterInner: { gap: 10 },
+  flatGrabber: {
+    alignSelf: 'center',
+    backgroundColor: itineraryWalletColors.sheetHandle,
+    borderRadius: 1,
+    height: 2,
+    width: 24,
+  },
+  flatGrabberArea: { height: 35, justifyContent: 'center', marginVertical: 2 },
+  flatScrim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: itineraryWalletColors.sheetVeil,
+  },
+  flatSheet: {
+    backgroundColor: theme.color.v3.section,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderWidth: 0,
+    elevation: 0,
+    paddingHorizontal: 20,
+    paddingTop: 0,
+    shadowOpacity: 0,
+  },
   grabber: {
     alignSelf: 'center',
     backgroundColor: theme.color.borderStrong,

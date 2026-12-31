@@ -1,7 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
-import { Card, PrimaryButton, SecondaryButton, TextInputField } from '../design';
-import { TripScreen, TripStateCard, TripScreenHeader } from './TripScreenScaffold';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ChevronDown, Delete } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { SupportedCurrency, TripPlaceType } from '@i-um/api-contract';
+
+import { ScreenBackground, theme } from '../design';
+import { itineraryWalletColors } from '../design/itinerary-wallet-colors';
+import { TripScreen, TripStateCard } from './TripScreenScaffold';
+import { PlaceTypeIconTile } from './PlaceTypeIcon';
+import { V3Button, V3Footer, V3Label, V3Title, V3_SCREEN_PADDING, V3_SECTION_GAP } from './SecondaryScreenRows';
+import { v3Text } from './V3Flat';
+import {
+  WALLET_CURRENCY_OPTIONS,
+  applyWalletKeypadKey,
+  formatWalletAmountDigits,
+  formatWalletAmountPreview,
+  keypadRows,
+  resolveWalletCurrencyChange,
+  walletCurrencyLabel,
+  walletKeypadKeys,
+} from '../trips/wallet-keypad';
 import { getTripDayItinerary } from '../trips/itinerary-api';
 import { listTripParticipants } from '../trips/trip-api';
 import { resolveTodayQuickExpenseInitialItemId } from '../trips/quick-expense';
@@ -12,9 +31,20 @@ import { localDateString } from '../trips/status';
 import { tripExpensesPath } from '../trips/routes';
 import { apiErrorStatus } from '../auth/errors';
 
-type Context = { itemId: string | null; place: string; members: string[]; payer: string | null };
+const v3 = theme.color.v3;
+
+type Context = {
+  itemId: string | null;
+  place: string;
+  placeType: TripPlaceType;
+  members: string[];
+  payer: string | null;
+};
+
+/** Wallet amount capture (mock 05): label + Jua title, digits with a unit select, place row, keypad, footer. */
 export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; dayId: string; kind: WalletKind }) {
   const shell = useTripShellState();
+  const insets = useSafeAreaInsets();
   const detail = shell?.status === 'success' && shell.tripId === tripId ? shell.detail : null;
   const day = detail?.days.find((d) => d.id === dayId && d.date === localDateString());
   const [context, setContext] = useState<Context | null>(null),
@@ -24,6 +54,14 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
     [error, setError] = useState(''),
     [saving, setSaving] = useState(false),
     [uncertain, setUncertain] = useState(false);
+  // Starts at the trip default; a change applies only to this expense and never converts the typed number.
+  const [currency, setCurrency] = useState<SupportedCurrency>(detail?.trip.defaultCurrency ?? 'KRW'),
+    [currencyOpen, setCurrencyOpen] = useState(false);
+  const currencyTouched = useRef(false);
+  const defaultCurrency = detail?.trip.defaultCurrency;
+  useEffect(() => {
+    if (defaultCurrency && !currencyTouched.current) setCurrency(defaultCurrency);
+  }, [defaultCurrency]);
   const running = useRef(false),
     mounted = useRef(false);
   useEffect(() => {
@@ -41,9 +79,11 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
       .then(([itinerary, members]) => {
         if (!active) return;
         const itemId = resolveTodayQuickExpenseInitialItemId(itinerary.scheduleItems);
+        const item = itinerary.scheduleItems.find((i) => i.id === itemId);
         setContext({
           itemId,
-          place: itinerary.scheduleItems.find((i) => i.id === itemId)?.place.name ?? '장소 미지정',
+          place: item?.place.name ?? '장소 미지정',
+          placeType: item?.place.placeType ?? 'etc',
           members: members.participants.map((p) => p.participantId),
           payer: members.currentUserParticipantId,
         });
@@ -68,7 +108,7 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
     const result = buildWalletCapture({
       kind,
       amount,
-      currency: detail.trip.defaultCurrency,
+      currency,
       date: day.date,
       dayId: day.id,
       itemId: context.itemId,
@@ -112,36 +152,209 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
         />
       </TripScreen>
     );
+  const preview = formatWalletAmountPreview(amount, currency);
+  const press = (key: string) => {
+    if (saving || uncertain) return;
+    setAmount((current) => applyWalletKeypadKey(current, key, currency));
+    setError('');
+  };
   return (
-    <TripScreen keyboardAware>
-      <TripScreenHeader
-        title={kind === 'public_fund' ? '공금으로 지출' : '내 돈으로 지출'}
-        helper={'기록될 일정 · ' + context.place}
-      />
-      <Card>
-        <TextInputField
-          autoFocus
-          label={'금액 · ' + detail.trip.defaultCurrency}
-          accessibilityLabel="지출 금액"
-          keyboardType={['KRW', 'JPY'].includes(detail.trip.defaultCurrency) ? 'number-pad' : 'decimal-pad'}
-          value={amount}
-          onChangeText={(s) => {
-            setAmount(s);
-            setError('');
-          }}
-          disabled={saving || uncertain}
-          errorText={error || undefined}
-          placeholder="0"
-          helperText="동행과 공유하는 여행 장부에 저장해요. 개인 정산에는 아직 포함되지 않아요."
-        />
-        <PrimaryButton
-          label={uncertain ? '장부에서 확인' : '금액 기록'}
+    <ScreenBackground style={styles.root}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.heading}>
+          <V3Label>{kind === 'public_fund' ? '공금으로 지출' : '내 돈으로 지출'}</V3Label>
+          <V3Title>얼마를 썼나요?</V3Title>
+        </View>
+        <View style={styles.money}>
+          <Text
+            accessibilityLabel={`지출 금액 ${preview}`}
+            accessibilityLiveRegion="polite"
+            adjustsFontSizeToFit
+            minimumFontScale={0.5}
+            numberOfLines={1}
+            style={styles.amount}
+          >
+            {formatWalletAmountDigits(amount)}
+          </Text>
+          <Pressable
+            accessibilityHint="이번 지출의 통화만 바꿔요. 금액은 환산하지 않아요."
+            accessibilityLabel={`지출 통화 ${currency}`}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: currencyOpen, disabled: saving || uncertain }}
+            disabled={saving || uncertain}
+            onPress={() => setCurrencyOpen((open) => !open)}
+            style={({ pressed }) => [styles.currencyButton, pressed ? styles.pressed : null]}
+          >
+            <Text style={styles.currencyText}>{walletCurrencyLabel(currency)}</Text>
+            <ChevronDown color={itineraryWalletColors.currencySelect} size={16} strokeWidth={2.4} />
+          </Pressable>
+        </View>
+        {currencyOpen ? (
+          <View accessibilityRole="radiogroup" style={styles.currencyList}>
+            {WALLET_CURRENCY_OPTIONS.map((option) => {
+              const selected = option === currency;
+              return (
+                <Pressable
+                  accessibilityLabel={`${option}${option === detail.trip.defaultCurrency ? ' 여행 기본 통화' : ''}`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
+                  key={option}
+                  onPress={() => {
+                    const change = resolveWalletCurrencyChange(amount, currency, option);
+                    if (!change.ok) {
+                      setError(change.message);
+                      setCurrencyOpen(false);
+                      return;
+                    }
+                    currencyTouched.current = true;
+                    setAmount(change.amount);
+                    setCurrency(option);
+                    setCurrencyOpen(false);
+                    setError('');
+                  }}
+                  style={({ pressed }) => [styles.currencyOption, pressed ? styles.keyPressed : null]}
+                >
+                  <Text style={[styles.currencyOptionText, selected ? styles.currencyOptionTextSelected : null]}>
+                    {walletCurrencyLabel(option)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+        <View style={styles.placeRow}>
+          <PlaceTypeIconTile tone="mint" type={context.placeType} />
+          <View style={styles.placeBody}>
+            <Text style={styles.placeName}>{context.place}</Text>
+            <Text style={v3Text.caption}>기록할 일정</Text>
+          </View>
+        </View>
+        <View style={styles.keys}>
+          {keypadRows(walletKeypadKeys(currency)).map((row) => (
+            <View key={row.join('-')} style={styles.keyRow}>
+              {row.map((key) => (
+                <Pressable
+                  accessibilityLabel={key === 'backspace' ? '지우기' : key === '.' ? '소수점' : key}
+                  accessibilityRole="keyboardkey"
+                  disabled={saving || uncertain}
+                  key={key}
+                  onPress={() => press(key)}
+                  style={({ pressed }) => [styles.key, pressed ? styles.keyPressed : null]}
+                >
+                  {key === 'backspace' ? (
+                    <Delete color={v3.ink} size={22} strokeWidth={2} />
+                  ) : (
+                    <Text style={styles.keyText}>{key}</Text>
+                  )}
+                </Pressable>
+              ))}
+            </View>
+          ))}
+        </View>
+        {error ? (
+          <Text accessibilityLiveRegion="polite" style={styles.error}>
+            {error}
+          </Text>
+        ) : null}
+        <Text style={[v3Text.note, styles.note]}>이번 지출에만 적용 · 자동 환산 안 함</Text>
+      </ScrollView>
+      <V3Footer bottomInset={insets.bottom}>
+        <V3Button
+          accessibilityHint="함께 정산할 금액에는 포함되지 않아요."
+          label={uncertain ? '장부에서 확인' : `${preview} 기록하기`}
           loading={saving}
           loadingLabel="기록 중…"
           onPress={uncertain ? () => router.replace(tripExpensesPath(tripId)) : () => void submit()}
         />
-        <SecondaryButton label="취소" disabled={saving} onPress={back} />
-      </Card>
-    </TripScreen>
+      </V3Footer>
+    </ScreenBackground>
   );
 }
+
+const styles = StyleSheet.create({
+  amount: {
+    color: v3.ink,
+    flex: 1,
+    fontFamily: theme.font.family.bold,
+    fontSize: 35,
+    fontVariant: ['tabular-nums'],
+    fontWeight: theme.font.weight.bold,
+    letterSpacing: -1,
+  },
+  content: { padding: V3_SCREEN_PADDING, paddingBottom: theme.space[8] },
+  currencyButton: {
+    alignItems: 'center',
+    backgroundColor: v3.section,
+    borderRadius: 13,
+    flexDirection: 'row',
+    flexShrink: 0,
+    gap: 4,
+    justifyContent: 'center',
+    minHeight: 46,
+    paddingHorizontal: 10,
+  },
+  currencyList: {
+    backgroundColor: v3.section,
+    borderRadius: 13,
+    marginBottom: 6,
+    paddingVertical: 4,
+  },
+  currencyOption: { justifyContent: 'center', minHeight: theme.layout.tapMin, paddingHorizontal: 14 },
+  currencyOptionText: {
+    color: itineraryWalletColors.currencySelect,
+    fontFamily: theme.font.family.regular,
+    fontSize: 16,
+  },
+  currencyOptionTextSelected: {
+    color: v3.accent,
+    fontFamily: theme.font.family.bold,
+    fontWeight: theme.font.weight.bold,
+  },
+  currencyText: {
+    color: itineraryWalletColors.currencySelect,
+    fontFamily: theme.font.family.bold,
+    fontSize: 16,
+    fontWeight: theme.font.weight.bold,
+  },
+  error: {
+    color: v3.accent,
+    fontFamily: theme.font.family.regular,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  heading: { gap: V3_SECTION_GAP, marginBottom: V3_SECTION_GAP },
+  key: { alignItems: 'center', borderRadius: 12, flex: 1, height: 52, justifyContent: 'center' },
+  keyPressed: { backgroundColor: itineraryWalletColors.keyPressed },
+  keyRow: { flexDirection: 'row', gap: 5 },
+  keyText: { color: v3.ink, fontFamily: theme.font.family.regular, fontSize: 23 },
+  keys: {
+    backgroundColor: v3.section,
+    borderRadius: 24,
+    gap: 5,
+    marginTop: 4,
+    padding: 10,
+  },
+  money: {
+    alignItems: 'center',
+    borderBottomColor: itineraryWalletColors.amountUnderline,
+    borderBottomWidth: 2,
+    flexDirection: 'row',
+    gap: 6,
+    justifyContent: 'space-between',
+    paddingBottom: 12,
+  },
+  note: { marginVertical: 6 },
+  placeBody: { flex: 1, minWidth: 0 },
+  placeName: {
+    color: v3.ink,
+    fontFamily: theme.font.family.bold,
+    fontSize: 16,
+    fontWeight: theme.font.weight.bold,
+    lineHeight: 23,
+  },
+  placeRow: { alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 50 },
+  pressed: { opacity: 0.72 },
+  root: { flex: 1 },
+});

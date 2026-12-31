@@ -43,50 +43,34 @@ function surfaceFrameVariantStyle(variant: SurfaceFrameVariant): StyleProp<ViewS
 const styles = StyleSheet.create({
   dark: {
     backgroundColor: theme.color.shellHighest,
-    borderColor: theme.color.shellHighest,
-    ...theme.shadow.md,
   },
   frame: {
     backgroundColor: theme.color.surface,
-    borderColor: theme.color.borderDefault,
     borderRadius: theme.radius.lg,
-    borderWidth: 1,
     gap: theme.layout.gapCard,
     maxWidth: theme.layout.cardMaxW,
     padding: theme.space[5],
     width: '100%',
-    ...theme.shadow.sm,
   },
   graphite: {
     backgroundColor: theme.color.surfaceSoft,
-    borderColor: theme.color.borderStrong,
-    ...theme.shadow.md,
   },
   ledger: {
     backgroundColor: theme.color.ledgerSurface,
-    borderColor: theme.color.borderSubtle,
   },
   memory: {
     backgroundColor: theme.color.memorySurface,
-    borderColor: theme.color.borderDefault,
   },
   hero: {
     backgroundColor: theme.color.surface,
-    borderColor: theme.color.borderDefault,
     borderRadius: theme.radius.xl,
     gap: theme.space[5],
     padding: theme.space[6],
-    ...theme.shadow.md,
   },
   receipt: {
     backgroundColor: theme.color.receiptSurface,
-    borderColor: theme.color.borderDefault,
-    borderStyle: 'dashed',
-    shadowOpacity: 0,
   },
   shelf: {
     backgroundColor: theme.color.surfaceSunken,
-    borderColor: theme.color.borderSubtle,
-    shadowOpacity: 0,
   },
 });

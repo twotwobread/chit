@@ -160,7 +160,7 @@ export default function NewOutingEventScreen() {
   const participantRows = buildEventParticipantSelectionRows(meetingMembers, participantMemberIds, currentUserId);
 
   return (
-    <ScreenBackground>
+    <ScreenBackground style={{ paddingTop: insets.top }}>
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + theme.space[8] }]}>
         <View style={styles.header}>
           <Text style={styles.eyebrow}>약속 일정</Text>

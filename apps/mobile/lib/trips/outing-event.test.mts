@@ -8,6 +8,7 @@ import {
   buildOutingDetailViewModel,
   outingCategoryOptions,
   outingCategoryLabel,
+  outingMeetSentence,
   validateOutingEventForm,
 } from './outing-event';
 
@@ -83,6 +84,14 @@ describe('outing event helpers', () => {
       ['장소', '성수 식당 · 서울 성동구'],
       ['참여자', '민수'],
     ]);
+  });
+
+  it('builds a meet-up sentence only from real place or category data', () => {
+    assert.equal(outingMeetSentence({ placeName: ' 성수 식당 ', category: 'meal' }), '성수 식당에서 만나요');
+    assert.equal(outingMeetSentence({ placeName: null, category: 'cafe' }), '카페에서 만나요');
+    assert.equal(outingMeetSentence({ placeName: '', category: 'meal' }), '식사 약속');
+    assert.equal(outingMeetSentence({ placeName: null, category: 'custom' }), '장소는 아직 정하지 않았어요');
+    assert.equal(outingMeetSentence({ placeName: undefined, category: null }), '장소는 아직 정하지 않았어요');
   });
 });
 

@@ -33,3 +33,10 @@ describe('outing events source contract', () => {
     assert.doesNotMatch(detailScreen, /TripTabBar|tripTodayPath|오늘 \/ 일정 \/ 지도 \/ 장부 \/ 정산/);
   });
 });
+
+it('keeps the loaded outing screens below the Android status bar during scrolling', () => {
+  for (const route of ['new', '[eventId]', '[eventId]/expenses']) {
+    const screen = readRepoFile(`apps/mobile/app/events/${route}.tsx`);
+    assert.match(screen, /<ScreenBackground style=\{\{ paddingTop: insets\.top \}\}>\s*<ScrollView/);
+  }
+});
