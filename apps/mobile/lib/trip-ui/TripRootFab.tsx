@@ -9,10 +9,12 @@ export function TripRootFab({
   accessibilityLabel,
   layout,
   onPress,
+  tone = 'ink',
 }: {
   accessibilityHint: string;
   accessibilityLabel: string;
   layout: TripRootFabLayout['fab'];
+  tone?: 'ink' | 'coral';
   onPress: PressableProps['onPress'];
 }) {
   return (
@@ -21,8 +23,9 @@ export function TripRootFab({
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       style={layout}
+      tone={tone}
     >
-      <Plus color={theme.color.uiAccent} size={30} strokeWidth={2.8} />
+      <Plus color={tone === 'coral' ? theme.color.onActionPrimary : theme.color.uiAccent} size={30} strokeWidth={2.8} />
     </FloatingActionButton>
   );
 }

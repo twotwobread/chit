@@ -233,7 +233,8 @@ test('Issue 399 navigation chrome adopts shared interactive primitives without r
     /<FloatingActionButton[\s\S]*accessibilityHint=\{accessibilityHint\}[\s\S]*accessibilityLabel=\{accessibilityLabel\}/,
   );
   assert.doesNotMatch(tripRootFabSource, /tone="lime"/);
-  assert.match(tripRootFabSource, /<Plus color=\{theme\.color\.uiAccent\}/);
+  assert.match(tripRootFabSource, /tone = 'ink'/);
+  assert.match(tripRootFabSource, /tone === 'coral' \? theme\.color\.onActionPrimary : theme\.color\.uiAccent/);
   assert.match(floatingActionButtonSource, /export type FloatingActionButtonTone = 'coral' \| 'ink'/);
   assert.match(floatingActionButtonSource, /tone = 'ink'/);
   assert.match(

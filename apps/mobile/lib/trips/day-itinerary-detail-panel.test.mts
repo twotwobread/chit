@@ -39,8 +39,9 @@ describe('day itinerary detail panel helpers', () => {
             accessibilityLabel: '우메다 공중정원 수정',
           },
           openMap: {
-            label: '외부 지도 열기',
-            accessibilityLabel: '우메다 공중정원 외부 지도 열기',
+            label: 'Google 지도에서 검색',
+            accessibilityLabel: '우메다 공중정원 Google 지도에서 검색, 리뷰와 사진 확인',
+            url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('우메다 공중정원 Umeda')}`,
           },
         },
         excludedActions: ['delete', 'lodging'],

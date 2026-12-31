@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { buildDayItineraryViewModel, type DayItineraryRowViewModel } from './day-itinerary';
-import { buildDayItineraryDetailMapPlace } from './day-itinerary-detail-panel';
+import { buildDayItineraryDetailMapPlace, buildDayItineraryDetailPanel } from './day-itinerary-detail-panel';
 
 const item: DayItineraryRowViewModel = {
   id: 'schedule-1',
@@ -40,6 +40,9 @@ describe('itinerary usability regressions', () => {
     });
     assert.equal(vm.status, 'success');
     if (vm.status !== 'success') return;
+    const listing = buildDayItineraryDetailPanel(vm.items[0]!).actions.openMap;
+    assert.equal(listing.label, 'Google 지도에서 장소 보기');
+    assert.equal(new URL(listing.url).searchParams.get('query_place_id'), 'google-shop');
     assert.deepEqual(buildDayItineraryDetailMapPlace(vm.items[0]!), {
       id: item.id,
       order: 1,

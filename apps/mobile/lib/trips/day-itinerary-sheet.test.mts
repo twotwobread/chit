@@ -37,13 +37,13 @@ describe('day itinerary sheet state helpers', () => {
     );
   });
 
-  it('opens the editable schedule sheet immediately when a timeline item is pressed from the idle schedule list', () => {
+  it('opens the read-only detail sheet when a timeline item is pressed from the idle schedule list', () => {
     assert.deepEqual(
       resolveDayItineraryTimelineItemPress({
         editStatus: 'idle',
         itemId: 'item-1',
       }),
-      { kind: 'openEdit', itemId: 'item-1' },
+      { kind: 'openDetail', itemId: 'item-1' },
     );
   });
 

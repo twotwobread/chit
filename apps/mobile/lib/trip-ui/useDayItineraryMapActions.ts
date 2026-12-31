@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 
 import {
@@ -9,6 +9,8 @@ import {
   type DayItineraryMapActionFeedback,
   type DayItineraryMapActionInput,
 } from '../trips/day-itinerary-map-actions';
+import { openTodayNavigationDestination, type TodayNavigationDestination } from '../trips/today-navigation';
+import type { TravelMode } from '../trips/travel-mode';
 import type { MapProvider } from '../trips/map-provider';
 
 type UseDayItineraryMapActionsOptions = {
@@ -26,19 +28,19 @@ export function useDayItineraryMapActions({
     setMapActionFeedback(null);
   }, []);
 
-  const openPlaceMap = useCallback(
-    async (item: DayItineraryMapActionInput) => {
-      discardReorder();
-      const actions = buildDayItineraryMapRowActions(item, mapProvider);
+  const openDirections = useCallback(
+    async (item: TodayNavigationDestination, travelMode?: TravelMode) => {
       clearMapActionFeedback();
-
-      try {
-        await Linking.openURL(actions.map.url);
-      } catch {
-        setMapActionFeedback(dayItineraryMapActionFailureState('map'));
-      }
+      const result = await openTodayNavigationDestination({
+        destination: item,
+        launcher: Linking,
+        platform: Platform.OS,
+        provider: mapProvider,
+        travelMode,
+      });
+      if (result.status === 'failed') setMapActionFeedback({ kind: 'error', message: result.message });
     },
-    [clearMapActionFeedback, discardReorder, mapProvider],
+    [clearMapActionFeedback, mapProvider],
   );
 
   const copyPlaceAddress = useCallback(
@@ -64,6 +66,6 @@ export function useDayItineraryMapActions({
     clearMapActionFeedback,
     copyPlaceAddress,
     mapActionFeedback,
-    openPlaceMap,
+    openDirections,
   };
 }
