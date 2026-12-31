@@ -3,12 +3,14 @@ import type {
   CreateTripExpenseRequest,
   ExpenseKind,
   ExpenseCategory,
+  PaymentMethod,
   ExpenseReceiptDraft,
   GetDayScheduleItemsResponse,
   SupportedCurrency,
   TripParticipantListItem,
 } from '@i-um/api-contract';
 
+import { isPaymentMethod } from './payment-method';
 import type { QuickExpenseManualSplitInput, QuickExpenseSplitPolicy } from './quick-expense';
 
 export type OfflineQuickExpenseStatus = 'pending' | 'syncing' | 'failed';
@@ -36,6 +38,7 @@ export type FullExpenseDraftScope = {
 
 export type FullExpenseDraft = {
   context: FullExpenseContext;
+  paymentMethod?: PaymentMethod;
   expenseKind?: ExpenseKind;
   originalReceiptId?: string | null;
   mutationId: string;
@@ -81,6 +84,7 @@ export type OfflineQuickExpenseDraft = {
   tripId: string;
   tripDayId: string;
   amountInput: string;
+  paymentMethod?: PaymentMethod;
   expenseKind: ExpenseKind;
   itemId: string | null;
   payerParticipantId: string | null;
@@ -492,6 +496,7 @@ function normalizeDraft(
     tripId,
     tripDayId,
     amountInput: value.amountInput,
+    ...(isPaymentMethod(value.paymentMethod) && { paymentMethod: value.paymentMethod }),
     expenseKind,
     itemId: value.itemId,
     payerParticipantId: value.payerParticipantId,

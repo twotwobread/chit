@@ -1,7 +1,8 @@
+import { PaymentMethodPicker } from './PaymentMethodPicker';
 import { Fragment, useState, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
-import { type ExpenseReceiptDraft, type SupportedCurrency } from '@i-um/api-contract';
+import { type PaymentMethod, type ExpenseReceiptDraft, type SupportedCurrency } from '@i-um/api-contract';
 
 import { expenseCategoryValues, getExpenseCategoryMarkerMeta, type ExpenseCategory } from './expense-category-markers';
 
@@ -138,6 +139,8 @@ export function QuickExpenseForm({
   onClearTripDay,
   onCreateReceiptPlaceCandidate,
   onSelectCurrency,
+  paymentMethod,
+  onPaymentMethodChange,
   onSelectExpenseCategory,
   onSelectItem,
   onSelectPayer,
@@ -183,6 +186,8 @@ export function QuickExpenseForm({
   onClearTripDay: () => void;
   onCreateReceiptPlaceCandidate: () => void;
   onSelectCurrency: (currency: SupportedCurrency) => void;
+  paymentMethod?: PaymentMethod;
+  onPaymentMethodChange: (value: PaymentMethod | undefined) => void;
   onSelectExpenseCategory: (expenseCategory: ExpenseCategory) => void;
   onSelectItem: (itemId: string) => void;
   onSelectPayer: (participantId: string) => void;
@@ -390,6 +395,7 @@ export function QuickExpenseForm({
         onSelectCurrency={onSelectCurrency}
       />
 
+      <PaymentMethodPicker value={paymentMethod} onChange={onPaymentMethodChange} disabled={formDisabled} />
       <ExpenseCategorySelector
         disabled={formDisabled}
         expenseCategory={expenseCategory}
@@ -520,6 +526,7 @@ export function QuickExpenseForm({
           onPress={() => setActiveSheet('schedule')}
           value={detailedSchedule.value}
         />
+        <PaymentMethodPicker value={paymentMethod} onChange={onPaymentMethodChange} disabled={formDisabled} />
         <DetailedExpenseMetaPickerRow
           categoryLabel={detailedCategoryLabel}
           currencyLabel={detailedCurrencyLabel}

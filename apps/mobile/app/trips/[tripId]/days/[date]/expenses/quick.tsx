@@ -54,6 +54,8 @@ function QuickExpenseEntry() {
     completeSavedExpense,
     createReceiptPlaceCandidate,
     errors,
+    paymentMethod,
+    setPaymentMethod,
     expenseCategory,
     expenseDateInput,
     formMessage,
@@ -225,6 +227,8 @@ function QuickExpenseEntry() {
           <QuickExpenseForm
             amountInput={amountInput}
             errors={errors}
+            paymentMethod={paymentMethod}
+            onPaymentMethodChange={setPaymentMethod}
             expenseCategory={expenseCategory}
             expenseDateInput={expenseDateInput}
             formMessage={formMessage}

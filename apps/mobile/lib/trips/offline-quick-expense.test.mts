@@ -12,6 +12,9 @@ import {
 } from './offline-quick-expense-store';
 import { syncOfflineQuickExpenses } from './offline-quick-expense-sync';
 
+import { buildCreateQuickExpenseRequest, buildCreateTripExpenseRequest } from './quick-expense';
+import { buildUpdateExpenseRequest } from './expense-edit';
+
 class MemoryStorage implements OfflineQuickExpenseKeyValueStorage {
   readonly values = new Map<string, string>();
 
@@ -765,13 +768,30 @@ test('retry after a failed index write publishes the original full expense exact
   };
   const store = createOfflineQuickExpenseStore(storage);
   const scope = { ownerUserId: 'me', tripId: 't', tripDayId: 'd', route: 'expenses' };
-  const draft = fullExpenseDraft();
-  const input = { ...scope, id: draft.mutationId, request: quickRequest(), fullEntry: { scope, draft } };
+  const draft: FullExpenseDraft = { ...fullExpenseDraft(), paymentMethod: 'pay' };
+  await store.saveFullDraft(scope, draft);
+  const input = {
+    ...scope,
+    id: draft.mutationId,
+    request: quickRequest({ paymentMethod: draft.paymentMethod }),
+    fullEntry: { scope, draft },
+  };
   await assert.rejects(store.enqueue(input));
-  await store.enqueue(input);
+  const reopened = createOfflineQuickExpenseStore(storage);
+  const restored = await reopened.loadFullDraft(scope);
+  assert.ok(restored);
+  await reopened.enqueue({
+    ...input,
+    request: quickRequest({ paymentMethod: restored.paymentMethod }),
+    fullEntry: { scope, draft: restored },
+  });
   assert.deepEqual(
-    (await store.listQueue()).map((item) => item.id),
-    [input.id],
+    (await reopened.listQueue()).map((item) => [
+      item.id,
+      item.request.paymentMethod,
+      item.fullEntry?.draft.paymentMethod,
+    ]),
+    [[input.id, 'pay', 'pay']],
   );
 });
 
@@ -838,4 +858,77 @@ test('general expense waits offline, survives session loss, supports failed edit
   );
   assert.deepEqual(attempts, [input.id, input.id, input.id]);
   assert.deepEqual(await store.listQueue(), []);
+});
+
+test('a card draft restores after restart and sends the same method on failed save and retry', async () => {
+  const storage = new MemoryStorage();
+  const scope = { ownerUserId: 'alice', tripId: 'tokyo', tripDayId: 'day' };
+  await createOfflineQuickExpenseStore(storage).saveDraft({
+    ...scope,
+    amountInput: '300',
+    expenseKind: 'regular',
+    itemId: 'item',
+    paymentMethod: 'card',
+    payerParticipantId: 'me',
+    splitMode: 'equal',
+    splitParticipantIds: ['me'],
+    memoInput: '',
+    includeInSettlement: true,
+  });
+  const store = createOfflineQuickExpenseStore(storage);
+  const draft = await store.loadDraft(scope.ownerUserId, scope.tripId, scope.tripDayId);
+  assert.ok(draft);
+  const result = buildCreateQuickExpenseRequest({
+    amountInput: draft.amountInput,
+    currency: 'JPY',
+    scheduleItemId: draft.itemId,
+    paymentMethod: draft.paymentMethod,
+    payerParticipantId: draft.payerParticipantId,
+    splitPolicy: draft.splitMode,
+    participantIds: draft.splitParticipantIds,
+    manualSplitInputs: [],
+  });
+  assert.ok(result.ok);
+  await store.enqueue({ ...scope, id: 'retry-card', request: result.request });
+  const methods = [];
+  for (const fail of [true, false]) {
+    const outcome = await syncOfflineQuickExpenses({
+      ...scope,
+      store: createOfflineQuickExpenseStore(storage),
+      createQuickExpense: async (_trip, _day, request) => {
+        methods.push(request.paymentMethod);
+        if (fail) throw apiStatusError(503);
+        return createQuickExpenseResponse(request);
+      },
+    });
+    assert.equal(fail ? outcome.pendingCount : outcome.syncedCount, 1);
+  }
+  assert.deepEqual(methods, ['card', 'card']);
+  assert.deepEqual(await store.listQueue(), []);
+});
+
+test('trip creation and editing send the selected method for equal and manual splits', () => {
+  for (const splitPolicy of ['equal', 'manual'] as const) {
+    const fields = {
+      amountInput: '100',
+      currency: 'KRW' as const,
+      splitPolicy,
+      participantIds: ['me'],
+      manualSplitInputs: [{ participantId: 'me', amountInput: '100' }],
+      payerParticipantId: 'me',
+      memoInput: '',
+      scheduleItemId: null,
+      selectedTripDayId: null,
+      expenseDate: '2026-07-23',
+      titleInput: '버스',
+    };
+    for (const build of [buildCreateTripExpenseRequest, buildUpdateExpenseRequest]) {
+      for (const paymentMethod of ['cash', 'card', 'pay', undefined] as const) {
+        const result = build({ ...fields, paymentMethod });
+        assert.ok(result.ok);
+        assert.equal(result.request.paymentMethod, paymentMethod);
+        assert.equal('paymentMethod' in result.request, paymentMethod !== undefined);
+      }
+    }
+  }
 });

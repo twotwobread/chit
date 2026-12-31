@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { type ExpenseKind, type ExpenseReceiptDraft } from '@i-um/api-contract';
+import { type PaymentMethod, type ExpenseKind, type ExpenseReceiptDraft } from '@i-um/api-contract';
 
 import {
   FormField,
@@ -21,6 +21,7 @@ import {
   settlementStatusSummaryLabel,
   type QuickExpenseSplitPolicy,
 } from '../trips/quick-expense';
+import { PaymentMethodPicker } from './PaymentMethodPicker';
 import { BottomSheet } from './BottomSheet';
 import { ReceiptCaptureScanner } from './ReceiptCaptureScanner';
 
@@ -38,6 +39,7 @@ export type QuickExpenseParticipantOption = {
 
 export type QuickExpenseDraft = {
   amountInput: string;
+  paymentMethod?: PaymentMethod;
   expenseKind: ExpenseKind;
   itemId: string | null;
   payerParticipantId: string | null;
@@ -50,6 +52,7 @@ export type QuickExpenseDraft = {
 export type QuickExpenseSubmitPayload = {
   amount: number;
   currency: 'KRW' | 'JPY' | string;
+  paymentMethod?: PaymentMethod;
   expenseKind: ExpenseKind;
   itemId: string;
   payerParticipantId: string;
@@ -120,6 +123,7 @@ export function QuickExpenseForm({
   });
   const [draft, setDraft] = useState<QuickExpenseDraft>({
     amountInput: initialDraft?.amountInput ?? '',
+    paymentMethod: initialDraft?.paymentMethod,
     expenseKind: initialDraft?.expenseKind ?? 'regular',
     itemId: defaultItemId,
     payerParticipantId: defaultPayerId,
@@ -278,6 +282,7 @@ export function QuickExpenseForm({
     onSave({
       amount: parsedAmount,
       currency,
+      paymentMethod: draft.paymentMethod,
       expenseKind: draft.expenseKind,
       itemId: draft.itemId,
       payerParticipantId: draft.payerParticipantId,
@@ -429,6 +434,12 @@ export function QuickExpenseForm({
             </View>
           )}
         </FormField>
+
+        <PaymentMethodPicker
+          disabled={submitting}
+          value={draft.paymentMethod}
+          onChange={(paymentMethod) => updateDraft({ paymentMethod })}
+        />
 
         <SummaryActionRow
           disabled={submitting}

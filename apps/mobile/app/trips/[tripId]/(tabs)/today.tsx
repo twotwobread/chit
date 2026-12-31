@@ -500,6 +500,7 @@ function quickExpenseFormInitialDraft(
     splitMode: state.draft?.splitMode,
     splitParticipantIds: state.selectedSplitParticipantIds,
     memoInput: state.draft?.memoInput,
+    paymentMethod: state.paymentMethod,
     expenseKind: state.draft?.expenseKind ?? state.expenseKind,
     includeInSettlement: state.draft?.includeInSettlement ?? state.includeInSettlement,
   };

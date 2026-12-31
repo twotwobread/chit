@@ -5,6 +5,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   type Expense,
   type ExpenseCategory,
+  type PaymentMethod,
   type GetDayScheduleItemsResponse,
   type SupportedCurrency,
   type TripParticipantListItem,
@@ -85,6 +86,7 @@ export function useExpenseEditController() {
   const [manualSplitInputs, setManualSplitInputs] = useState<QuickExpenseManualSplitInput[]>([]);
   const [includeInSettlement, setIncludeInSettlement] = useState(true);
   const [currency, setCurrency] = useState<SupportedCurrency>('KRW');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>();
   const [expenseCategory, setExpenseCategory] = useState<ExpenseCategory>('etc');
   const [errors, setErrors] = useState<ExpenseEditFormErrors>({});
   const [saving, setSaving] = useState(false);
@@ -138,6 +140,7 @@ export function useExpenseEditController() {
       setTitleInput(expense.title ?? (expense.anchorType === 'trip' ? expense.displayTitle : ''));
       setAmountInput(buildExpenseEditInitialAmountInput(expense));
       setCurrency(expense.currency);
+      setPaymentMethod(expense.paymentMethod);
       setExpenseCategory(expense.expenseCategory);
       setMemoInput(expense.memo ?? '');
       setPayerParticipantId(
@@ -192,6 +195,7 @@ export function useExpenseEditController() {
       amountInput,
       currency,
       expenseCategory,
+      paymentMethod,
       splitPolicy,
       payerParticipantId,
       memoInput,
@@ -234,6 +238,7 @@ export function useExpenseEditController() {
     currency,
     date,
     deleting,
+    paymentMethod,
     expenseCategory,
     expenseId,
     handleAuthError,
@@ -373,6 +378,8 @@ export function useExpenseEditController() {
 
   return {
     amountInput,
+    paymentMethod,
+    setPaymentMethod,
     confirmDelete,
     deleting,
     errors,

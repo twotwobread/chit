@@ -1,6 +1,7 @@
 import type {
   Expense,
   ExpenseCategory,
+  PaymentMethod,
   GetDayScheduleItemsResponse,
   ScheduleItem,
   SupportedCurrency,
@@ -191,6 +192,7 @@ export function buildUpdateExpenseRequest({
   amountInput,
   currency,
   expenseCategory,
+  paymentMethod,
   splitPolicy,
   participantIds,
   manualSplitInputs,
@@ -204,6 +206,7 @@ export function buildUpdateExpenseRequest({
   amountInput: string;
   currency: SupportedCurrency;
   expenseCategory?: ExpenseCategory;
+  paymentMethod?: PaymentMethod;
   splitPolicy: QuickExpenseSplitPolicy;
   participantIds: string[];
   manualSplitInputs: QuickExpenseManualSplitInput[];
@@ -251,6 +254,7 @@ export function buildUpdateExpenseRequest({
       request: {
         amountMinor: parsedAmount.amountMinor,
         currency,
+        ...(paymentMethod ? { paymentMethod } : {}),
         ...(expenseCategory ? { expenseCategory } : {}),
         payerParticipantId,
         splitPolicy,
@@ -276,6 +280,7 @@ export function buildUpdateExpenseRequest({
     request: {
       amountMinor: parsedAmount.amountMinor,
       currency,
+      ...(paymentMethod ? { paymentMethod } : {}),
       ...(expenseCategory ? { expenseCategory } : {}),
       payerParticipantId,
       splitPolicy,
