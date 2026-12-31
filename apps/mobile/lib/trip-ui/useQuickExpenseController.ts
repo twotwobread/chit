@@ -1,4 +1,5 @@
 import { loadQuickExpensePreset, saveQuickExpensePreset } from '../trips/quick-expense-preset';
+import { usesTripExpenseEndpoint } from '../trips/expense-place';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
@@ -340,7 +341,7 @@ export function useQuickExpenseController() {
           context,
           mutationId: newOfflineQuickExpenseClientMutationId(),
           titleInput: '',
-          expenseDateInput: localDateString(),
+          expenseDateInput: usesTripExpenseMode ? localDateString() : itinerary.day.date,
           amountInput: '',
           memoInput: '',
           selectedItemId,
@@ -494,7 +495,6 @@ export function useQuickExpenseController() {
     }
     originalFields.current.originalReceiptId = null;
     setReceiptDraft(draft);
-    setSelectedTripPlaceId(null);
     setReceiptMessage(null);
     setFormMessage(null);
     applyReceiptDraft(draft, state);
@@ -506,7 +506,6 @@ export function useQuickExpenseController() {
     }
     const draft = receiptDraft;
     setReceiptDraft(null);
-    setSelectedTripPlaceId(null);
     setReceiptMessage(null);
     setReceiptBusy(true);
     try {
@@ -608,7 +607,7 @@ export function useQuickExpenseController() {
       includeInSettlement,
       receiptDraftId: receiptDraft?.id ?? originalFields.current.originalReceiptId ?? null,
     };
-    const isTrip = state.mode === 'settlement';
+    const isTrip = usesTripExpenseEndpoint(state.mode, selectedItemId, selectedTripPlaceId);
     const validation = isTrip
       ? buildCreateTripExpenseRequest({ ...common, titleInput, expenseDate: expenseDateInput, selectedTripDayId })
       : buildCreateQuickExpenseRequest({ ...common, clientMutationId: fullDraft.mutationId });
@@ -704,7 +703,8 @@ export function useQuickExpenseController() {
           selectedSplitParticipantIds,
           selectedTripDayId,
           selectedTripPlaceId,
-          shouldChooseItem: state.shouldChooseItem || (selectedItemId === null && selectedTripPlaceId === null),
+          allowTitleOnly: true,
+          shouldChooseItem: false,
         })
       : null;
 
@@ -736,6 +736,12 @@ export function useQuickExpenseController() {
     saving,
     selectCurrency,
     setPaymentMethod,
+    selectTripPlace: (id: string | null) => {
+      setSelectedTripPlaceId(id);
+      setSelectedItemId(null);
+      setErrors(current => ({ ...current, item: undefined }));
+      setFormMessage(null);
+    },
     selectExpenseCategory,
     selectItem,
     selectPayer,

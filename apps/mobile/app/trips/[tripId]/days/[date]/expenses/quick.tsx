@@ -30,6 +30,7 @@ import { useQuickExpenseController } from '../../../../../../lib/trip-ui/useQuic
 
 import { V3Button } from '../../../../../../lib/trip-ui/SecondaryScreenRows';
 import { TripExpenseWriteGate } from '../../../../../../lib/trip-ui/TripExpenseWriteGate';
+import { ExpensePlacePicker } from '../../../../../../lib/trip-ui/ExpensePlacePicker';
 
 export default function QuickExpenseScreen() {
   const { tripId, date, walletKind } = useLocalSearchParams<{ tripId: string; date: string; walletKind?: string }>();
@@ -73,6 +74,7 @@ function QuickExpenseEntry() {
     savedSummary,
     saving,
     selectCurrency,
+    selectTripPlace,
     selectExpenseCategory,
     selectItem,
     selectPayer,
@@ -225,6 +227,19 @@ function QuickExpenseEntry() {
 
         {state.status === 'success' && !savedSummary && !localStatus && viewModel ? (
           <QuickExpenseForm
+            placePicker={
+              <ExpensePlacePicker
+                key={JSON.stringify([tripId, receiptDraft?.id, viewModel.selectedTripDayId])}
+                tripId={tripId ?? ''}
+                dayId={viewModel.selectedTripDayId ?? state.itinerary.day.id}
+                name={receiptDraft?.extraction.placeCandidateName?.trim() || receiptDraft?.extraction.merchantName || ''}
+                address={receiptDraft?.extraction.placeCandidateAddress?.trim() || receiptDraft?.extraction.merchantAddress || ''}
+                hasSchedule={Boolean(selectedItemId)}
+                selectedId={selectedTripPlaceId}
+                disabled={saving || receiptBusy || receiptPlaceBusy}
+                onSelect={selectTripPlace}
+              />
+            }
             amountInput={amountInput}
             errors={errors}
             paymentMethod={paymentMethod}

@@ -1,4 +1,5 @@
 import { PaymentMethodPicker } from './PaymentMethodPicker';
+import { usesTripExpenseEndpoint } from '../trips/expense-place';
 import { Fragment, useState, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
@@ -93,7 +94,7 @@ export function buildQuickExpenseFormSubmitState({
     selectedSplitParticipantIds.includes(input.participantId),
   );
   const validation =
-    mode === 'settlement'
+    usesTripExpenseEndpoint(mode, selectedItemId, selectedTripPlaceId)
       ? buildCreateTripExpenseRequest({
           titleInput,
           expenseDate: expenseDateInput,
@@ -127,6 +128,7 @@ export function buildQuickExpenseFormSubmitState({
 }
 
 export function QuickExpenseForm({
+  placePicker,
   amountInput,
   errors,
   expenseCategory,
@@ -175,6 +177,7 @@ export function QuickExpenseForm({
   tripName,
   viewModel,
 }: {
+  placePicker: React.ReactNode;
   amountInput: string;
   errors: QuickExpenseFormErrors;
   expenseCategory: ExpenseCategory;
@@ -292,8 +295,8 @@ export function QuickExpenseForm({
     setEntryMode('manual');
   };
   const entryChoice = buildQuickExpenseEntryChoiceViewModel({ hasTripId: Boolean(tripId) });
-  const receiptPlaceCandidateName = receiptDraft?.extraction.placeCandidateName?.trim() || null;
-  const receiptPlaceCandidateAddress = receiptDraft?.extraction.placeCandidateAddress?.trim() || null;
+  const receiptPlaceCandidateName = receiptDraft?.extraction.placeCandidateName?.trim() || receiptDraft?.extraction.merchantName?.trim();
+  const receiptPlaceCandidateAddress = receiptDraft?.extraction.placeCandidateAddress?.trim() || receiptDraft?.extraction.merchantAddress?.trim();
   const receiptPlaceCandidateWarnings = receiptDraft?.extraction.placeCandidateWarnings ?? [];
   const showReceiptPlaceCandidate = Boolean(receiptPlaceCandidateName && receiptPlaceCandidateAddress);
   const formDisabled = saving || Boolean(viewModel.emptyMessage);
@@ -353,6 +356,10 @@ export function QuickExpenseForm({
 
       {viewModel.helper ? <Text style={styles.helper}>{viewModel.helper}</Text> : null}
 
+      {!selectedItemId && !selectedTripPlaceId ? (
+        <TextInputField disabled={saving} errorText={errors.title} label="지출명" onChangeText={onUpdateTitle}
+          placeholder="예: 택시비" value={titleInput} />
+      ) : null}
       <ExpenseFormScheduleSelector
         dayLabel="일차 선택"
         dayOptions={viewModel.dayOptions}
@@ -402,6 +409,7 @@ export function QuickExpenseForm({
         onSelectExpenseCategory={onSelectExpenseCategory}
       />
 
+      {placePicker}
       {renderReceiptSection()}
 
       <ExpenseFormSummaryActionRow
@@ -562,13 +570,13 @@ export function QuickExpenseForm({
             <Text style={styles.label}>영수증 장소 후보</Text>
             <Text style={styles.helper}>{receiptPlaceCandidateName}</Text>
             <Text style={styles.helper}>{receiptPlaceCandidateAddress}</Text>
-            <Text style={styles.helper}>확인하면 여행 장소로만 등록하고 일정에는 추가하지 않아요.</Text>
+            <Text style={styles.helper}>같은 장소가 있으면 여행 장소 연결에서 선택해주세요. 새 여행 장소로 등록해도 일정에는 추가하지 않아요.</Text>
             {receiptPlaceCandidateWarnings[0] ? (
               <Text style={styles.helper}>{receiptPlaceCandidateWarnings[0]}</Text>
             ) : null}
             <SecondaryButton
               disabled={formDisabled || receiptPlaceBusy || Boolean(selectedTripPlaceId)}
-              label={selectedTripPlaceId ? '장소로 등록됨' : receiptPlaceBusy ? '장소 등록 중...' : '여행 장소로 등록'}
+              label={selectedTripPlaceId ? '장소 연결됨' : receiptPlaceBusy ? '장소 등록 중...' : '새 여행 장소로 등록하고 연결'}
               onPress={onCreateReceiptPlaceCandidate}
             />
           </View>
@@ -607,6 +615,8 @@ export function QuickExpenseForm({
   const renderDetailedManualForm = () => (
     <View style={styles.detailedFormSurface}>
       {renderDetailedExpenseReview()}
+      {placePicker}
+      {receiptDraft ? renderReceiptSection() : null}
       {formMessage ? <Text style={styles.errorMessage}>{formMessage}</Text> : null}
       {showActions ? <View style={styles.detailedActionCard}>{renderFormActions()}</View> : null}
     </View>
