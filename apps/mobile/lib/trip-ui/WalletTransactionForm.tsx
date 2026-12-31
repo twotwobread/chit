@@ -1,8 +1,9 @@
+import { submitWalletWrite } from '../trips/wallet-persistence';
 import { useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import type { SupportedCurrency, WalletTransaction } from '@i-um/api-contract';
 import { apiErrorStatus } from '../auth/errors';
-import { createWalletTransaction, walletWriteUncertain } from '../trips/wallet-api';
+import { walletWriteUncertain } from '../trips/wallet-api';
 import {
   buildTransaction,
   walletActionLabels,
@@ -18,6 +19,7 @@ export function WalletTransactionForm({
   action,
   currency,
   tripId,
+  userId,
   onDone,
   onCancel,
   onBusy,
@@ -25,6 +27,7 @@ export function WalletTransactionForm({
   action: WalletAction;
   currency: SupportedCurrency;
   tripId: string;
+  userId: string;
   onDone: () => void;
   onCancel: () => void;
   onBusy: (busy: boolean) => void;
@@ -53,7 +56,14 @@ export function WalletTransactionForm({
     setSaving(true);
     onBusy(true);
     try {
-      if (await guard.send(body, (request) => createWalletTransaction(tripId, request), walletWriteUncertain)) onDone();
+      if (
+        await guard.send(
+          body,
+          (request) => submitWalletWrite(userId, tripId, { type: 'transaction', body: request }),
+          walletWriteUncertain,
+        )
+      )
+        onDone();
     } catch (error) {
       setMessage(
         guard.pending

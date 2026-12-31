@@ -40,6 +40,10 @@ func TestTripLedgerCloseSerializesWithExpenseWrite(t *testing.T) {
 	exec(`insert into event_participants(event_id,user_id,role,display_name) values($1,$2,'owner','A'),($1,$3,'member','B')`, eid, owner, member)
 	exec(`insert into expenses(id,trip_id,anchor_type,expense_date,amount_minor,currency,payer_participant_id,payer_display_name,created_by) values($1,$2,'trip',current_date,700,'JPY',$3,'B',$4)`, xid, tid, mp, member)
 	exec(`insert into expense_splits(expense_id,participant_id,participant_display_name,amount_minor,split_order) values($1,$2,'A',700,1)`, xid, op)
+	deposit := trip.WalletTransaction{Kind: "deposit", WalletSource: "fund", Currency: "JPY", AmountMinor: 100, RequestID: "before-close"}
+	if err := s.ApplyWalletTransaction(ctx, member, tid, deposit); err != nil {
+		t.Fatal(err)
+	}
 	p, err := s.EventClosure(ctx, owner, eid, nil)
 	if err != nil || len(p.Transfers) != 1 || p.Transfers[0].Sender != "A" || p.Transfers[0].Receiver != "B" {
 		t.Fatalf("%+v %v", p, err)
@@ -75,6 +79,18 @@ func TestTripLedgerCloseSerializesWithExpenseWrite(t *testing.T) {
 	}
 	if _, err = s.DeleteTripByID(ctx, tid); !lockedError(err) {
 		t.Fatalf("deleted trip: %v", err)
+	}
+	// After close a replay is still safe, while new wallet writes must roll back.
+	if err := s.ApplyWalletTransaction(ctx, member, tid, deposit); err != nil {
+		t.Fatal(err)
+	}
+	deposit.RequestID = "after-close"
+	if err := s.ApplyWalletTransaction(ctx, member, tid, deposit); !lockedError(err) {
+		t.Fatalf("closed wallet: %v", err)
+	}
+	balances, err := s.WalletBalances(ctx, owner, tid)
+	if err != nil || len(balances) != 1 || balances[0].FundMinor != 100 {
+		t.Fatalf("closed balances %+v %v", balances, err)
 	}
 	r, err := s.PersonalRequests(ctx, owner)
 	if err != nil || len(r) != 1 || !r[0].Sending || r[0].Counterpart != "B" || r[0].Currency != "JPY" {

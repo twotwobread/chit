@@ -1,3 +1,7 @@
+import { pendingWalletWrite, submitWalletWrite } from '../trips/wallet-persistence';
+import { type WalletWrite } from '../trips/wallet-recovery';
+import { walletWriteUncertain } from '../trips/wallet-api';
+import { formatMoney } from '../trips/quick-expense';
 import { useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
@@ -20,7 +24,13 @@ import { WalletTransactionForm } from './WalletTransactionForm';
 type WalletState =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'ready'; balances: WalletBalance[]; userId: string; detail: GetTripDetailResponse };
+  | {
+      status: 'ready';
+      pending: WalletWrite | null;
+      balances: WalletBalance[];
+      userId: string;
+      detail: GetTripDetailResponse;
+    };
 
 export function TripWalletSheet({ tripId, onClose }: { tripId: string; onClose: () => void }) {
   const [state, setState] = useState<WalletState>({ status: 'loading' });
@@ -35,14 +45,16 @@ export function TripWalletSheet({ tripId, onClose }: { tripId: string; onClose: 
   useEffect(() => {
     let active = true;
     void Promise.all([getTripWallet(tripId), listTripParticipants(tripId), getTripDetail(tripId)])
-      .then(([wallet, members, detail]) => {
+      .then(async ([wallet, members, detail]) => {
         if (!active) return;
         const self = members.participants.find((p) => p.participantId === members.currentUserParticipantId);
         if (!self) {
           setState({ status: 'error' });
           return;
         }
-        setState({ status: 'ready', balances: wallet.balances, userId: self.userId, detail });
+        const pending = await pendingWalletWrite(self.userId, tripId);
+        if (!active) return;
+        setState({ status: 'ready', pending, balances: wallet.balances, userId: self.userId, detail });
       })
       .catch(() => {
         if (active) setState({ status: 'error' });
@@ -62,8 +74,27 @@ export function TripWalletSheet({ tripId, onClose }: { tripId: string; onClose: 
     state.status === 'ready' && state.userId === detail?.trip.createdBy,
     !!detail?.trip.ledgerClosed,
   );
+  const [retrying, setRetrying] = useState(false);
+  async function recover() {
+    if (state.status !== 'ready' || !state.pending || busy.current) return;
+    busy.current = true;
+    setRetrying(true);
+    try {
+      await submitWalletWrite(state.userId, tripId, state.pending);
+      refresh('저장 요청을 확인했어요.');
+    } catch (error) {
+      refresh(
+        walletWriteUncertain(error)
+          ? '아직 응답을 받지 못했어요. 연결을 확인해주세요.'
+          : '반영하지 못했어요. 장부와 권한을 확인해주세요.',
+      );
+    } finally {
+      busy.current = false;
+      setRetrying(false);
+    }
+  }
   function record(kind: 'regular' | 'public_fund') {
-    if (!day || !actions.length) return;
+    if (!day || !actions.length || state.status !== 'ready' || state.pending) return;
     onClose();
     router.push({
       pathname: '/trips/[tripId]/days/[date]/expenses/quick',
@@ -95,7 +126,25 @@ export function TripWalletSheet({ tripId, onClose }: { tripId: string; onClose: 
           <>
             {page === 'balance' ? (
               <>
-                <V3Title>어떤 돈으로 썼나요?</V3Title>
+                {state.pending ? (
+                  <>
+                    <V3Title>저장 확인이 필요해요</V3Title>
+                    <Text style={v3Text.note}>
+                      {state.pending.type === 'expense'
+                        ? '지출'
+                        : {
+                            transfer: '공금 이체',
+                            adjust: '공금 조정',
+                            deposit: state.pending.body.walletSource === 'fund' ? '공금 입금' : '내 현금 입금',
+                          }[state.pending.body.kind]}{' '}
+                      · {formatMoney(state.pending.body.amountMinor, state.pending.body.currency ?? state.detail.trip.defaultCurrency)}
+                    </Text>
+                    <Text style={v3Text.caption}>이미 반영됐다면 같은 금액이 다시 기록되지 않아요.</Text>
+                    <V3Button label="같은 요청 다시 시도" loading={retrying} onPress={() => void recover()} />
+                  </>
+                ) : (
+                  <V3Title>어떤 돈으로 썼나요?</V3Title>
+                )}
                 <WalletChoices
                   label="잔액 통화"
                   options={WALLET_CURRENCY_OPTIONS}
@@ -123,15 +172,15 @@ export function TripWalletSheet({ tripId, onClose }: { tripId: string; onClose: 
                           <Icon color={iconTileColor(option.tone)} size={V3_ICON_SIZE} />
                         </IconTile>
                       }
-                      disabled={!day || !actions.length}
+                      disabled={!day || !actions.length || !!state.pending}
                       onPress={() => record(option.kind)}
                       trailing={
-                        day && actions.length ? <ChevronRight color={theme.color.v3.chevron} size={17} /> : undefined
+                        day && actions.length && !state.pending ? <ChevronRight color={theme.color.v3.chevron} size={17} /> : undefined
                       }
                     />
                   );
                 })}
-                {actions.length ? (
+                {actions.length && !state.pending ? (
                   <V3Button label="입금·이체 관리" onPress={() => setPage('manage')} tone="pale" />
                 ) : null}
               </>
@@ -146,6 +195,7 @@ export function TripWalletSheet({ tripId, onClose }: { tripId: string; onClose: 
               </>
             ) : actions.includes(page) ? (
               <WalletTransactionForm
+                userId={state.userId}
                 action={page}
                 currency={currency}
                 tripId={tripId}

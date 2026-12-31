@@ -129,6 +129,11 @@ func TestWalletLedgerIntegration(t *testing.T) {
 		t.Fatal("linked expense must be cash")
 	}
 	balances(owner, 0, -5)
+	// Changing the settlement flag must not make the cash expense count twice.
+	include := true
+	_, err = api.UpdateTripExpense(ctx, member, id, spent.Expense.ID, trip.UpdateExpenseInput{Title: &title, AmountMinor: 30, PayerParticipantID: mp, SplitPolicy: "equal", ParticipantIDs: []string{mp, op}, IncludeInSettlement: &include})
+	check(err)
+	balances(owner, 0, -5)
 	balances(member, -20, -5)
 	in.AmountMinor++
 	if _, err := api.CreateTripExpense(ctx, member, id, in); !errors.Is(err, trip.ErrConflict) {

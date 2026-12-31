@@ -1,3 +1,4 @@
+import { submitWalletWrite } from '../trips/wallet-persistence';
 import { useEffect, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -32,7 +33,7 @@ import {
 import { getTripDayItinerary } from '../trips/itinerary-api';
 import { listTripParticipants } from '../trips/trip-api';
 import { formatAmountInput, resolveTodayQuickExpenseInitialItemId } from '../trips/quick-expense';
-import { cancelExpenseReceiptDraft, createTripExpense } from '../trips/expense-api';
+import { cancelExpenseReceiptDraft } from '../trips/expense-api';
 import { buildWalletCapture, type WalletKind } from '../trips/wallet-capture';
 import { useTripShellState } from '../trips/trip-shell-context';
 import { localDateString } from '../trips/status';
@@ -53,6 +54,7 @@ type Context = {
   place: string;
   placeType: TripPlaceType;
   places: TripPlaceSummary[];
+  userId: string;
   members: string[];
   payer: string | null;
 };
@@ -108,7 +110,10 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
         if (!active) return;
         const itemId = resolveTodayQuickExpenseInitialItemId(itinerary.scheduleItems);
         const item = itinerary.scheduleItems.find((i) => i.id === itemId);
+        const self = members.participants.find((p) => p.participantId === members.currentUserParticipantId);
+        if (!self) throw new Error('Missing participant');
         setContext({
+          userId: self.userId,
           itemId,
           place: item?.place.name ?? '장소 미지정',
           placeType: item?.place.placeType ?? 'etc',
@@ -139,7 +144,7 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
       : buildWalletCapture({
           kind,
           paymentMethod: methods[method],
-          requestId: submission.pending?.requestId ?? walletRequestId(),
+          requestId: walletRequestId(),
           amount,
           currency,
           receipt,
@@ -157,7 +162,11 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
     setSaving(true);
     setError('');
     try {
-      await submission.send(result.request, (body) => createTripExpense(tripId, body), walletWriteUncertain);
+      await submission.send(
+        result.request,
+        (body) => submitWalletWrite(context.userId, tripId, { type: 'expense', body }),
+        walletWriteUncertain,
+      );
       if (mounted.current) back();
     } catch (e) {
       if (mounted.current) {
