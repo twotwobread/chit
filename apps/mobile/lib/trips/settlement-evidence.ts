@@ -35,9 +35,10 @@ export function selectSettlementEvidence(rows: SettlementEvidence[], participant
 
 export function excludedExpenseKind(expense: DayExpenseListItem) {
   if (expense.expenseKind === 'public_fund') return '공금 지출';
+  return isPersonalExpense(expense) ? '개인 지출' : '현장 정산 완료';
+}
+
+export function isPersonalExpense(expense: DayExpenseListItem) {
   const id = expense.payer.participantId;
-  if (id !== null && expense.splits.length > 0 && expense.splits.every((s) => s.participant.participantId === id)) {
-    return '개인 지출';
-  }
-  return '현장 정산 완료';
+  return id !== null && expense.splits.length > 0 && expense.splits.every((s) => s.participant.participantId === id);
 }

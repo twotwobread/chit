@@ -240,3 +240,19 @@ test('builds category browser filtering selected category', () => {
     [['food-a', '식당', '1일차']],
   );
 });
+
+test('keeps the report entry reachable when the ledger contains an undated expense', () => {
+  const dashboard = buildExpenseDashboardViewModel({
+    tripId: 'trip-a',
+    days: [tripDay()],
+    response: response({ tripExpenses: [expense({ id: 'dated' }), expense({ id: 'undated', expenseDate: null! })] }),
+  });
+  assert.equal(dashboard.status, 'success');
+  assert.deepEqual(
+    dashboard.recentRows.map((row) => [row.id, row.dateLabel]),
+    [
+      ['dated', '07.10'],
+      ['undated', '결제일 미입력'],
+    ],
+  );
+});

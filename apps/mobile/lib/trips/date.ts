@@ -19,6 +19,11 @@ export function isValidDate(value: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+// The server serializes a missing date as Go's zero date on older records.
+export function recordedExpenseDate(value: string | null | undefined): string | null {
+  return value && value !== '0001-01-01' && isValidDate(value) ? value : null;
+}
+
 export function dateFromString(value: string): Date {
   const [year, month, day] = value.split('-').map(Number);
   return new Date(year, month - 1, day || 1);

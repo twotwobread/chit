@@ -5,6 +5,7 @@ import type { DayExpenseListItem, ListTripExpensesResponse, SupportedCurrency, T
 import { type ExpenseCategory, getExpenseCategoryMarkerMeta } from '../trip-ui/expense-category-markers';
 
 import { buildExpenseEditRoute, buildTripExpenseEditRoute } from './day-expenses';
+import { recordedExpenseDate } from './date';
 import { formatTripDayDate, formatTripDayLabel } from './days';
 import { formatMoney } from './quick-expense';
 
@@ -431,6 +432,7 @@ function buildRows(entries: FlattenedExpense[], tripId: string): ExpenseBrowserR
       entry.contextId === tripExpenseBucketId || !entry.tripDayId
         ? buildTripExpenseEditRoute(tripId, expense.id)
         : buildExpenseEditRoute(tripId, entry.tripDayId, expense.id);
+    const recordedDate = recordedExpenseDate(expense.expenseDate);
     const detailParts = [entry.contextLabel, categoryMeta.label, payerLabel, splitLabel, settlementLabel].filter(
       (part): part is string => Boolean(part),
     );
@@ -441,7 +443,7 @@ function buildRows(entries: FlattenedExpense[], tripId: string): ExpenseBrowserR
       amountLabel,
       currency: expense.currency,
       contextLabel: entry.contextLabel,
-      dateLabel: formatTripDayDate(expense.expenseDate).slice(5),
+      dateLabel: recordedDate ? formatTripDayDate(recordedDate).slice(5) : '결제일 미입력',
       payerLabel,
       splitLabel,
       category: expense.expenseCategory,
@@ -485,7 +487,7 @@ function compareCurrencyEntries(
 }
 
 function compareEntriesByDateDesc(left: FlattenedExpense, right: FlattenedExpense): number {
-  const dateDiff = right.expense.expenseDate.localeCompare(left.expense.expenseDate);
+  const dateDiff = (right.expense.expenseDate ?? '').localeCompare(left.expense.expenseDate ?? '');
   if (dateDiff !== 0) {
     return dateDiff;
   }
