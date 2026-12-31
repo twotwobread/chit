@@ -3993,7 +3993,7 @@ paths:
     post:
       operationId: createRoutePreview
       summary: Create an in-app route preview for a trip day schedule item
-      description: Returns a lightweight current-location-to-next-place route preview for the selected first pending schedule item. Detailed navigation remains delegated to Google Maps.
+      description: Returns a preview to the first pending item from the current location, or between same-day places when originScheduleItemId is supplied.
       tags:
         - Trips
       security:
@@ -6758,6 +6758,9 @@ components:
       properties:
         origin:
           $ref: '#/components/schemas/GeoPoint'
+        originScheduleItemId:
+          type: string
+          description: Same-day source schedule item. Its stored coordinates must match origin.
         mode:
           $ref: '#/components/schemas/RoutePreviewMode'
           default: transit

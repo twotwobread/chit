@@ -1,3 +1,4 @@
+import type { LegLoader } from '../trips/itinerary-leg';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, findNodeHandle, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ArrowRight, Plus, Trash2 } from 'lucide-react-native';
@@ -71,7 +72,14 @@ import { V3Button, V3Card, v3ButtonColor } from './SecondaryScreenRows';
 import { V3TextAction } from './V3Flat';
 import { itineraryWalletColors } from '../design/itinerary-wallet-colors';
 
+import type { TripDefaultTravelMode } from '@i-um/api-contract';
+import { useItineraryLegLabels } from './useItineraryLegLabels';
+
 export function DayItineraryContent({
+  legLoader,
+  tripId,
+  day,
+  travelMode = 'transit',
   addPlaceDisabled,
   onAddPlace,
   renderScrollBody,
@@ -117,6 +125,10 @@ export function DayItineraryContent({
   sharedUpdateReloadDisabled,
   viewModel,
 }: {
+  legLoader: LegLoader;
+  tripId?: string;
+  day?: string;
+  travelMode?: TripDefaultTravelMode;
   addPlaceDisabled: boolean;
   onAddPlace: () => void;
   renderScrollBody: (body: ReactNode) => ReactNode;
@@ -195,6 +207,14 @@ export function DayItineraryContent({
   const timelineItems = pendingOrderIds
     ? orderTimelineItems(serverTimelineItems, pendingOrderIds)
     : serverTimelineItems;
+  const legLabels = useItineraryLegLabels(
+    legLoader,
+    tripId,
+    day,
+    travelMode,
+    viewModel,
+    isReorderMode || !!pendingOrderIds,
+  );
   const isToday = viewModel.formattedDate === localDateString().replace(/-/g, '.');
   const addPlaceButton = isReorderMode ? null : (
     <V3Button
@@ -540,6 +560,8 @@ export function DayItineraryContent({
           ) : (
             <V3Card style={v3Styles.pathCard}>
               <ItineraryTimeline
+                legLabels={legLabels}
+                hideLegLabels={!!pendingOrderIds}
                 getItemAccessibilityLabel={(timelineItem) => {
                   const item = itineraryItemsById.get(timelineItem.id);
                   return item ? buildDayItineraryPlaceAccessibilityLabel(item) : timelineItem.name;

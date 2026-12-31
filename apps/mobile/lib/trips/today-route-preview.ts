@@ -290,7 +290,7 @@ function isTravelMode(mode: unknown): mode is TravelMode {
   return typeof mode === 'string' && travelModes.includes(mode as TravelMode);
 }
 
-function formatDuration(seconds: number): string {
+export function formatDuration(seconds: number): string {
   const minutes = Math.max(0, Math.round(seconds / 60));
   if (minutes < 60) {
     return `약 ${minutes}분`;
@@ -300,7 +300,7 @@ function formatDuration(seconds: number): string {
   return rest === 0 ? `약 ${hours}시간` : `약 ${hours}시간 ${rest}분`;
 }
 
-function formatDistance(meters: number): string {
+export function formatDistance(meters: number): string {
   if (meters < 1000) {
     return `${Math.max(0, Math.round(meters))}m`;
   }

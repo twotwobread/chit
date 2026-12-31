@@ -1,3 +1,4 @@
+import type { LegLoader } from '../trips/itinerary-leg';
 import { useRef, useState, type ReactNode } from 'react';
 
 import type { TripDay, TripDefaultTravelMode, TripDestination } from '@i-um/api-contract';
@@ -13,6 +14,7 @@ import { useDayItineraryEditorController } from './useDayItineraryEditorControll
 import { IconTile, iconTileColor, V3_ICON_SIZE } from './SecondaryScreenRows';
 
 export type DayItineraryEditorProps = {
+  legLoader: LegLoader;
   tripId?: string;
   date?: string;
   initialAction?: string;
@@ -28,6 +30,7 @@ export type DayItineraryEditorProps = {
 };
 
 export function DayItineraryEditor({
+  legLoader,
   tripId,
   date,
   initialAction,
@@ -135,6 +138,10 @@ export function DayItineraryEditor({
         {state.status === 'success' ? (
           <>
             <DayItineraryContent
+              legLoader={legLoader}
+              tripId={tripId}
+              day={date}
+              travelMode={defaultTravelMode}
               renderScrollBody={(body) => (
                 <View
                   ref={viewportRef}
