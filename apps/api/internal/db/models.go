@@ -61,6 +61,7 @@ type Event struct {
 	CreatedBy       pgtype.UUID
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
+	LedgerClosedAt  pgtype.Timestamptz
 }
 
 type EventParticipant struct {
@@ -197,12 +198,13 @@ type FlightPersonalDetail struct {
 }
 
 type Meeting struct {
-	ID         pgtype.UUID
-	Name       string
-	Visibility string
-	CreatedBy  pgtype.UUID
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
+	ID          pgtype.UUID
+	Name        string
+	Description string
+	Visibility  string
+	CreatedBy   pgtype.UUID
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
 }
 
 type MeetingInvite struct {
@@ -274,6 +276,18 @@ type ScheduleItem struct {
 	DeletedAt   pgtype.Timestamptz
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
+}
+
+type SettlementRequest struct {
+	ID           pgtype.UUID
+	EventID      pgtype.UUID
+	SenderID     pgtype.UUID
+	ReceiverID   pgtype.UUID
+	SenderName   string
+	ReceiverName string
+	Currency     string
+	AmountMinor  int64
+	CreatedAt    pgtype.Timestamptz
 }
 
 type StorageObjectDeletionJob struct {

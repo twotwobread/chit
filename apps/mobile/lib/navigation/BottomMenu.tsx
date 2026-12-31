@@ -1,65 +1,71 @@
+import { useEffect, useRef } from 'react';
+import { TabDock } from './TabDock';
 import { router } from 'expo-router';
-import { House, UserRound } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { TabButton, theme } from '../design';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { theme } from '../design';
 import { markExplicitHomeIntent } from '../trips/home-intent';
-import { BOTTOM_MENU_TABS, type BottomMenuIcon, type BottomMenuTab } from './bottom-menu-tabs';
+import { BOTTOM_MENU_TABS, type BottomMenuTab } from './bottom-menu-tabs';
 
-type BottomMenuProps = {
-  selected: BottomMenuTab;
-};
-
-const ICONS: Record<BottomMenuIcon, typeof House> = {
-  house: House,
-  'user-round': UserRound,
-};
-
-export function BottomMenu({ selected }: BottomMenuProps) {
-  const insets = useSafeAreaInsets();
-
+function DockIcon({ home, ledger, focused }: { home: boolean; ledger: boolean; focused: boolean }) {
+  const ink = theme.color.shellHighest,
+    fill = focused ? ink : 'none',
+    detail = focused ? theme.color.surface : ink;
   return (
-    <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, theme.space[3]) }]}>
-      {BOTTOM_MENU_TABS.map((tab) => {
-        const focused = selected === tab.id;
-        const Icon = ICONS[tab.icon];
-
-        return (
-          <TabButton
-            accessibilityLabel={tab.label}
-            accessibilityRole="button"
-            icon={({ color, size, strokeWidth }) => <Icon color={color} size={size} strokeWidth={strokeWidth} />}
-            key={tab.id}
-            label={tab.label}
-            onPress={() => {
-              if (focused) {
-                return;
-              }
-              if (tab.id === 'home') {
-                markExplicitHomeIntent();
-                router.replace('/');
-                return;
-              }
-              router.replace('/mypage');
-            }}
-            selected={focused}
+    <Svg
+      width={24}
+      height={24}
+      viewBox="0 0 28 28"
+      stroke={ink}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      accessible={false}
+    >
+      {ledger ? (
+        <>
+          <Path fill={fill} d="M6 3h16v22l-4-2-4 2-4-2-4 2z" />
+          <Path stroke={detail} d="M10 9h8m-8 5h6" />
+        </>
+      ) : home ? (
+        <>
+          <Path
+            fill={fill}
+            d="M4 13q0-2 2-3.7l5.2-4.6q2.8-2.4 5.6 0L22 9.3q2 1.7 2 4v7q0 3.6-3.5 3.6h-13Q4 23.9 4 20.3z"
           />
-        );
-      })}
-    </View>
+          <Path fill="none" stroke={detail} d="M11 23v-5q0-3 3-3t3 3v5" />
+        </>
+      ) : (
+        <>
+          <Path fill={fill} d="M4 21c0-5.1 4.8-8.1 10-8.1s10 3 10 8.1c0 2.5-3.7 3.8-10 3.8S4 23.5 4 21z" />
+          <Circle cx={14} cy={9} r={5.8} fill={fill} />
+          <Path stroke={detail} d="M11.9 8.8h.1m3.9 0h.1" />
+        </>
+      )}
+    </Svg>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: theme.color.shellElevated,
-    borderTopColor: theme.color.borderDefault,
-    borderTopWidth: 1,
-    flexDirection: 'row',
-    minHeight: theme.layout.tabbarH,
-    paddingHorizontal: theme.space[6],
-    paddingTop: theme.space[3],
-    width: '100%',
-  },
-});
+export function BottomMenu({ selected }: { selected: BottomMenuTab }) {
+  const pending = useRef<BottomMenuTab | null>(null);
+  useEffect(() => {
+    pending.current = null;
+  }, [selected]);
+  return (
+    <TabDock
+      overlay
+      items={BOTTOM_MENU_TABS}
+      selected={selected}
+      renderIcon={(tab, focused) => (
+        <DockIcon ledger={tab.id === 'ledger'} home={tab.id === 'home'} focused={focused} />
+      )}
+      onPress={(tab, focused) => {
+        if (focused || pending.current === tab.id) return;
+        pending.current = tab.id;
+        if (tab.id === 'home') {
+          markExplicitHomeIntent();
+          router.replace('/');
+        } else if (tab.id === 'ledger') router.replace('/settlement-requests');
+        else router.replace('/mypage');
+      }}
+    />
+  );
+}

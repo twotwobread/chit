@@ -137,7 +137,7 @@ test('Issue 385 core screens adopt shared shell and brand stamp primitives', () 
     'EmptyState',
     'ErrorState',
     'ScreenBackground',
-    'SecondaryButton',
+    'ScheduleAlbum',
     'SkeletonCard',
   ]) {
     assert.match(homeSource, new RegExp(expected));
@@ -188,8 +188,8 @@ test('selected bottom and trip tab surfaces use soft paper with a Coral edge', (
   assert.doesNotMatch(tabButtonSource, /tabButtonSelected:[\s\S]*backgroundColor: theme\.color\.primary/);
   assert.match(tabButtonSource, /iconColor = selected \? theme\.color\.actionPrimary : theme\.color\.textMuted/);
   assert.match(tabButtonSource, /labelSelected:[\s\S]*color: theme\.color\.textStrong/);
-  assert.match(bottomMenuSource, /<TabButton/);
-  assert.match(tripTabBarSource, /<TabButton/);
+  assert.match(bottomMenuSource, /<TabDock/);
+  assert.match(tripTabBarSource, /<TabDock/);
 });
 
 test('Issue 399 navigation chrome adopts shared interactive primitives without route drift', () => {
@@ -200,16 +200,14 @@ test('Issue 399 navigation chrome adopts shared interactive primitives without r
 
   assert.match(indexSource, /TabButton/);
   assert.match(indexSource, /FloatingActionButton/);
-  assert.match(bottomMenuSource, /import \{ TabButton, theme \} from '\.\.\/design';/);
+  const dock = readMobileSource('../navigation/TabDock.tsx');
   assert.doesNotMatch(bottomMenuSource, /<Pressable/);
-  assert.match(bottomMenuSource, /<TabButton[\s\S]*accessibilityRole="button"[\s\S]*selected=\{focused\}/);
+  assert.match(dock, /<InteractiveSurface[\s\S]*accessibilityRole="tab"[\s\S]*selected=\{focused\}/);
   assert.match(bottomMenuSource, /markExplicitHomeIntent\(\)/);
   assert.match(bottomMenuSource, /router\.replace\('\/'\)/);
   assert.match(bottomMenuSource, /router\.replace\('\/mypage'\)/);
 
-  assert.match(tripTabBarSource, /import \{ TabButton, theme \} from '\.\.\/design';/);
   assert.doesNotMatch(tripTabBarSource, /<Pressable/);
-  assert.match(tripTabBarSource, /<TabButton[\s\S]*accessibilityRole="tab"[\s\S]*selected=\{focused\}/);
   assert.match(
     tripTabBarSource,
     /navigation\.emit\(\{ canPreventDefault: true, target: route\.key, type: 'tabPress' \}\)/,
@@ -280,14 +278,11 @@ test('shared primitives encode stable secondary-label and action layout defaults
 });
 
 test('key tab and chip primitives expose explicit accessibility labels with selected state', () => {
-  const bottomMenuSource = readMobileSource('../navigation/BottomMenu.tsx');
-  const tripTabBarSource = readMobileSource('../navigation/TripTabBar.tsx');
+  const dock = readMobileSource('../navigation/TabDock.tsx');
   const dayChipsSource = readMobileSource('../trip-ui/DayChips.tsx');
 
-  assert.match(bottomMenuSource, /accessibilityLabel=\{tab\.label\}/);
-  assert.match(bottomMenuSource, /selected=\{focused\}/);
-  assert.match(tripTabBarSource, /accessibilityLabel=\{label\}/);
-  assert.match(tripTabBarSource, /selected=\{focused\}/);
+  assert.match(dock, /accessibilityLabel=\{tab\.label\}/);
+  assert.match(dock, /selected=\{focused\}/);
   assert.match(chipSource, /accessibilityLabel=\{label\}/);
   assert.match(segmentedControlSource, /accessibilityLabel=\{option\}/);
   assert.match(dayChipsSource, /accessibilityLabel=\{buildDayChipAccessibilityLabel\(day\)\}/);
@@ -311,7 +306,7 @@ test('Issue 395 high-emphasis journey heroes use Ledger Memory Hero and Coral ac
   assertStyleContains(tripCardsSource, 'heroCtaText', /color: theme\.color\.onActionPrimary/);
   assertStyleContains(tripCardsSource, 'upcomingHomeHero', /backgroundColor: theme\.color\.memorySurface/);
 
-  assert.match(representativeNextPlaceHeroSource, /<HeroCard[\s\S]*variant="graphite"/);
+  assert.match(representativeNextPlaceHeroSource, /<HeroCard[\s\S]*variant="panel"/);
   assert.match(representativeNextPlaceHeroSource, /HeroActions/);
   assert.doesNotMatch(representativeNextPlaceHeroSource, /actionGreen|actionTextLight/);
 });
@@ -395,7 +390,8 @@ test('Issue 372 My Page uses foundation primitives for simple state and section 
   assert.match(partsSource, /ErrorState/);
   assert.match(partsSource, /SkeletonCard/);
   assert.match(partsSource, /label: '다시 시도'[\s\S]*onPress: onRetry/);
-  assert.match(partsSource, /label: '새 일정 만들기'/);
+  assert.match(partsSource, /지난 여행이 아직 없어요/);
+  assert.doesNotMatch(screenSource + partsSource, /새 일정 만들기|MySettlementSummarySection|SavedMeetingsSection/);
 });
 
 test('Issue 395 itinerary and map selected actions use Chit action hierarchy', () => {

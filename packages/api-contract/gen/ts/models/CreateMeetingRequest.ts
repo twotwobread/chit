@@ -3,6 +3,7 @@
 /* tslint:disable */
 /* eslint-disable */
 export type CreateMeetingRequest = {
+    description?: string;
     /**
      * Server trims leading/trailing whitespace.
      */

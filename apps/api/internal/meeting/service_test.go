@@ -199,12 +199,13 @@ func newTestService(repo *fakeRepository) *Service {
 func TestCreateMeetingCreatesSavedOwnerMeeting(t *testing.T) {
 	repo := &fakeRepository{creator: Creator{ID: testUserID, DisplayName: "민수"}, creatorFound: true}
 
-	result, err := newTestService(repo).CreateMeeting(context.Background(), testUserID, CreateMeetingInput{Name: "  동네 친구들  "})
+	description := "  같이 걷고 밥 먹어요.  "
+	result, err := newTestService(repo).CreateMeeting(context.Background(), testUserID, CreateMeetingInput{Name: "  동네 친구들  ", Description: &description})
 	if err != nil {
 		t.Fatalf("CreateMeeting returned error: %v", err)
 	}
 
-	want := CreateMeetingRecord{Name: "동네 친구들", Visibility: MeetingVisibilitySaved, CreatedBy: testUserID, OwnerDisplayName: "민수"}
+	want := CreateMeetingRecord{Name: "동네 친구들", Description: "같이 걷고 밥 먹어요.", Visibility: MeetingVisibilitySaved, CreatedBy: testUserID, OwnerDisplayName: "민수"}
 	if !reflect.DeepEqual(repo.createdMeeting, want) {
 		t.Fatalf("unexpected create meeting record: got %#v want %#v", repo.createdMeeting, want)
 	}

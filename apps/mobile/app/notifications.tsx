@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,12 +7,12 @@ import { ApiError, type UserNotificationListItem } from '@i-um/api-contract';
 
 import { MobileAuthError } from '../lib/auth/client';
 import { EmptyState, ErrorState, ScreenBackground, SecondaryButton, SkeletonCard, theme } from '../lib/design';
-import { BottomMenu } from '../lib/navigation/BottomMenu';
 import { getRootScreenContentTopPadding } from '../lib/navigation/root-screen-layout';
 import { listNotifications, markNotificationRead } from '../lib/notifications/api';
 import { createNotificationController } from '../lib/notifications/notification-controller';
 import {
   buildNotificationsViewModel,
+  filterNotificationRows,
   type NotificationRowViewModel,
 } from '../lib/notifications/notifications-view-model';
 
@@ -55,7 +55,16 @@ export default function NotificationsScreen() {
         style={styles.scroll}
       >
         <View style={styles.header}>
-          <Text style={styles.title}>알림</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/mypage'))}
+            style={styles.back}
+          >
+            <Text style={styles.notificationAction}>마이페이지로</Text>
+          </Pressable>
+          <Text accessibilityRole="header" style={styles.title}>
+            알림
+          </Text>
           <Text style={styles.subtitle}>여행 지출과 정산 소식을 모아볼 수 있어요.</Text>
         </View>
 
@@ -98,7 +107,6 @@ export default function NotificationsScreen() {
           />
         ) : null}
       </ScrollView>
-      {state.status === 'ready' ? <BottomMenu selected="my" /> : null}
     </ScreenBackground>
   );
 }
@@ -122,59 +130,86 @@ function NotificationsContent({
   onPressNotification: (row: NotificationRowViewModel) => void;
   pendingReadId: string | null;
 }) {
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const viewModel = buildNotificationsViewModel(notifications);
 
   if (viewModel.status === 'empty') {
     return <EmptyState body={viewModel.helper} title={viewModel.emptyTitle} />;
   }
 
+  const { rows, unread } = filterNotificationRows(viewModel.rows, unreadOnly);
   return (
-    <View style={styles.list}>
-      {viewModel.rows.map((row, index) => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${row.read ? '읽은 알림' : '읽지 않은 알림'}. ${row.title}. ${row.body}. ${row.createdAtLabel}`}
-          accessibilityState={{
-            busy: pendingReadId === row.id,
-            disabled: pendingReadId === row.id && !row.actionRoute,
-          }}
-          disabled={pendingReadId === row.id && !row.actionRoute}
-          key={row.id}
-          onPress={() => onPressNotification(row)}
-          style={({ pressed }) => [
-            styles.notificationRow,
-            index === 0 ? styles.notificationRowFirst : null,
-            pressed ? styles.notificationRowPressed : null,
-          ]}
-        >
-          <View style={[styles.unreadDot, row.read ? styles.readDot : null]} />
-          <View style={styles.notificationBody}>
-            <View style={styles.notificationHeader}>
+    <>
+      <View style={styles.filters}>
+        {[false, true].map((only) => (
+          <Pressable
+            key={String(only)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: only === unreadOnly }}
+            onPress={() => setUnreadOnly(only)}
+            style={[styles.filter, only === unreadOnly && styles.selected]}
+          >
+            <Text style={{ color: only === unreadOnly ? theme.color.surface : theme.color.textBody }}>
+              {only ? `안 읽음${nextCursor ? '' : ` ${unread}`}` : '전체'}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {unreadOnly && !rows.length && (
+        <EmptyState
+          title={nextCursor ? '불러온 목록에 안 읽은 알림이 없어요.' : '안 읽은 알림이 없어요.'}
+          body={nextCursor ? '더 보기를 눌러 이전 알림도 확인해요.' : '전체 목록에서 이전 소식을 다시 볼 수 있어요.'}
+          action={{ label: '전체 알림 보기', onPress: () => setUnreadOnly(false) }}
+        />
+      )}
+      <View style={styles.list}>
+        {rows.map((row, index) => (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${row.read ? '읽은 알림' : '읽지 않은 알림'}. ${row.title}. ${row.body}. ${row.createdAtLabel}`}
+            accessibilityState={{
+              busy: pendingReadId === row.id,
+              disabled: pendingReadId === row.id && !row.actionRoute,
+            }}
+            disabled={pendingReadId === row.id && !row.actionRoute}
+            key={row.id}
+            onPress={() => onPressNotification(row)}
+            style={({ pressed }) => [
+              styles.notificationRow,
+              index === 0 ? styles.notificationRowFirst : null,
+              pressed ? styles.notificationRowPressed : null,
+            ]}
+          >
+            <View style={styles.notificationBody}>
+              <View style={styles.notificationHeader}>
+                <Text style={styles.notificationDate}>지출 · {row.read ? '읽음' : '안 읽음'}</Text>
+                <Text style={styles.notificationDate}>{row.createdAtLabel}</Text>
+              </View>
               <Text style={[styles.notificationTitle, row.read ? styles.notificationTitleRead : null]}>
                 {row.title}
               </Text>
-              <Text style={styles.notificationDate}>{row.createdAtLabel}</Text>
+
+              <Text style={styles.notificationText}>{row.body}</Text>
+              {row.actionRoute ? <Text style={styles.notificationAction}>지출 내역 보기</Text> : null}
             </View>
-            <Text style={styles.notificationText}>{row.body}</Text>
-            {row.actionRoute ? <Text style={styles.notificationAction}>지출 내역 보기</Text> : null}
+          </Pressable>
+        ))}
+        {nextCursor ? (
+          <View style={styles.loadMoreRow}>
+            {loadMoreError ? (
+              <Text accessibilityLiveRegion="polite" style={styles.errorTitle}>
+                {loadMoreError}
+              </Text>
+            ) : null}
+            <SecondaryButton
+              disabled={loadingMore || refreshing}
+              label={loadingMore ? '불러오는 중...' : loadMoreError ? '다시 시도' : '더 보기'}
+              onPress={onLoadMore}
+            />
           </View>
-        </Pressable>
-      ))}
-      {nextCursor ? (
-        <View style={styles.loadMoreRow}>
-          {loadMoreError ? (
-            <Text accessibilityLiveRegion="polite" style={styles.errorTitle}>
-              {loadMoreError}
-            </Text>
-          ) : null}
-          <SecondaryButton
-            disabled={loadingMore || refreshing}
-            label={loadingMore ? '불러오는 중...' : loadMoreError ? '다시 시도' : '더 보기'}
-            onPress={onLoadMore}
-          />
-        </View>
-      ) : null}
-    </View>
+        ) : null}
+      </View>
+    </>
   );
 }
 
@@ -252,16 +287,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.space[4],
     paddingVertical: theme.space[4],
   },
-  unreadDot: {
-    backgroundColor: theme.color.uiAccent,
-    borderRadius: 5,
-    height: 10,
-    marginTop: 5,
-    width: 10,
+  back: { minHeight: theme.layout.tapMin, justifyContent: 'center', alignSelf: 'flex-start' },
+  filters: { flexDirection: 'row', gap: theme.space[2] },
+  filter: {
+    minHeight: theme.layout.tapMin,
+    paddingHorizontal: theme.space[5],
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.radius.pill,
   },
-  readDot: {
-    backgroundColor: theme.color.borderSubtle,
-  },
+  selected: { backgroundColor: theme.color.textStrong },
   notificationBody: {
     flex: 1,
     gap: theme.space[2],
@@ -274,7 +309,6 @@ const styles = StyleSheet.create({
   },
   notificationTitle: {
     color: theme.color.textStrong,
-    flex: 1,
     fontFamily: theme.font.family.bold,
     fontSize: theme.font.size.body,
     fontWeight: theme.font.weight.bold,

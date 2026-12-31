@@ -100,6 +100,11 @@ export function buildMySettlementSummaryViewModel(
   };
 }
 
+export function pastTripArchive(trips: TripListItem[], expanded: boolean, today = localDateString()) {
+  const past = groupTripsByStatus(trips, today).find((section) => section.status === 'past')?.trips ?? [];
+  return { rows: expanded ? past : past.slice(0, 3), canExpand: past.length > 3 };
+}
+
 export function buildMyTripsSuccessViewModel(
   trips: TripListItem[],
   today = localDateString(),

@@ -372,6 +372,7 @@ func (s *Store) GetTripByID(ctx context.Context, tripID string) (trip.Trip, bool
 	}
 
 	return trip.Trip{
+		LedgerClosed:      &row.LedgerClosed,
 		ID:                row.TID,
 		Name:              row.Name,
 		StartDate:         dateString(row.StartDate),

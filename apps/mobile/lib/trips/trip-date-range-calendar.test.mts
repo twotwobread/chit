@@ -33,14 +33,14 @@ test('date range calendar restarts from a new start after a completed range or e
 
 test('date range calendar state guides the next direct tap without opening nested date fields', () => {
   assert.deepEqual(buildTripDateRangeCalendarState({ startDate: '', endDate: '' }), {
-    endLabel: '종료일 선택 전',
+    endLabel: '종료일',
     helperText: '시작일을 먼저 찍어요. 당일치기도 가능해요.',
     nextSelection: 'startDate',
-    startLabel: '시작일 선택 전',
+    startLabel: '시작일',
   });
 
   assert.deepEqual(buildTripDateRangeCalendarState({ startDate: '2026-08-02', endDate: '' }), {
-    endLabel: '종료일 선택 전',
+    endLabel: '종료일',
     helperText: '종료일을 찍으면 기간 선택 끝.',
     nextSelection: 'endDate',
     startLabel: '2026-08-02',

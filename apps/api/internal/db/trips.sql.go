@@ -1062,6 +1062,7 @@ func (q *Queries) GetScheduleItemByTripDayAndID(ctx context.Context, arg GetSche
 
 const getTripByID = `-- name: GetTripByID :one
 SELECT
+  (e.ledger_closed_at IS NOT NULL)::boolean AS ledger_closed,
   t.id::text,
   t.name,
   t.start_date,
@@ -1082,6 +1083,7 @@ WHERE t.id = $1::uuid
 `
 
 type GetTripByIDRow struct {
+	LedgerClosed      bool
 	TID               string
 	Name              string
 	StartDate         pgtype.Date
@@ -1101,6 +1103,7 @@ func (q *Queries) GetTripByID(ctx context.Context, dollar_1 pgtype.UUID) (GetTri
 	row := q.db.QueryRow(ctx, getTripByID, dollar_1)
 	var i GetTripByIDRow
 	err := row.Scan(
+		&i.LedgerClosed,
 		&i.TID,
 		&i.Name,
 		&i.StartDate,

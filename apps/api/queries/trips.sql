@@ -105,6 +105,7 @@ ORDER BY sort_order ASC;
 
 -- name: GetTripByID :one
 SELECT
+  (e.ledger_closed_at IS NOT NULL)::boolean AS ledger_closed,
   t.id::text,
   t.name,
   t.start_date,

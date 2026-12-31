@@ -46,8 +46,8 @@ export function buildTripDateRangeCalendarState(values: TripDateRangeCalendarVal
   const hasEnd = Boolean(values.endDate);
 
   return {
-    startLabel: hasStart ? values.startDate : '시작일 선택 전',
-    endLabel: hasEnd ? values.endDate : '종료일 선택 전',
+    startLabel: hasStart ? values.startDate : '시작일',
+    endLabel: hasEnd ? values.endDate : '종료일',
     nextSelection: hasStart && !hasEnd ? 'endDate' : 'startDate',
     helperText: hasStart && !hasEnd ? '종료일을 찍으면 기간 선택 끝.' : '시작일을 먼저 찍어요. 당일치기도 가능해요.',
   };

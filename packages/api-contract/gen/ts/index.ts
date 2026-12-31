@@ -102,7 +102,9 @@ export type { GooglePlacePhotoAttribution } from './models/GooglePlacePhotoAttri
 export type { GooglePlaceSearchPhoto } from './models/GooglePlaceSearchPhoto';
 export type { GooglePlaceSearchResult } from './models/GooglePlaceSearchResult';
 export type { HealthResponse } from './models/HealthResponse';
+export type { HomeOuting } from './models/HomeOuting';
 export type { InviteScope } from './models/InviteScope';
+export type { LedgerClosePreview } from './models/LedgerClosePreview';
 export type { LinkedIdentity } from './models/LinkedIdentity';
 export type { ListDayExpensesResponse } from './models/ListDayExpensesResponse';
 export type { ListEventExpensesResponse } from './models/ListEventExpensesResponse';
@@ -139,6 +141,7 @@ export type { OAuthLinkRequest } from './models/OAuthLinkRequest';
 export type { OAuthLoginRequest } from './models/OAuthLoginRequest';
 export type { OpenExpenseReceiptResponse } from './models/OpenExpenseReceiptResponse';
 export type { OpenMyFlightBoardingPassResponse } from './models/OpenMyFlightBoardingPassResponse';
+export type { PersonalSettlementRequest } from './models/PersonalSettlementRequest';
 export type { PlaceScheduleItemDetails } from './models/PlaceScheduleItemDetails';
 export type { PromoteTripMeetingRequest } from './models/PromoteTripMeetingRequest';
 export type { PromoteTripMeetingResponse } from './models/PromoteTripMeetingResponse';

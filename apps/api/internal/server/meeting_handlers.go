@@ -43,7 +43,7 @@ func (s apiServer) CreateMeeting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := s.meetings.CreateMeeting(r.Context(), authContext.UserID, meeting.CreateMeetingInput{Name: body.Name})
+	result, err := s.meetings.CreateMeeting(r.Context(), authContext.UserID, meeting.CreateMeetingInput{Name: body.Name, Description: body.Description})
 	if err != nil {
 		writeMeetingError(w, err)
 		return

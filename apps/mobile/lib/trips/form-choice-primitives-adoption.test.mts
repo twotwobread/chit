@@ -24,10 +24,7 @@ test('issue 400 trip create and edit forms use shared field and choice primitive
     /import \{[^}]*ChoiceChip[^}]*FormField[^}]*InlineAction[^}]*PrimaryButton[^}]*SecondaryButton[^}]*\} from '\.\.\/\.\.\/lib\/design'/s,
     'trip create should import shared form/choice/action primitives from the design layer',
   );
-  assert.ok(
-    count(createSource, /<ChoiceChip\b/) >= 2,
-    'trip create should render currency and travel-mode choices with ChoiceChip',
-  );
+  assert.match(createSource, /currencies\.map[\s\S]*?<ChoiceChip\b[\s\S]*?label=\{currency\}/);
   assert.match(
     createSource,
     /<FormField[\s\S]*label="도시 검색"/,

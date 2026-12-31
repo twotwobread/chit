@@ -9,7 +9,10 @@ import type { CreateEventResponse } from '../models/CreateEventResponse';
 import type { GetEventExpenseResponse } from '../models/GetEventExpenseResponse';
 import type { GetEventResponse } from '../models/GetEventResponse';
 import type { GetEventSettlementResponse } from '../models/GetEventSettlementResponse';
+import type { HomeOuting } from '../models/HomeOuting';
+import type { LedgerClosePreview } from '../models/LedgerClosePreview';
 import type { ListEventExpensesResponse } from '../models/ListEventExpensesResponse';
+import type { PersonalSettlementRequest } from '../models/PersonalSettlementRequest';
 import type { UpdateEventExpenseRequest } from '../models/UpdateEventExpenseRequest';
 import type { UpdateEventExpenseResponse } from '../models/UpdateEventExpenseResponse';
 import type { CancelablePromise } from '../core/CancelablePromise';
@@ -172,6 +175,86 @@ export class EventsService {
                 401: `Unauthorized.`,
                 404: `Event expense not found.`,
                 500: `Unexpected server error.`,
+            },
+        });
+    }
+    /**
+     * @param eventId
+     * @returns LedgerClosePreview Creator permission, closed state and confirmation preview.
+     * @throws ApiError
+     */
+    public static previewLedgerClose(
+        eventId: string,
+    ): CancelablePromise<LedgerClosePreview> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/events/{eventId}/ledger-close',
+            path: {
+                'eventId': eventId,
+            },
+            errors: {
+                401: `Unauthorized.`,
+                404: `Event unavailable to this user.`,
+                409: `Settlement cannot be calculated.`,
+            },
+        });
+    }
+    /**
+     * @param eventId
+     * @param requestBody
+     * @returns any Authentication or validation error.
+     * @throws ApiError
+     */
+    public static closeLedger(
+        eventId: string,
+        requestBody: {
+            revision: string;
+        },
+    ): CancelablePromise<any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/events/{eventId}/ledger-close',
+            path: {
+                'eventId': eventId,
+            },
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                403: `Only the creator can close the ledger.`,
+                409: `Preview changed or cannot be finalized.`,
+            },
+        });
+    }
+    /**
+     * @param today Local calendar date in YYYY-MM-DD format.
+     * @returns HomeOuting Upcoming outings where the caller is an event participant, including one-off events.
+     * @throws ApiError
+     */
+    public static listMyUpcomingOutings(
+        today: string,
+    ): CancelablePromise<Array<HomeOuting>> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/me/upcoming-outings',
+            query: {
+                'today': today,
+            },
+            errors: {
+                400: `Invalid date.`,
+                401: `Unauthorized.`,
+            },
+        });
+    }
+    /**
+     * @returns PersonalSettlementRequest Immutable requests involving the authenticated user, newest closures first.
+     * @throws ApiError
+     */
+    public static listMySettlementRequests(): CancelablePromise<Array<PersonalSettlementRequest>> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/me/settlement-requests',
+            errors: {
+                401: `Unauthorized.`,
             },
         });
     }

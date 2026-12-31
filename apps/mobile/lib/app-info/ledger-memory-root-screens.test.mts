@@ -6,11 +6,12 @@ import { theme } from '../design/theme';
 
 const read = (relativePath: string) => readFileSync(new URL(relativePath, import.meta.url), 'utf8');
 
-test('root screen copy surfaces the Ledger Memory brand sentence without changing root tabs', () => {
+test('home uses the wordmark without a redundant title or tagline and keeps root destinations', () => {
   const homeSource = read('../../app/index.tsx');
   const bottomMenuSource = read('../navigation/bottom-menu-tabs.ts');
 
-  assert.match(homeSource, /기록은 정확하게, 기억은 다정하게/);
+  assert.doesNotMatch(homeSource, /기록은 정확하게, 기억은 다정하게|>홈<\/Text>/);
+  assert.match(homeSource, /<BrandStamp/);
   assert.match(bottomMenuSource, /label: '홈'/);
   assert.match(bottomMenuSource, /label: '마이'/);
 });
@@ -25,14 +26,26 @@ test('root trip cards avoid retired dark graphite aliases and use Ledger Memory 
   assert.match(source, /upcomingHomeHero:[\s\S]*backgroundColor: theme\.color\.memorySurface/);
 });
 
-test('my root settlement summary uses semantic credit/debit colors instead of Coral for money state', () => {
-  const source = read('../trip-ui/MyPageStyles.ts');
+test('My archive shares its headline size with the home album and leaves settlement to the ledger tab', () => {
+  assert.match(read('../trip-ui/MyPageStyles.ts'), /title:[\s\S]*?fontSize: theme\.font\.size\.headline/);
+  assert.match(read('../home-ui/ScheduleAlbum.tsx'), /headingText:[^}]*theme\.font\.size\.headline/);
+  assert.doesNotMatch(read('../trip-ui/useMyPageController.ts'), /getMySettlementSummary/);
+});
 
-  assert.match(source, /settlementChipReceive:[\s\S]*backgroundColor: theme\.color\.green\[50\]/);
-  assert.match(source, /settlementChipTextReceive:[\s\S]*color: theme\.color\.credit/);
-  assert.match(source, /settlementChipSend:[\s\S]*backgroundColor: theme\.color\.red\[100\]/);
-  assert.match(source, /settlementChipTextSend:[\s\S]*color: theme\.color\.debit/);
-  assert.doesNotMatch(source, /settlementChipReceive:[\s\S]*backgroundColor: theme\.color\.uiAccentSoft/);
+test('failed profile refresh after refocus releases a pending archive to its retry state', () => {
+  const controller = read('../trip-ui/useMyPageController.ts');
+  assert.match(
+    controller,
+    /void loadTrips\(\);\s*\} catch \(e\) \{[\s\S]*?setTripState\(\(s\) => \(s\.status === 'loading' \? \{ status: 'error' \} : s\)\)/,
+  );
+  assert.match(read('../trip-ui/MyPageParts.tsx'), /state\.status === 'error'[\s\S]*?onPress: onRetry/);
+});
+
+test('archive opens the itinerary and keeps information reachable in both populated and empty itineraries', () => {
+  assert.match(read('../trip-ui/MyPageParts.tsx'), /router\.push\(tripItineraryPath\(trip\.id\)\)/);
+  const itinerary = read('../../app/trips/[tripId]/(tabs)/itinerary.tsx');
+  assert.match(itinerary, /label="여행 정보"[\s\S]*?tripDetailPath\(tripId\)/);
+  assert.match(itinerary, /label: '여행 정보 보기'[\s\S]*?tripDetailPath\(tripId\)/);
 });
 
 test('root action affordances use action, link, and semantic tokens with sufficient contrast', () => {

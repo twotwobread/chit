@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
-import { Stack } from 'expo-router';
+import { BottomMenu } from '../lib/navigation/BottomMenu';
+import { Stack, usePathname } from 'expo-router';
 import { View, type ViewProps } from 'react-native';
 
 import { useDesignFonts } from '../lib/design';
@@ -25,6 +26,7 @@ const AppRootView = resolveGestureHandlerRootView();
 
 export default function RootLayout() {
   useNotificationResponseRouting();
+  const path = usePathname();
   const [fontsLoaded, fontError] = useDesignFonts();
 
   if (!fontsLoaded && !fontError) {
@@ -34,7 +36,12 @@ export default function RootLayout() {
   return (
     <AppRootView style={{ flex: 1 }}>
       <KeyboardControllerProvider>
-        <Stack screenOptions={rootStackScreenOptions} />
+        <View style={{ flex: 1 }}>
+          <Stack screenOptions={rootStackScreenOptions} />
+        </View>
+        {['/', '/settlement-requests', '/mypage'].includes(path) ? (
+          <BottomMenu selected={path === '/' ? 'home' : path === '/mypage' ? 'my' : 'ledger'} />
+        ) : null}
       </KeyboardControllerProvider>
     </AppRootView>
   );

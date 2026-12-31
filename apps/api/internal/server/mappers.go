@@ -58,6 +58,7 @@ func listMeetingsResponseToOpenAPI(meetings []meeting.MeetingListItem) openapi.L
 	items := make([]openapi.MeetingListItem, 0, len(meetings))
 	for _, item := range meetings {
 		items = append(items, openapi.MeetingListItem{
+			Description: optionalStringPointer(item.Description),
 			Id:          item.ID,
 			Name:        item.Name,
 			Visibility:  openapi.MeetingVisibility(item.Visibility),
@@ -1038,6 +1039,7 @@ func promotedMeetingToOpenAPI(value trip.PromotedMeeting) openapi.Meeting {
 
 func tripToOpenAPI(value trip.Trip) openapi.Trip {
 	return openapi.Trip{
+		LedgerClosed:      value.LedgerClosed,
 		Id:                value.ID,
 		Name:              value.Name,
 		StartDate:         dateToOpenAPI(value.StartDate),
