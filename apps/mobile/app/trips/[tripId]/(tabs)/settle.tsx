@@ -9,6 +9,8 @@ import type { DayExpenseListItem, ListTripExpensesResponse } from '@i-um/api-con
 import { theme } from '../../../../lib/design';
 import { ledgerSettlementColors } from '../../../../lib/design/ledger-settlement-colors';
 import { createSettlementShareAction } from '../../../../lib/trips/settlement-share';
+import { SettlementConclusions } from '../../../../lib/trip-ui/SettlementConclusions';
+import { SettlementCopyButton } from '../../../../lib/trip-ui/SettlementCopyButton';
 import { ConfirmationModal } from '../../../../lib/trip-ui/ConfirmationModal';
 import { LedgerClosePanel } from '../../../../lib/trip-ui/LedgerClosePanel';
 import { V3_SCREEN_PADDING, V3Button, V3Card } from '../../../../lib/trip-ui/SecondaryScreenRows';
@@ -174,26 +176,21 @@ function SettlementContent({
       ) : null}
 
       {receipt.sections.map((section) => (
-        <SettlementCurrencySection key={section.currency} multiCurrency={multiCurrency} section={section} />
+        <SettlementCurrencySection
+          key={section.currency}
+          multiCurrency={multiCurrency}
+          receiptsAvailable={receipt.receiptsAvailable}
+          section={section}
+        />
       ))}
 
       {receipt.canShare ? (
-        <>
-          <SettlementRequestButton
-            key={`share-${loadVersion}`}
-            detailLink={tripSettlementDetailDeepLink(tripId)}
-            tripName={tripName}
-            viewModel={viewModel}
-          />
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={() => router.push(tripSettlementDetailPath(tripId))}
-            style={styles.detailLink}
-          >
-            <Text style={styles.detailLinkText}>정산 장부 상세 보기 ›</Text>
-          </Pressable>
-        </>
+        <SettlementRequestButton
+          key={`share-${loadVersion}`}
+          detailLink={tripSettlementDetailDeepLink(tripId)}
+          tripName={tripName}
+          viewModel={viewModel}
+        />
       ) : (
         <>
           {receipt.emptyNotice ? <Text style={styles.note}>{receipt.emptyNotice}</Text> : null}
@@ -205,21 +202,39 @@ function SettlementContent({
           />
         </>
       )}
+      {receipt.sections.length > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => router.push(tripSettlementDetailPath(tripId))}
+          style={styles.detailLink}
+        >
+          <Text style={styles.detailLinkText}>정산 장부 상세 보기 ›</Text>
+        </Pressable>
+      ) : null}
     </>
   );
 }
 
 function SettlementCurrencySection({
   multiCurrency,
+  receiptsAvailable,
   section,
 }: {
   multiCurrency: boolean;
+  receiptsAvailable: boolean;
   section: SettlementReceiptCurrencySectionViewModel;
 }) {
   const excludedOnly = section.receipts.length === 0 && section.excludedGroup;
   return (
     <>
       {multiCurrency ? <Text style={styles.sectionTitle}>{section.currency}</Text> : null}
+      <SettlementConclusions
+        currency={section.currency}
+        people={section.people}
+        transfers={section.transfers}
+        receipts={receiptsAvailable ? section.receipts : null}
+      />
       <V3Card style={styles.auditCard}>
         {section.basisRows.map((row, index) => (
           <View key={row.key} style={styles.line}>
@@ -232,11 +247,21 @@ function SettlementCurrencySection({
       </V3Card>
 
       {section.receipts.length > 0 ? (
+        <>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>
+            공동 지출 · 정산 포함
+          </Text>
+          <V3Card style={styles.auditCard}>
+            {section.receipts.map((row, index) => (
+              <ReceiptDetails first={index === 0} key={row.id} row={row} />
+            ))}
+          </V3Card>
+        </>
+      ) : null}
+
+      {section.receipts.length > 0 && section.excludedGroup ? (
         <V3Card style={styles.auditCard}>
-          {section.receipts.map((row, index) => (
-            <ReceiptDetails first={index === 0} key={row.id} row={row} />
-          ))}
-          {section.excludedGroup ? <ExcludedGroupDetails group={section.excludedGroup} /> : null}
+          <ExcludedGroupDetails group={section.excludedGroup} />
         </V3Card>
       ) : null}
 
@@ -248,58 +273,6 @@ function SettlementCurrencySection({
           <V3Card style={styles.auditCard}>
             {section.excludedGroup.rows.map((row, index) => (
               <ExcludedDetails first={index === 0} key={row.id} row={row} />
-            ))}
-          </V3Card>
-        </>
-      ) : null}
-
-      {section.people.length > 0 ? (
-        <>
-          <View style={styles.sectionHeading}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>
-              개인별 내역
-            </Text>
-            <Text style={styles.sectionSpan}>결제액 / 부담액</Text>
-          </View>
-          <V3Card style={styles.auditCard}>
-            {section.people.map((row, index) => (
-              <View
-                accessible
-                accessibilityLabel={`${row.displayName}${row.statusLabel ? `, ${row.statusLabel}` : ''}, 결제 ${row.paidAmountLabel}, 부담 ${row.shareAmountLabel}, ${row.netLabel} ${row.netAmountLabel}`}
-                key={`${section.currency}-${index}-${row.displayName}`}
-                style={styles.line}
-              >
-                <Text numberOfLines={1} style={styles.lineLabel}>
-                  {row.displayName}
-                  {row.statusLabel ? ` · ${row.statusLabel}` : ''}
-                </Text>
-                <Text style={styles.amountText}>
-                  {row.paidAmountLabel} / {row.shareAmountLabel}
-                </Text>
-              </View>
-            ))}
-          </V3Card>
-        </>
-      ) : null}
-
-      {section.transfers.length > 0 ? (
-        <>
-          <Text accessibilityRole="header" style={styles.sectionTitle}>
-            송금 안내
-          </Text>
-          <V3Card style={styles.auditCard}>
-            {section.transfers.map((transfer, index) => (
-              <View
-                accessible
-                accessibilityLabel={`${transfer.fromName}님이 ${transfer.toName}님에게 ${transfer.amountLabel} 보내요.`}
-                key={`${section.currency}-${index}-${transfer.fromName}-${transfer.toName}-${transfer.amountMinor}`}
-                style={styles.line}
-              >
-                <Text numberOfLines={1} style={styles.lineLabel}>
-                  {transfer.fromName} → {transfer.toName}
-                </Text>
-                <Text style={styles.amountText}>{transfer.amountLabel}</Text>
-              </View>
             ))}
           </V3Card>
         </>
@@ -370,7 +343,7 @@ function ExcludedGroupDetails({ group }: { group: SettlementExcludedGroupViewMod
       accessibilityHint="정산에서 제외한 지출을 펼쳐 봅니다."
       accessibilityLabel={`${group.title} ${group.countLabel}, ${group.amountLabel}`}
       amountLabel={group.amountLabel}
-      first={false}
+      first
       title={group.title}
     >
       {group.rows.map((row) => (
@@ -516,6 +489,7 @@ function SettlementRequestButton({
           최종 내역 미리보기
         </Text>
       </Pressable>
+      <SettlementCopyButton disabled={previewDisabled} message={message} />
       {shareError ? (
         <Text accessibilityLiveRegion="polite" style={styles.shareError}>
           공유 화면을 열지 못했어요. 미리보기에서 다시 공유해주세요.
@@ -674,16 +648,6 @@ const styles = StyleSheet.create({
   },
   previewButtonTextDisabled: {
     color: lc.disabledButton.fg,
-  },
-  sectionHeading: {
-    alignItems: 'baseline',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  sectionSpan: {
-    color: v3.muted,
-    fontFamily: theme.font.family.regular,
-    fontSize: 13,
   },
   sectionTitle: {
     color: v3.ink,

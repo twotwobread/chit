@@ -7,7 +7,13 @@ import type {
 
 import { formatTripDayDate } from './days';
 import { formatMoney } from './quick-expense';
-import { buildSettlementTransferViewModel, type SettlementBalanceRowViewModel } from './settlement';
+import {
+  buildCurrencyRuleNotice,
+  buildSettlementDetailBalanceRows,
+  buildSettlementDetailTransferRows,
+} from './settlement';
+
+import { buildExpenseEvidence, excludedExpenseKind, type SettlementEvidence } from './settlement-evidence';
 
 // Receipt-style settlement view built only from the server settlement response and
 // the stored expense splits. It never recomputes balances/transfers and never sums
@@ -19,18 +25,8 @@ export type SettlementBasisRowViewModel = {
   amountLabel: string;
 };
 
-export type SettlementReceiptShareRowViewModel = {
-  displayName: string;
-  amountLabel: string;
-};
-
-export type SettlementReceiptRowViewModel = {
-  id: string;
-  title: string;
+export type SettlementReceiptRowViewModel = SettlementEvidence & {
   dateLabel: string;
-  amountLabel: string;
-  payerName: string;
-  shareRows: SettlementReceiptShareRowViewModel[];
   shareTotalLabel: string;
 };
 
@@ -40,7 +36,6 @@ export type SettlementExcludedRowViewModel = {
   dateLabel: string;
   amountLabel: string;
   payerName: string;
-  /** '개인 지출' only when the stored split is the payer alone; otherwise '정산 제외'. */
   kindLabel: string;
   settledAmountLabel: string;
 };
@@ -52,20 +47,13 @@ export type SettlementExcludedGroupViewModel = {
   rows: SettlementExcludedRowViewModel[];
 };
 
-export type SettlementTransferLineViewModel = {
-  fromName: string;
-  toName: string;
-  amountMinor: number;
-  amountLabel: string;
-};
-
 export type SettlementReceiptCurrencySectionViewModel = {
   currency: SupportedCurrency;
   basisRows: SettlementBasisRowViewModel[];
   receipts: SettlementReceiptRowViewModel[];
   excludedGroup: SettlementExcludedGroupViewModel | null;
-  people: SettlementBalanceRowViewModel[];
-  transfers: SettlementTransferLineViewModel[];
+  people: ReturnType<typeof buildSettlementDetailBalanceRows>;
+  transfers: ReturnType<typeof buildSettlementDetailTransferRows>;
 };
 
 export type SettlementReceiptViewModel = {
@@ -86,10 +74,6 @@ export function buildSettlementReceiptViewModel({
   /** null when the expense list could not be loaded; receipt rows are then omitted instead of guessed. */
   expenses: DayExpenseListItem[] | null;
 }): SettlementReceiptViewModel {
-  const transferViewModel = buildSettlementTransferViewModel({ settlement });
-  const balanceByCurrency = new Map(
-    transferViewModel.balanceSections.map((section) => [section.currency, section.rows]),
-  );
   const summaryByCurrency = new Map(settlement.currencySummaries.map((summary) => [summary.currency, summary]));
 
   const currencies: SupportedCurrency[] = settlement.currencySummaries.map((summary) => summary.currency);
@@ -101,21 +85,20 @@ export function buildSettlementReceiptViewModel({
     buildCurrencySection(
       currency,
       summaryByCurrency.get(currency) ?? null,
-      balanceByCurrency.get(currency) ?? [],
       expenses ? expenses.filter((expense) => expense.currency === currency) : null,
     ),
   );
 
-  const transferCount = transferViewModel.totalTransferCount;
+  const transferCount = sections.reduce((count, section) => count + section.transfers.length, 0);
 
   return {
     hero: {
       title: transferCount > 0 ? `송금 ${transferCount}건으로 정산해요` : '정산할 돈이 없어요',
     },
     emptyNotice: transferCount > 0 ? null : emptyNotice(expenses),
-    currencyNotice: transferViewModel.currencyRuleNotice.helper,
+    currencyNotice: buildCurrencyRuleNotice(currencies).helper,
     receiptsAvailable: expenses !== null,
-    canShare: !transferViewModel.requestAction.disabled,
+    canShare: transferCount > 0,
     sections,
   };
 }
@@ -124,27 +107,18 @@ function emptyNotice(expenses: DayExpenseListItem[] | null): string | null {
   if (expenses === null) return null;
   if (expenses.length === 0) return '아직 기록한 지출이 없어요.';
   if (expenses.some((expense) => expense.includeInSettlement)) return '각자 부담한 만큼 결제해 송금할 금액이 없어요.';
-  return expenses.every(isPersonalExpense)
+  return expenses.every((expense) => excludedExpenseKind(expense) === '개인 지출')
     ? '개인 지출만 있어 송금할 금액이 없어요.'
     : '정산 제외 지출만 있어 송금할 금액이 없어요.';
-}
-
-/** A payer-only split is the app's personal expense (wallet "내 돈"); nothing else is called personal. */
-function isPersonalExpense(expense: DayExpenseListItem): boolean {
-  const payerId = expense.payer.participantId;
-  return (
-    payerId !== null &&
-    expense.splits.length > 0 &&
-    expense.splits.every((split) => split.participant.participantId === payerId)
-  );
 }
 
 function buildCurrencySection(
   currency: SupportedCurrency,
   summary: SettlementCurrencySummary | null,
-  people: SettlementBalanceRowViewModel[],
   expenses: DayExpenseListItem[] | null,
 ): SettlementReceiptCurrencySectionViewModel {
+  const people = summary ? buildSettlementDetailBalanceRows(summary) : [];
+  const transfers = summary ? buildSettlementDetailTransferRows(summary) : [];
   const targetMinor = summary?.totalShareMinor ?? 0;
   const targetRow: SettlementBasisRowViewModel = {
     key: 'target',
@@ -159,7 +133,7 @@ function buildCurrencySection(
       receipts: [],
       excludedGroup: null,
       people,
-      transfers: transfersOf(summary, currency),
+      transfers,
     };
   }
 
@@ -183,7 +157,9 @@ function buildCurrencySection(
     excludedGroup:
       excluded.length > 0
         ? {
-            title: excluded.every(isPersonalExpense) ? '개인 지출 · 제외' : '정산 제외 지출',
+            title: excluded.every((expense) => excludedExpenseKind(expense) === '개인 지출')
+              ? '개인 지출 · 제외'
+              : '정산 제외 지출',
             countLabel: `${excluded.length}건`,
             amountLabel: formatMoney(excludedMinor, currency),
             rows: excluded.map((expense) => ({
@@ -192,45 +168,26 @@ function buildCurrencySection(
               dateLabel: shortDate(expense.expenseDate),
               amountLabel: formatMoney(expense.amountMinor, expense.currency),
               payerName: displayName(expense.payer.displayName),
-              kindLabel: isPersonalExpense(expense) ? '개인 지출' : '정산 제외',
+              kindLabel: excludedExpenseKind(expense),
               settledAmountLabel: formatMoney(0, expense.currency),
             })),
           }
         : null,
     people,
-    transfers: transfersOf(summary, currency),
+    transfers,
   };
 }
 
 function receiptRow(expense: DayExpenseListItem): SettlementReceiptRowViewModel {
-  const splits = [...expense.splits].sort((left, right) => left.splitOrder - right.splitOrder);
+  const evidence = buildExpenseEvidence(expense);
   return {
-    id: expense.id,
-    title: expenseTitle(expense),
+    ...evidence,
     dateLabel: shortDate(expense.expenseDate),
-    amountLabel: formatMoney(expense.amountMinor, expense.currency),
-    payerName: displayName(expense.payer.displayName),
-    shareRows: splits.map((split) => ({
-      displayName: displayName(split.participant.displayName),
-      amountLabel: formatMoney(split.amountMinor, expense.currency),
-    })),
     shareTotalLabel: formatMoney(
-      splits.reduce((total, split) => total + split.amountMinor, 0),
+      evidence.shareRows.reduce((total, split) => total + split.amountMinor, 0),
       expense.currency,
     ),
   };
-}
-
-function transfersOf(
-  summary: SettlementCurrencySummary | null,
-  currency: SupportedCurrency,
-): SettlementTransferLineViewModel[] {
-  return (summary?.suggestedTransfers ?? []).map((transfer) => ({
-    fromName: displayName(transfer.fromParticipant.displayName),
-    toName: displayName(transfer.toParticipant.displayName),
-    amountMinor: transfer.amountMinor,
-    amountLabel: formatMoney(transfer.amountMinor, currency),
-  }));
 }
 
 function sumAmounts(expenses: DayExpenseListItem[]): number {

@@ -10,6 +10,8 @@ import type {
   TripDay,
 } from '@i-um/api-contract';
 
+import { buildExpenseEvidence, excludedExpenseKind, type SettlementEvidence } from './settlement-evidence';
+
 import type { DayChip } from '../trip-ui/DayChips';
 
 import { type ExpenseCategory, getExpenseCategoryMarkerMeta } from '../trip-ui/expense-category-markers';
@@ -542,12 +544,9 @@ export type SettlementDetailExpenseSplitRowViewModel = {
   amountLabel: string;
 };
 
-export type SettlementDetailExpenseRowViewModel = {
-  id: string;
-  title: string;
+export type SettlementDetailExpenseRowViewModel = SettlementEvidence & {
   contextLabel: string;
   amountMinor: number;
-  amountLabel: string;
   currency: SupportedCurrency;
   payerLabel: string;
   splitRows: SettlementDetailExpenseSplitRowViewModel[];
@@ -562,8 +561,8 @@ export type SettlementDetailCurrencySectionViewModel = {
   title: string;
   totalPaidAmountLabel: string;
   totalShareAmountLabel: string;
-  balanceRows: SettlementBalanceRowViewModel[];
-  transferRows: SettlementTransferRowViewModel[];
+  balanceRows: ReturnType<typeof buildSettlementDetailBalanceRows>;
+  transferRows: ReturnType<typeof buildSettlementDetailTransferRows>;
   includedExpenses: SettlementDetailExpenseRowViewModel[];
   excludedExpenses: SettlementDetailExpenseRowViewModel[];
 };
@@ -583,11 +582,19 @@ export function buildSettlementDetailViewModel({
   settlement: GetTripSettlementResponse;
   expenseDays: SettlementExpenseHistoryDayInput[];
 }): SettlementDetailViewModel {
+  const summaries = new Map(settlement.currencySummaries.map((summary) => [summary.currency, summary]));
+  for (const { expenses } of expenseDays) {
+    for (const { currency } of expenses) {
+      if (!summaries.has(currency)) {
+        summaries.set(currency, { currency, totalPaidMinor: 0, totalShareMinor: 0, balances: [], suggestedTransfers: [] });
+      }
+    }
+  }
   return {
     title: '정산 장부 상세',
     latestNotice: '현재 장부 기록 기준으로 계산된 최신 정산이에요.',
     formulaCopy: '결제 금액 - 부담 금액 = 받을/보낼 금액',
-    currencySections: settlement.currencySummaries.map((summary) => {
+    currencySections: [...summaries.values()].map((summary) => {
       const expenseRows = buildSettlementDetailExpenseRows(expenseDays, summary.currency);
       return {
         currency: summary.currency,
@@ -603,10 +610,11 @@ export function buildSettlementDetailViewModel({
   };
 }
 
-function buildSettlementDetailBalanceRows(summary: ApiSettlementCurrencySummary): SettlementBalanceRowViewModel[] {
+export function buildSettlementDetailBalanceRows(summary: ApiSettlementCurrencySummary) {
   return summary.balances.map((balance) => {
     const direction = settlementNetDirection(balance.netMinor);
     return {
+      participantId: balance.participant.participantId,
       displayName: normalizeDisplayName(balance.participant.displayName),
       statusLabel: balance.participant.participantStatus === 'removed' ? '이전 참여자' : null,
       paidMinor: balance.paidMinor,
@@ -621,8 +629,10 @@ function buildSettlementDetailBalanceRows(summary: ApiSettlementCurrencySummary)
   });
 }
 
-function buildSettlementDetailTransferRows(summary: ApiSettlementCurrencySummary): SettlementTransferRowViewModel[] {
+export function buildSettlementDetailTransferRows(summary: ApiSettlementCurrencySummary) {
   return summary.suggestedTransfers.map((transfer) => ({
+    fromId: transfer.fromParticipant.participantId,
+    toId: transfer.toParticipant.participantId,
     fromName: normalizeDisplayName(transfer.fromParticipant.displayName),
     toName: normalizeDisplayName(transfer.toParticipant.displayName),
     amountMinor: transfer.amountMinor,
@@ -648,24 +658,17 @@ function settlementDetailExpenseRow(
   contextLabel: string,
 ): SettlementDetailExpenseRowViewModel {
   const categoryMeta = getExpenseCategoryMarkerMeta(expense.expenseCategory);
+  const evidence = buildExpenseEvidence(expense);
   return {
-    id: expense.id,
-    title: expense.displayTitle.trim() || expense.place?.name.trim() || '지출',
+    ...evidence,
     contextLabel,
     amountMinor: expense.amountMinor,
-    amountLabel: formatMoney(expense.amountMinor, expense.currency),
     currency: expense.currency,
-    payerLabel: `${normalizeDisplayName(expense.payer.displayName)} 결제`,
-    splitRows: [...expense.splits]
-      .sort((left, right) => left.splitOrder - right.splitOrder)
-      .map((split) => ({
-        displayName: normalizeDisplayName(split.participant.displayName),
-        amountMinor: split.amountMinor,
-        amountLabel: formatMoney(split.amountMinor, expense.currency),
-      })),
+    payerLabel: `${evidence.payerName} 결제`,
+    splitRows: evidence.shareRows,
     category: expense.expenseCategory,
     categoryLabel: categoryMeta.label,
-    settlementLabel: expense.includeInSettlement ? '정산 포함' : '최종 정산 제외',
+    settlementLabel: expense.includeInSettlement ? '공동 지출 · 정산 포함' : `${excludedExpenseKind(expense)} · 정산 제외`,
     includeInSettlement: expense.includeInSettlement,
   };
 }
@@ -761,7 +764,7 @@ export function buildSettlementTransferViewModel({
   };
 }
 
-function buildCurrencyRuleNotice(currencies: SupportedCurrency[]): SettlementCurrencyRuleNoticeViewModel {
+export function buildCurrencyRuleNotice(currencies: SupportedCurrency[]): SettlementCurrencyRuleNoticeViewModel {
   if (currencies.length <= 1) {
     const currency = currencies[0] ?? 'KRW';
     return {

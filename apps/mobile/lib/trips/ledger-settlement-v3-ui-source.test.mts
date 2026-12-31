@@ -73,12 +73,10 @@ test('03 settlement: approved audit layout without 이번 여행에서', () => {
   assert.match(settle, /listTripExpenses/);
   const totals = settle.indexOf('section.basisRows.map');
   const receipts = settle.indexOf('section.receipts.map');
-  const people = settle.indexOf('section.people.map');
-  const transfers = settle.indexOf('section.transfers.map');
-  assert.ok(totals > 0 && totals < receipts && receipts < people && people < transfers);
+  const conclusions = settle.indexOf('<SettlementConclusions');
+  assert.ok(conclusions > 0 && conclusions < totals && totals < receipts);
   assert.match(settle, /제외 내역/);
   assert.match(settle, /분담 합계/);
-  assert.match(settle, /결제액 \/ 부담액/);
   assert.match(settle, /receipt\.emptyNotice/);
   assert.match(settle, /label=\"장부 확인하기\"/);
   assert.match(settle, /accessibilityState=\{\{ expanded/);
