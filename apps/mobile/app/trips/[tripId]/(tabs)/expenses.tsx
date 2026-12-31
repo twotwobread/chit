@@ -18,6 +18,7 @@ import type { ListTripExpensesResponse } from '@i-um/api-contract';
 
 import { FilterChip, IconButton, theme } from '../../../../lib/design';
 import { ledgerSettlementColors } from '../../../../lib/design/ledger-settlement-colors';
+import { TripSpendReport } from '../../../../lib/trip-ui/TripSpendReport';
 import { PlaceTypeIconTile } from '../../../../lib/trip-ui/PlaceTypeIcon';
 import {
   IconTile,
@@ -69,7 +70,7 @@ const v3 = theme.color.v3;
 
 type TripExpensesState =
   | { status: 'loading' }
-  | { status: 'ready'; response: ListTripExpensesResponse }
+  | { status: 'ready'; query: string; response: ListTripExpensesResponse }
   | { status: 'auth' }
   | { status: 'notFound' }
   | { status: 'error' };
@@ -156,7 +157,7 @@ export default function TripExpensesTabScreen() {
     try {
       const response = await listTripExpenses(tripId, debouncedSearchQuery);
       if (requestSeq.current === requestID) {
-        setState({ status: 'ready', response });
+        setState({ status: 'ready', query: debouncedSearchQuery, response });
         setIsSearching(false);
       }
     } catch {
@@ -216,33 +217,38 @@ export default function TripExpensesTabScreen() {
           />
         ) : null}
         {state.status === 'ready' && detail ? (
-          <ExpenseContent
-            mode={expenseRouteState.mode}
-            onBack={() => updateExpenseRouteState({ mode: 'main', selectedCategory: null, selectedDayId: null })}
-            onCategorySelect={(category) =>
-              updateExpenseRouteState({ mode: 'categories', selectedCategory: category, selectedDayId: null })
-            }
-            onAddExpense={expenseEntryRoute ? () => router.push(expenseEntryRoute) : undefined}
-            onDaySelect={(dayId) =>
-              updateExpenseRouteState({ mode: 'days', selectedCategory: null, selectedDayId: dayId })
-            }
-            onOpenCategories={() => updateExpenseRouteState({ mode: 'categories', selectedDayId: null })}
-            onOpenDays={() => updateExpenseRouteState({ mode: 'days', selectedCategory: null })}
-            response={state.response}
-            search={{
-              activeQuery: debouncedSearchQuery,
-              hasResults: hasTripExpenseRows(state.response),
-              isSearching,
-              onChange: setSearchInput,
-              onClear: clearSearch,
-              onSubmit: submitSearch,
-              query: searchInput,
-            }}
-            selectedCategory={expenseRouteState.selectedCategory}
-            selectedDayId={expenseRouteState.selectedDayId}
-            tripDays={detail.days}
-            tripId={tripId ?? ''}
-          />
+          <>
+            {expenseRouteState.mode === 'main' && !state.query && !searchInput && (
+              <TripSpendReport key={tripId} days={detail.days} response={state.response} />
+            )}
+            <ExpenseContent
+              mode={expenseRouteState.mode}
+              onBack={() => updateExpenseRouteState({ mode: 'main', selectedCategory: null, selectedDayId: null })}
+              onCategorySelect={(category) =>
+                updateExpenseRouteState({ mode: 'categories', selectedCategory: category, selectedDayId: null })
+              }
+              onAddExpense={expenseEntryRoute ? () => router.push(expenseEntryRoute) : undefined}
+              onDaySelect={(dayId) =>
+                updateExpenseRouteState({ mode: 'days', selectedCategory: null, selectedDayId: dayId })
+              }
+              onOpenCategories={() => updateExpenseRouteState({ mode: 'categories', selectedDayId: null })}
+              onOpenDays={() => updateExpenseRouteState({ mode: 'days', selectedCategory: null })}
+              response={state.response}
+              search={{
+                activeQuery: debouncedSearchQuery,
+                hasResults: hasTripExpenseRows(state.response),
+                isSearching,
+                onChange: setSearchInput,
+                onClear: clearSearch,
+                onSubmit: submitSearch,
+                query: searchInput,
+              }}
+              selectedCategory={expenseRouteState.selectedCategory}
+              selectedDayId={expenseRouteState.selectedDayId}
+              tripDays={detail.days}
+              tripId={tripId ?? ''}
+            />
+          </>
         ) : null}
       </TripScreen>
     </View>

@@ -130,7 +130,7 @@ function emptyNotice(expenses: DayExpenseListItem[] | null): string | null {
 }
 
 /** A payer-only split is the app's personal expense (wallet "내 돈"); nothing else is called personal. */
-function isPersonalExpense(expense: DayExpenseListItem): boolean {
+export function isPersonalExpense(expense: DayExpenseListItem): boolean {
   const payerId = expense.payer.participantId;
   return (
     payerId !== null &&
