@@ -245,7 +245,8 @@ export function QuickExpenseForm({
   const [activeSheet, setActiveSheet] = useState<'split' | 'settlement' | 'schedule' | 'category' | 'currency' | null>(
     null,
   );
-  const initialEntryMode = receiptDraft || mode === 'today' ? 'manual' : 'choice';
+  const initialEntryMode =
+    receiptDraft || mode === 'today' || amountInput || titleInput || memoInput ? 'manual' : 'choice';
   const [entryMode, setEntryMode] = useState<'choice' | 'manual'>(initialEntryMode);
   const [scannerVisible, setScannerVisible] = useState(false);
   const [paymentDatePickerOpen, setPaymentDatePickerOpen] = useState(false);

@@ -1,23 +1,15 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import {
   type ExpenseCategory,
   type ExpenseReceiptDraft,
-  type GetDayScheduleItemsResponse,
   type ScheduleItem,
   type SupportedCurrency,
-  type TripParticipantListItem,
 } from '@i-um/api-contract';
 
 import { apiErrorStatus, clearStoredSessionOnAuthError, isApiStatus } from '../auth/errors';
-import {
-  cancelExpenseReceiptDraft,
-  createManualTripPlace,
-  createQuickExpense,
-  createTripExpense,
-  updateExpense,
-} from '../trips/expense-api';
+import { cancelExpenseReceiptDraft, createManualTripPlace } from '../trips/expense-api';
 import { getTripDayItinerary, listTripScheduleItems } from '../trips/itinerary-api';
 import { listTripParticipants } from '../trips/trip-api';
 import { getScheduleItems } from '../trips/day-itinerary';
@@ -29,7 +21,6 @@ import {
   buildCreateTripExpenseRequest,
   buildDefaultSplitParticipantIds,
   buildQuickExpenseManualSplitInputsFromRows,
-  buildQuickExpenseMemoUpdateRequest,
   buildQuickExpenseViewModel,
   buildSavedEqualSplitSummary,
   formatAmountInput,
@@ -45,20 +36,20 @@ import {
   type QuickExpenseSplitPolicy,
   type QuickExpenseViewModel,
 } from '../trips/quick-expense';
+import { getStoredAuthUser } from '../auth/client';
+import { offlineQuickExpenseStore as store } from '../trips/offline-quick-expense-async-storage';
+import {
+  newOfflineQuickExpenseClientMutationId,
+  type FullExpenseDraft,
+  type FullExpenseDraftScope,
+  type FullExpenseContext,
+} from '../trips/offline-quick-expense-store';
+import { syncFullExpenses } from '../trips/sync-full-expense';
 import { localDateString } from '../trips/status';
 
 export type QuickExpenseState =
   | { status: 'loading' }
-  | {
-      status: 'success';
-      tripName: string;
-      currency: SupportedCurrency;
-      itinerary: GetDayScheduleItemsResponse;
-      itineraries: GetDayScheduleItemsResponse[];
-      participants: TripParticipantListItem[];
-      mode: 'today' | 'settlement';
-      shouldChooseItem: boolean;
-    }
+  | FullExpenseContext
   | { status: 'auth' }
   | { status: 'invalid' }
   | { status: 'notFound'; message: string }
@@ -71,7 +62,9 @@ export function useQuickExpenseController() {
     itemId: itemIdParam,
     returnTo: returnToParam,
     returnDayId: returnDayIdParam,
+    recoveryId,
   } = useLocalSearchParams<{
+    recoveryId?: string;
     tripId?: string | string[];
     date?: string | string[];
     itemId?: string | string[];
@@ -108,6 +101,84 @@ export function useQuickExpenseController() {
   const [receiptPlaceBusy, setReceiptPlaceBusy] = useState(false);
   const [receiptMessage, setReceiptMessage] = useState<string | null>(null);
 
+  const [scope, setScope] = useState<FullExpenseDraftScope | null>(null);
+  const mutationId = useRef('');
+  const recoveryVersion = useRef<string | undefined>(undefined);
+  const originalFields = useRef<Pick<FullExpenseDraft, 'expenseKind' | 'originalReceiptId'>>({});
+  const loadVersion = useRef(0);
+  const submitted = useRef(false);
+  const submitting = useRef(false);
+  const [localStatus, setLocalStatus] = useState<string | null>(null);
+  const fullDraft = useMemo<FullExpenseDraft | null>(
+    () =>
+      state.status === 'success'
+        ? {
+            ...originalFields.current,
+            context: state,
+            mutationId: mutationId.current,
+            titleInput,
+            expenseDateInput,
+            amountInput,
+            memoInput,
+            selectedItemId,
+            selectedTripDayId,
+            payerParticipantId,
+            selectedSplitParticipantIds,
+            splitPolicy,
+            manualSplitInputs,
+            includeInSettlement,
+            expenseCategory,
+            selectedTripPlaceId,
+            receiptDraft,
+          }
+        : null,
+    [
+      state,
+      titleInput,
+      expenseDateInput,
+      amountInput,
+      memoInput,
+      selectedItemId,
+      selectedTripDayId,
+      payerParticipantId,
+      selectedSplitParticipantIds,
+      splitPolicy,
+      manualSplitInputs,
+      includeInSettlement,
+      expenseCategory,
+      selectedTripPlaceId,
+      receiptDraft,
+    ],
+  );
+
+  useEffect(() => {
+    if (scope && fullDraft && !submitted.current) {
+      void store
+        .saveFullDraft(scope, fullDraft)
+        .catch(() => setFormMessage('임시 저장에 실패했어요. 기기 저장 공간을 확인해주세요.'));
+    }
+  }, [scope, fullDraft]);
+
+  const restore = (draft: FullExpenseDraft) => {
+    originalFields.current = { expenseKind: draft.expenseKind, originalReceiptId: draft.originalReceiptId };
+    mutationId.current = draft.mutationId;
+    setTitleInput(draft.titleInput);
+    setExpenseDateInput(draft.expenseDateInput);
+    setAmountInput(draft.amountInput);
+    setMemoInput(draft.memoInput);
+    setSelectedItemId(draft.selectedItemId);
+    setSelectedTripDayId(draft.selectedTripDayId);
+    setPayerParticipantId(draft.payerParticipantId);
+    setSelectedSplitParticipantIds(draft.selectedSplitParticipantIds);
+    setSplitPolicy(draft.splitPolicy);
+    setManualSplitInputs(draft.manualSplitInputs);
+    setIncludeInSettlement(draft.includeInSettlement);
+    setExpenseCategory(draft.expenseCategory);
+    setSelectedTripPlaceId(draft.selectedTripPlaceId);
+    setReceiptDraft(draft.receiptDraft);
+    setState(draft.context);
+  };
+
   const handleAuthError = useCallback(async (error: unknown) => {
     if (!(await clearStoredSessionOnAuthError(error))) {
       return false;
@@ -123,6 +194,8 @@ export function useQuickExpenseController() {
       return;
     }
 
+    const version = ++loadVersion.current;
+    setScope(null);
     setState({ status: 'loading' });
     setSaving(false);
     setErrors({});
@@ -134,28 +207,77 @@ export function useQuickExpenseController() {
     setReceiptPlaceBusy(false);
     setReceiptMessage(null);
 
+    let restored = false;
     const shellDetail = resolveTripShellDetail(shellState, tripId);
-    if (shellDetail.status === 'pending') {
-      return;
-    }
-    if (shellDetail.status !== 'success') {
-      setState(quickExpenseShellFailureState(shellDetail.status));
-      return;
-    }
-
     try {
+      const user = await getStoredAuthUser();
+      if (version !== loadVersion.current) return;
+      if (shellDetail.status === 'auth' || shellDetail.status === 'notFound') {
+        setState(quickExpenseShellFailureState(shellDetail.status));
+        return;
+      }
+      const nextScope = {
+        ownerUserId: user.id,
+        tripId,
+        tripDayId: date,
+        route: returnTo ?? 'day',
+        itemId: routeItemId,
+        recoveryId,
+        returnDayId: routeReturnDayId,
+      };
+      const cached = await store.loadFullDraft(nextScope);
+      const queue = await store.listQueue(tripId, user.id);
+      if (version !== loadVersion.current) return;
+      const recovery = recoveryId
+        ? queue.find((item) => item.id === recoveryId && item.status === 'failed' && !item.deliveryUncertain)
+        : null;
+      if (recoveryId && !recovery) {
+        setState({ status: 'error', message: '목록에서 현재 저장 상태를 다시 확인해주세요.' });
+        return;
+      }
+      recoveryVersion.current = recovery?.updatedAt;
+      originalFields.current = {};
+      setLocalStatus(null);
+      submitted.current = false;
+      const draft = cached ?? recovery?.fullEntry?.draft;
+      if (draft && (!queue.some((item) => item.id === draft.mutationId) || recovery)) {
+        setScope(nextScope);
+        restore(draft);
+        restored = true;
+        if (shellDetail.status !== 'success') return;
+      }
+      if (shellDetail.status === 'pending') return;
+      if (shellDetail.status !== 'success') {
+        setState(quickExpenseShellFailureState(shellDetail.status));
+        return;
+      }
       const participantsResponse = await listTripParticipants(tripId);
       const tripDetail = shellDetail.detail;
-      const formMode = resolveQuickExpenseFormMode(returnTo);
+      const formMode = recovery && recovery.endpoint !== 'trip' ? 'today' : resolveQuickExpenseFormMode(returnTo);
       const usesTripExpenseMode = formMode === 'settlement';
       const itineraries = usesTripExpenseMode
         ? buildTripItinerariesFromTripScheduleItems(tripDetail.days, await listTripScheduleItems(tripId))
         : [await getTripDayItinerary(tripId, date)];
       const itinerary = itineraries.find((candidate) => candidate.day.id === date) ?? itineraries[0];
+      if (version !== loadVersion.current) return;
       if (!itinerary) {
         setState({ status: 'invalid' });
         return;
       }
+      if (restored) {
+        setState((current) =>
+          current.status === 'success'
+            ? {
+                ...current,
+                itinerary,
+                itineraries,
+                participants: participantsResponse.participants,
+              }
+            : current,
+        );
+        return;
+      }
+      setScope(nextScope);
       const scheduleItems = itineraries.flatMap((candidate) => getScheduleItems(candidate));
       const selectedItemId = usesTripExpenseMode
         ? routeItemId && scheduleItems.some((item) => item.id === routeItemId)
@@ -166,22 +288,7 @@ export function useQuickExpenseController() {
         ? resolveQuickExpenseItemDayId(itineraries, selectedItemId)
         : (resolveQuickExpenseItemDayId(itineraries, selectedItemId) ?? itinerary.day.id);
       const participants = participantsResponse.participants;
-      setSelectedItemId(selectedItemId);
-      setSelectedTripDayId(initialTripDayId);
-      setExpenseCategory(expenseCategoryFromScheduleItems(scheduleItems, selectedItemId));
-      setPayerParticipantId(participants.length === 1 ? participants[0].participantId : null);
-      setSelectedSplitParticipantIds(buildDefaultSplitParticipantIds(participants));
-      setSplitPolicy('equal');
-      setManualSplitInputs([]);
-      setIncludeInSettlement(true);
-      setTitleInput('');
-      setExpenseDateInput(localDateString());
-      setAmountInput('');
-      setMemoInput('');
-      setReceiptDraft(null);
-      setSelectedTripPlaceId(null);
-      setReceiptMessage(null);
-      setState({
+      const context: FullExpenseContext = {
         status: 'success',
         tripName: tripDetail.trip.name,
         currency: tripDetail.trip.defaultCurrency,
@@ -190,8 +297,56 @@ export function useQuickExpenseController() {
         mode: formMode,
         participants,
         shouldChooseItem: !usesTripExpenseMode && selectedItemId === null,
-      });
+      };
+      if (recovery) {
+        const request = recovery.request;
+        const currency = request.currency ?? context.currency;
+        restore({
+          context: { ...context, currency },
+          mutationId: recovery.id,
+          expenseKind: request.expenseKind,
+          originalReceiptId: request.receiptDraftId,
+          receiptDraft: null,
+          titleInput: request.title ?? '',
+          expenseDateInput: request.expenseDate ?? localDateString(),
+          amountInput: formatAmountInput(request.amountMinor, currency),
+          memoInput: request.memo ?? '',
+          selectedItemId: request.scheduleItemId,
+          selectedTripDayId: recovery.tripDayId,
+          selectedTripPlaceId: request.tripPlaceId,
+          payerParticipantId: request.payerParticipantId,
+          splitPolicy: request.splitPolicy as QuickExpenseSplitPolicy,
+          selectedSplitParticipantIds: request.participantIds ?? request.splits?.map((row) => row.participantId) ?? [],
+          manualSplitInputs:
+            request.splits?.map((row) => ({
+              participantId: row.participantId,
+              amountInput: formatAmountInput(row.amountMinor, currency),
+            })) ?? [],
+          includeInSettlement: request.includeInSettlement ?? request.expenseKind !== 'public_fund',
+          expenseCategory: request.expenseCategory ?? 'etc',
+        });
+      } else {
+        restore({
+          context,
+          mutationId: newOfflineQuickExpenseClientMutationId(),
+          titleInput: '',
+          expenseDateInput: localDateString(),
+          amountInput: '',
+          memoInput: '',
+          selectedItemId,
+          selectedTripDayId: initialTripDayId,
+          payerParticipantId: participants.length === 1 ? participants[0].participantId : null,
+          selectedSplitParticipantIds: buildDefaultSplitParticipantIds(participants),
+          splitPolicy: 'equal',
+          manualSplitInputs: [],
+          includeInSettlement: true,
+          expenseCategory: expenseCategoryFromScheduleItems(scheduleItems, selectedItemId),
+          selectedTripPlaceId: null,
+          receiptDraft: null,
+        });
+      }
     } catch (error) {
+      if (version !== loadVersion.current) return;
       if (await handleAuthError(error)) {
         return;
       }
@@ -199,16 +354,20 @@ export function useQuickExpenseController() {
         setState({ status: 'notFound', message: quickExpenseFailureMessage(apiErrorStatus(error)) });
         return;
       }
+      if (restored) return;
       setState({
         status: 'error',
         message: quickExpenseFailureMessage(apiErrorStatus(error)),
       });
     }
-  }, [date, handleAuthError, returnTo, routeItemId, shellState, tripId]);
+  }, [date, handleAuthError, recoveryId, returnTo, routeItemId, routeReturnDayId, shellState, tripId]);
 
   useFocusEffect(
     useCallback(() => {
       void load();
+      return () => {
+        loadVersion.current++;
+      };
     }, [load]),
   );
 
@@ -323,6 +482,7 @@ export function useQuickExpenseController() {
     if (previousDraft) {
       void cancelExpenseReceiptDraft(tripId, previousDraft.id).catch(() => undefined);
     }
+    originalFields.current.originalReceiptId = null;
     setReceiptDraft(draft);
     setSelectedTripPlaceId(null);
     setReceiptMessage(null);
@@ -422,118 +582,64 @@ export function useQuickExpenseController() {
   };
 
   const submit = async () => {
-    if (state.status !== 'success' || !tripId || !date || saving) {
-      return;
-    }
-
-    const activeManualSplitInputs = manualSplitInputs.filter((input) =>
-      selectedSplitParticipantIds.includes(input.participantId),
-    );
-
-    setSaving(true);
-    setFormMessage(null);
-    setErrors({});
-    try {
-      const response =
-        state.mode === 'settlement'
-          ? await submitSettlementExpense({ activeManualSplitInputs, state })
-          : await submitTodayQuickExpense({ activeManualSplitInputs, state });
-      setSavedSummary(
-        buildSavedEqualSplitSummary({
-          amountMinor: response.expense.amountMinor,
-          currency: response.expense.currency,
-          splits: response.expense.splits,
-        }),
-      );
-      setReceiptDraft(null);
-      setSelectedTripPlaceId(null);
-      setReceiptMessage(null);
-    } catch (error) {
-      if (error instanceof QuickExpenseValidationAbort) {
-        return;
-      }
-      if (await handleAuthError(error)) {
-        return;
-      }
-      if (isApiStatus(error, 409)) {
-        setFormMessage(quickExpenseFailureMessage(apiErrorStatus(error)));
-        await load();
-        return;
-      }
-      if (isApiStatus(error, 403, 404)) {
-        setFormMessage(quickExpenseFailureMessage(apiErrorStatus(error)));
-        return;
-      }
-      setFormMessage(quickExpenseFailureMessage(apiErrorStatus(error)));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const submitSettlementExpense = async ({
-    activeManualSplitInputs,
-    state,
-  }: {
-    activeManualSplitInputs: QuickExpenseManualSplitInput[];
-    state: Extract<QuickExpenseState, { status: 'success' }>;
-  }) => {
-    const validation = buildCreateTripExpenseRequest({
-      titleInput,
-      expenseDate: expenseDateInput,
+    if (state.status !== 'success' || !scope || !fullDraft || submitting.current || submitted.current) return;
+    const common = {
       amountInput,
       currency: state.currency,
       expenseCategory,
-      selectedTripDayId,
       scheduleItemId: selectedItemId,
       tripPlaceId: selectedTripPlaceId,
       splitPolicy,
       participantIds: selectedSplitParticipantIds,
-      manualSplitInputs: activeManualSplitInputs,
+      manualSplitInputs: manualSplitInputs.filter((row) => selectedSplitParticipantIds.includes(row.participantId)),
       payerParticipantId,
       memoInput,
       includeInSettlement,
-      receiptDraftId: receiptDraft?.id ?? null,
-    });
+      receiptDraftId: receiptDraft?.id ?? originalFields.current.originalReceiptId ?? null,
+    };
+    const isTrip = state.mode === 'settlement';
+    const validation = isTrip
+      ? buildCreateTripExpenseRequest({ ...common, titleInput, expenseDate: expenseDateInput, selectedTripDayId })
+      : buildCreateQuickExpenseRequest({ ...common, clientMutationId: fullDraft.mutationId });
     if (!validation.ok) {
       setErrors(validation.errors);
-      throw new QuickExpenseValidationAbort();
+      return;
     }
-    return createTripExpense(tripId!, validation.request);
-  };
-
-  const submitTodayQuickExpense = async ({
-    activeManualSplitInputs,
-    state,
-  }: {
-    activeManualSplitInputs: QuickExpenseManualSplitInput[];
-    state: Extract<QuickExpenseState, { status: 'success' }>;
-  }) => {
-    const validation = buildCreateQuickExpenseRequest({
-      amountInput,
-      currency: state.currency,
-      expenseCategory,
-      scheduleItemId: selectedItemId,
-      tripPlaceId: selectedTripPlaceId,
-      splitPolicy,
-      participantIds: selectedSplitParticipantIds,
-      manualSplitInputs: activeManualSplitInputs,
-      payerParticipantId,
-      includeInSettlement,
-      receiptDraftId: receiptDraft?.id ?? null,
-    });
-    if (!validation.ok) {
-      setErrors(validation.errors);
-      throw new QuickExpenseValidationAbort();
+    submitting.current = true;
+    setSaving(true);
+    setFormMessage(null);
+    try {
+      if ((await getStoredAuthUser())?.id !== scope.ownerUserId) {
+        setState({ status: 'auth' });
+        return;
+      }
+      await store.enqueue({
+        id: fullDraft.mutationId,
+        ownerUserId: scope.ownerUserId,
+        tripId: scope.tripId,
+        tripDayId: selectedTripDayId ?? scope.tripDayId,
+        endpoint: isTrip ? 'trip' : 'day',
+        expectedFailedVersion: recoveryVersion.current,
+        request: { ...validation.request, ...(fullDraft.expenseKind && { expenseKind: fullDraft.expenseKind }) },
+        fullEntry: { scope, draft: fullDraft },
+      });
+      submitted.current = true;
+      setLocalStatus('기기에 저장했어요. 연결되면 장부에 반영돼요.');
+      await store.clearFullDraft(scope, fullDraft.mutationId);
+      const result = await syncFullExpenses(scope.tripId, scope.ownerUserId, fullDraft.mutationId, ({ expense }) => {
+        setSavedSummary(buildSavedEqualSplitSummary(expense));
+      });
+      if (result.syncedCount) setLocalStatus('장부에 저장했어요.');
+      if (!result.attemptedCount && !result.pendingCount && !result.failedCount)
+        setLocalStatus('장부에서 저장 결과를 확인해주세요.');
+      if (result.failedCount) setLocalStatus('기기에 보관했어요. 장부나 정산에서 저장 상태를 확인해주세요.');
+    } catch (error) {
+      if (!submitted.current && (await handleAuthError(error))) return;
+      if (!submitted.current) setFormMessage('기기에 저장하지 못했어요. 다시 시도해주세요.');
+    } finally {
+      submitting.current = false;
+      setSaving(false);
     }
-
-    const expenseTripDayId =
-      resolveQuickExpenseItemDayId(state.itineraries, selectedItemId) ?? selectedTripDayId ?? date!;
-    const response = await createQuickExpense(tripId!, expenseTripDayId, validation.request);
-    const memoUpdateRequest = buildQuickExpenseMemoUpdateRequest({ createRequest: validation.request, memoInput });
-    if (memoUpdateRequest) {
-      await updateExpense(tripId!, expenseTripDayId, response.expense.id, memoUpdateRequest);
-    }
-    return response;
   };
 
   const returnFromQuickExpense = (returnDayId?: string | null) => {
@@ -589,6 +695,7 @@ export function useQuickExpenseController() {
     goToLogin,
     includeInSettlement,
     load,
+    localStatus,
     manualSplitInputs,
     memoInput,
     payerParticipantId,
@@ -644,8 +751,6 @@ function expenseCategoryFromScheduleItems(items: ScheduleItem[], selectedItemId:
     }
   }
 }
-
-class QuickExpenseValidationAbort extends Error {}
 
 function receiptConfidenceLabel(confidence: string): string {
   if (confidence === 'high') {

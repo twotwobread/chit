@@ -12,6 +12,7 @@ import { createSettlementShareAction } from '../../../../lib/trips/settlement-sh
 import { ConfirmationModal } from '../../../../lib/trip-ui/ConfirmationModal';
 import { LedgerClosePanel } from '../../../../lib/trip-ui/LedgerClosePanel';
 import { V3_SCREEN_PADDING, V3Button, V3Card } from '../../../../lib/trip-ui/SecondaryScreenRows';
+import { FullExpenseRecovery } from '../../../../lib/trip-ui/FullExpenseRecovery';
 import { TripScreen, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
 import { listTripExpenses } from '../../../../lib/trips/expense-api';
 import { getTripSettlement } from '../../../../lib/trips/settlement-api';
@@ -101,6 +102,9 @@ export default function TripSettleTabScreen() {
 
   return (
     <TripScreen contentContainerStyle={styles.content}>
+      {tripId && state.status !== 'auth' && state.status !== 'notFound' ? (
+        <FullExpenseRecovery key={tripId} tripId={tripId} returnTo="settle" onSynced={load} />
+      ) : null}
       {state.status === 'loading' ? <TripStateCard loading title="정산을 불러오는 중..." /> : null}
       {state.status === 'auth' ? (
         <TripStateCard

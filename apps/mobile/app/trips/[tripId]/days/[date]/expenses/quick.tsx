@@ -28,6 +28,7 @@ import { StickyActionFooter, useStickyActionFooterLayout } from '../../../../../
 import { styles } from '../../../../../../lib/trip-ui/QuickExpenseEntryStyles';
 import { useQuickExpenseController } from '../../../../../../lib/trip-ui/useQuickExpenseController';
 
+import { V3Button } from '../../../../../../lib/trip-ui/SecondaryScreenRows';
 import { TripExpenseWriteGate } from '../../../../../../lib/trip-ui/TripExpenseWriteGate';
 
 export default function QuickExpenseScreen() {
@@ -59,6 +60,7 @@ function QuickExpenseEntry() {
     goToLogin,
     includeInSettlement,
     load,
+    localStatus,
     manualSplitInputs,
     memoInput,
     payerParticipantId,
@@ -178,7 +180,8 @@ function QuickExpenseEntry() {
         viewModel,
       })
     : null;
-  const showStickyActions = state.status === 'success' && !savedSummary && Boolean(viewModel) && Boolean(submitState);
+  const showStickyActions =
+    state.status === 'success' && !savedSummary && !localStatus && Boolean(viewModel) && Boolean(submitState);
 
   return (
     <ScreenBackground style={styles.screenRoot}>
@@ -206,11 +209,19 @@ function QuickExpenseEntry() {
           </Card>
         ) : null}
 
+        {localStatus && !savedSummary && state.status === 'success' ? (
+          <View style={styles.header}>
+            <Text accessibilityLiveRegion="polite" style={styles.successTitle}>
+              {localStatus}
+            </Text>
+            <V3Button label="확인" onPress={completeSavedExpense} />
+          </View>
+        ) : null}
         {state.status === 'success' && savedSummary ? (
           <QuickExpenseSavedSummaryCard onDone={completeSavedExpense} summary={savedSummary} />
         ) : null}
 
-        {state.status === 'success' && !savedSummary && viewModel ? (
+        {state.status === 'success' && !savedSummary && !localStatus && viewModel ? (
           <QuickExpenseForm
             amountInput={amountInput}
             errors={errors}

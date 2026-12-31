@@ -26,7 +26,7 @@ import {
 import { listTripFlights } from '../flights/flight-api';
 import { buildTodayFlightCard, type TodayFlightCardViewModel } from '../flights/today';
 import { getGooglePlaceDetails } from '../places/client';
-import { createQuickExpense, listDayExpenses } from '../trips/expense-api';
+import { listDayExpenses } from '../trips/expense-api';
 import {
   createRoutePreview,
   getTripDayItinerary,
@@ -56,7 +56,7 @@ import {
   type OfflineQuickExpenseQueueItem,
   type OfflineQuickExpenseSyncSummary,
 } from '../trips/offline-quick-expense-store';
-import { syncOfflineQuickExpenses } from '../trips/offline-quick-expense-sync';
+import { syncFullExpenses } from '../trips/sync-full-expense';
 import { loadQuickExpensePreset, saveQuickExpensePreset } from '../trips/quick-expense-preset';
 import type { QuickExpenseDraft as QuickExpenseFormDraft } from './QuickExpenseForm';
 import {
@@ -254,12 +254,7 @@ export function useTripTodayController() {
         if (!ownerUser) {
           return null;
         }
-        const result = await syncOfflineQuickExpenses({
-          store: offlineQuickExpenseStore,
-          tripId,
-          ownerUserId: ownerUser.id,
-          createQuickExpense,
-        });
+        const result = await syncFullExpenses(tripId, ownerUser.id);
         if (reload && (result.syncedCount > 0 || result.failedCount > 0 || result.pendingCount > 0)) {
           await load();
         }
@@ -628,13 +623,7 @@ export function useTripTodayController() {
         if (!ownerUser) {
           return;
         }
-        const result = await syncOfflineQuickExpenses({
-          store: offlineQuickExpenseStore,
-          tripId,
-          ownerUserId: ownerUser.id,
-          itemId,
-          createQuickExpense,
-        });
+        const result = await syncFullExpenses(tripId, ownerUser.id, itemId);
         if (result.syncedCount > 0 || result.failedCount > 0 || result.pendingCount > 0) {
           await load();
         }
@@ -877,7 +866,7 @@ function visibleOfflineQuickExpenseQueue(
     serverExpenses.map((expense) => expense.clientMutationId).filter((id): id is string => Boolean(id)),
   );
   return queue.filter((item) => {
-    if (item.tripDayId !== tripDayId) {
+    if (item.fullEntry || item.endpoint === 'trip' || item.tripDayId !== tripDayId) {
       return false;
     }
     const clientMutationId = item.request.clientMutationId?.trim() || item.id;
