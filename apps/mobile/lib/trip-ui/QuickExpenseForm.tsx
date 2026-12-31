@@ -1,7 +1,9 @@
+import { CurrencyField } from './ExpenseCurrencyPickerSheet';
+import { isZeroDecimalCurrency } from '../trips/currencies';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { type PaymentMethod, type ExpenseKind, type ExpenseReceiptDraft } from '@i-um/api-contract';
+import { type PaymentMethod, type SupportedCurrency, type ExpenseKind, type ExpenseReceiptDraft } from '@i-um/api-contract';
 
 import {
   FormField,
@@ -14,6 +16,8 @@ import {
 } from '../design';
 import { cancelExpenseReceiptDraft } from '../trips/expense-api';
 import {
+  formatAmountInput,
+  parseAmountMinor,
   buildExpensePaymentSplitSummaryLabel,
   quickExpenseDirectSplitUnavailableMessage,
   resolveQuickExpenseSheetInitialSplitMode,
@@ -38,6 +42,7 @@ export type QuickExpenseParticipantOption = {
 };
 
 export type QuickExpenseDraft = {
+  currency: SupportedCurrency;
   amountInput: string;
   paymentMethod?: PaymentMethod;
   expenseKind: ExpenseKind;
@@ -50,9 +55,9 @@ export type QuickExpenseDraft = {
 };
 
 export type QuickExpenseSubmitPayload = {
-  amount: number;
-  currency: 'KRW' | 'JPY' | string;
   paymentMethod?: PaymentMethod;
+  amountInput: string;
+  currency: SupportedCurrency;
   expenseKind: ExpenseKind;
   itemId: string;
   payerParticipantId: string;
@@ -63,7 +68,7 @@ export type QuickExpenseSubmitPayload = {
 };
 
 export type QuickExpenseFormProps = {
-  currency?: 'KRW' | 'JPY' | string;
+  currency?: SupportedCurrency;
   itemOptions: QuickExpenseItemOption[];
   participantOptions: QuickExpenseParticipantOption[];
   initialDraft?: Partial<QuickExpenseDraft>;
@@ -94,7 +99,7 @@ const SPLIT_OPTION_LABELS: Record<QuickExpenseSplitPolicy, string> = {
 const SPLIT_OPTIONS = [SPLIT_OPTION_LABELS.equal, SPLIT_OPTION_LABELS.manual];
 
 export function QuickExpenseForm({
-  currency = 'JPY',
+  currency: defaultCurrency = 'JPY',
   errorMessage,
   initialDraft,
   itemOptions,
@@ -122,6 +127,7 @@ export function QuickExpenseForm({
     selectedParticipantCount: defaultSplitIds.length,
   });
   const [draft, setDraft] = useState<QuickExpenseDraft>({
+    currency: initialDraft?.currency ?? defaultCurrency,
     amountInput: initialDraft?.amountInput ?? '',
     paymentMethod: initialDraft?.paymentMethod,
     expenseKind: initialDraft?.expenseKind ?? 'regular',
@@ -132,6 +138,7 @@ export function QuickExpenseForm({
     memoInput: initialDraft?.memoInput ?? '',
     includeInSettlement: initialDraft?.includeInSettlement ?? true,
   });
+  const currency = draft.currency;
   const [errors, setErrors] = useState<QuickExpenseErrors>({});
   const [settlementTouched, setSettlementTouched] = useState(false);
   const [itemSelectorExpanded, setItemSelectorExpanded] = useState(false);
@@ -234,7 +241,7 @@ export function QuickExpenseForm({
     const candidateCurrency = extraction.currency ?? currency;
     if (extraction.totalAmountMinor != null) {
       if (candidateCurrency === currency) {
-        updateDraft({ amountInput: formatReceiptAmountInput(extraction.totalAmountMinor, currency) });
+        updateDraft({ amountInput: formatAmountInput(extraction.totalAmountMinor, currency) });
         setErrors((current) => ({ ...current, amount: undefined }));
       } else {
         warnings.push(`영수증 통화(${candidateCurrency})가 여행 통화(${currency})와 달라 금액은 직접 확인해주세요.`);
@@ -252,9 +259,9 @@ export function QuickExpenseForm({
   };
 
   const save = () => {
-    const parsedAmount = parseAmountInput(draft.amountInput);
+    const parsedAmount = parseAmountMinor(draft.amountInput, currency);
     const nextErrors: QuickExpenseErrors = {};
-    if (parsedAmount == null || parsedAmount <= 0) {
+    if (!parsedAmount.ok) {
       nextErrors.amount = '금액을 입력해주세요.';
     }
     if (!draft.itemId) {
@@ -268,7 +275,7 @@ export function QuickExpenseForm({
     }
 
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0 || parsedAmount == null || !draft.itemId || !draft.payerParticipantId) {
+    if (Object.keys(nextErrors).length > 0 || !parsedAmount.ok || !draft.itemId || !draft.payerParticipantId) {
       if (nextErrors.amount) {
         amountInputRef.current?.focus();
       } else if (nextErrors.item) {
@@ -280,7 +287,7 @@ export function QuickExpenseForm({
     }
 
     onSave({
-      amount: parsedAmount,
+      amountInput: draft.amountInput,
       currency,
       paymentMethod: draft.paymentMethod,
       expenseKind: draft.expenseKind,
@@ -334,11 +341,12 @@ export function QuickExpenseForm({
   return (
     <>
       <View style={styles.wrap}>
+        <CurrencyField label="지출 통화" currency={currency} disabled={submitting} onSelectCurrency={(next) => updateDraft({ currency: next })} />
         <FormField errorText={errors.amount} label="금액">
           <View style={styles.amountField}>
             <TextInput
               accessibilityLabel="금액"
-              keyboardType="decimal-pad"
+              keyboardType={isZeroDecimalCurrency(currency) ? 'number-pad' : 'decimal-pad'}
               onChangeText={(amountInput) => updateDraft({ amountInput })}
               placeholder="0"
               ref={amountInputRef}
@@ -707,15 +715,6 @@ function ParticipantChip({
   );
 }
 
-function parseAmountInput(value: string): number | null {
-  const normalized = value.trim().replaceAll(',', '');
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
-    return null;
-  }
-
-  const amount = Number(normalized);
-  return Number.isFinite(amount) ? amount : null;
-}
 
 function currencyLabel(currency: string): string {
   if (currency === 'JPY') {
@@ -727,12 +726,6 @@ function currencyLabel(currency: string): string {
   return currency;
 }
 
-function formatReceiptAmountInput(amountMinor: number, currency: string): string {
-  if (currency === 'KRW' || currency === 'JPY') {
-    return String(amountMinor);
-  }
-  return (amountMinor / 100).toFixed(2);
-}
 
 function receiptConfidenceLabel(confidence: string): string {
   if (confidence === 'high') {

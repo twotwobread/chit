@@ -9,6 +9,7 @@ import type {
   SupportedCurrency,
   TripParticipantListItem,
 } from '@i-um/api-contract';
+import { isSupportedCurrency } from './currencies';
 
 import { isPaymentMethod } from './payment-method';
 import type { QuickExpenseManualSplitInput, QuickExpenseSplitPolicy } from './quick-expense';
@@ -85,6 +86,7 @@ export type OfflineQuickExpenseDraft = {
   tripDayId: string;
   amountInput: string;
   paymentMethod?: PaymentMethod;
+  currency?: SupportedCurrency;
   expenseKind: ExpenseKind;
   itemId: string | null;
   payerParticipantId: string | null;
@@ -497,6 +499,7 @@ function normalizeDraft(
     tripDayId,
     amountInput: value.amountInput,
     ...(isPaymentMethod(value.paymentMethod) && { paymentMethod: value.paymentMethod }),
+    ...(typeof value.currency === 'string' && isSupportedCurrency(value.currency) ? { currency: value.currency } : {}),
     expenseKind,
     itemId: value.itemId,
     payerParticipantId: value.payerParticipantId,

@@ -1,9 +1,10 @@
+import { CurrencyField } from '../../lib/trip-ui/ExpenseCurrencyPickerSheet';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { EventCategory, MeetingListItem, MeetingMember } from '@i-um/api-contract';
+import type { SupportedCurrency, EventCategory, MeetingListItem, MeetingMember } from '@i-um/api-contract';
 
 import { getStoredAuthUser } from '../../lib/auth/client';
 import {
@@ -43,6 +44,7 @@ export default function NewOutingEventScreen() {
   const [date, setDate] = useState(() => todayString());
   const [calendarMonth, setCalendarMonth] = useState(() => monthStringFromDate(new Date()));
   const [startTime, setStartTime] = useState('');
+  const [currency, setCurrency] = useState<SupportedCurrency>('KRW');
   const [category, setCategory] = useState<EventCategory>('custom');
   const [placeName, setPlaceName] = useState('');
   const [placeAddress, setPlaceAddress] = useState('');
@@ -125,6 +127,7 @@ export default function NewOutingEventScreen() {
 
   const submit = async () => {
     const form = {
+      currency,
       title,
       date,
       startTime,
@@ -205,6 +208,7 @@ export default function NewOutingEventScreen() {
               ))}
             </View>
           </View>
+          <CurrencyField label="기본 통화" currency={currency} disabled={submitting} onSelectCurrency={setCurrency} />
         </SectionCard>
 
         <SectionCard title="장소">

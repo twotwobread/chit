@@ -1,3 +1,4 @@
+import { currencyNames, formatMoney, isZeroDecimalCurrency } from './currencies';
 import type { Href } from 'expo-router';
 
 import type {
@@ -149,7 +150,6 @@ export type QuickExpenseViewModel = {
   emptyMessage: string | null;
 };
 
-const zeroDecimalCurrencies = new Set<SupportedCurrency>(['KRW', 'JPY']);
 
 export type QuickExpenseReturnTo = 'settle' | 'expenses';
 
@@ -483,7 +483,7 @@ export function buildQuickExpenseViewModel({
     dayLabel: isAllDayMode ? '전체 일정' : formatTripDayLabel(itinerary.day.dayOrder),
     formattedDate: isAllDayMode ? itineraryDateRangeLabel(itineraryList) : formatTripDayDate(itinerary.day.date),
     currency,
-    currencyLabel: currencyLabel(currency),
+    currencyLabel: currencyNames[currency],
     selectedItem,
     selectedTripDayId: activeTripDayId,
     dayOptions,
@@ -526,7 +526,7 @@ export function parseAmountMinor(
     return amountError();
   }
 
-  if (zeroDecimalCurrencies.has(currency)) {
+  if (isZeroDecimalCurrency(currency)) {
     if (!/^\d+$/.test(normalized)) {
       return amountError();
     }
@@ -548,24 +548,14 @@ export function parseAmountMinor(
   return { ok: true, amountMinor: amount };
 }
 
-export function formatMoney(amountMinor: number, currency: SupportedCurrency): string {
-  if (currency === 'KRW') {
-    return `${formatInteger(amountMinor)}원`;
-  }
-  if (currency === 'JPY') {
-    return `${formatInteger(amountMinor)}엔`;
-  }
-  const amount = (amountMinor / 100).toFixed(2);
-  const [major, fraction] = amount.split('.');
-  const prefix = currency === 'USD' ? '$' : '€';
-  return `${prefix}${formatInteger(Number(major))}.${fraction}`;
-}
+export { formatMoney } from './currencies';
 
 export function formatAmountInput(amountMinor: number, currency: SupportedCurrency): string {
-  if (currency === 'KRW' || currency === 'JPY') {
+  if (isZeroDecimalCurrency(currency)) {
     return String(amountMinor);
   }
-  return (amountMinor / 100).toFixed(2);
+  const magnitude = Math.abs(amountMinor);
+  return `${amountMinor < 0 ? '-' : ''}${Math.floor(magnitude / 100)}.${String(magnitude % 100).padStart(2, '0')}`;
 }
 
 export function buildDefaultEqualSplitPreview({
@@ -995,7 +985,7 @@ function parseManualSplitAmountInput(
   if (normalized === '') {
     return { status: 'empty' };
   }
-  if (zeroDecimalCurrencies.has(currency) ? /^0+$/.test(normalized) : /^0+(\.0{1,2})?$/.test(normalized)) {
+  if (isZeroDecimalCurrency(currency) ? /^0+$/.test(normalized) : /^0+(\.0{1,2})?$/.test(normalized)) {
     return { status: 'empty' };
   }
   const parsed = parseAmountMinor(input, currency);
@@ -1084,22 +1074,7 @@ function normalizeParticipantDisplayName(value: string): string {
   return value.trim() || '참여자';
 }
 
-function currencyLabel(currency: SupportedCurrency): string {
-  switch (currency) {
-    case 'KRW':
-      return '원';
-    case 'JPY':
-      return '엔';
-    case 'USD':
-      return '달러';
-    case 'EUR':
-      return '유로';
-  }
-}
 
-function formatInteger(value: number): string {
-  return new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 }).format(value);
-}
 
 function amountError(): { ok: false; message: string } {
   return { ok: false, message: '금액을 1 이상 입력해주세요.' };

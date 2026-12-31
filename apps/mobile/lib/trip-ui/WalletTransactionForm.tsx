@@ -1,4 +1,5 @@
 import { submitWalletWrite } from '../trips/wallet-persistence';
+import { isZeroDecimalCurrency } from '../trips/currencies';
 import { useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import type { SupportedCurrency, WalletTransaction } from '@i-um/api-contract';
@@ -102,7 +103,7 @@ export function WalletTransactionForm({
       <TextInput
         accessibilityLabel={`${walletActionLabels[action]} 금액 ${currency}`}
         editable={!locked}
-        keyboardType={currency === 'KRW' || currency === 'JPY' ? 'number-pad' : 'decimal-pad'}
+        keyboardType={isZeroDecimalCurrency(currency) ? 'number-pad' : 'decimal-pad'}
         value={amount}
         placeholder="0"
         maxLength={16}

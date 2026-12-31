@@ -1,9 +1,12 @@
+import { CurrencyField } from '../../../lib/trip-ui/ExpenseCurrencyPickerSheet';
+import { isZeroDecimalCurrency } from '../../../lib/trips/currencies';
+import { parseAmountMinor } from '../../../lib/trips/quick-expense';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { GetEventResponse, GetEventSettlementResponse, ListEventExpensesResponse } from '@i-um/api-contract';
+import type { SupportedCurrency, GetEventResponse, GetEventSettlementResponse, ListEventExpensesResponse } from '@i-um/api-contract';
 
 import { Plus, ReceiptText, Users } from 'lucide-react-native';
 
@@ -44,6 +47,8 @@ export default function EventExpensesScreen() {
   const [settlementResponse, setSettlementResponse] = useState<GetEventSettlementResponse | null>(null);
   const [titleInput, setTitleInput] = useState('');
   const [amountInput, setAmountInput] = useState('');
+  const [selectedCurrency, setSelectedCurrency] = useState<SupportedCurrency>();
+  const currency = selectedCurrency ?? eventResponse?.event.defaultCurrency ?? 'KRW';
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [closed, setClosed] = useState(false);
@@ -97,7 +102,7 @@ export default function EventExpensesScreen() {
           title: titleInput,
           expenseDate: eventResponse.event.startDate,
           amountText: amountInput,
-          currency: eventResponse.event.defaultCurrency,
+          currency,
           payerParticipantId,
           participantIds,
         }),
@@ -111,7 +116,7 @@ export default function EventExpensesScreen() {
     } finally {
       setSaving(false);
     }
-  }, [amountInput, eventId, eventResponse, load, titleInput]);
+  }, [amountInput, currency, eventId, eventResponse, load, titleInput]);
 
   if (loading) {
     return (
@@ -140,7 +145,7 @@ export default function EventExpensesScreen() {
   const viewModel = buildEventLedgerViewModel(expensesResponse);
   const settlementLabels = buildEventSettlementSummaryLabels(settlementResponse);
   const canSave =
-    titleInput.trim().length > 0 && amountInput.trim().length > 0 && eventResponse.participants.length > 0;
+    titleInput.trim().length > 0 && parseAmountMinor(amountInput, currency).ok && eventResponse.participants.length > 0;
 
   const hasExpenses = viewModel.rows.length > 0;
   const settlementIcon = (
@@ -187,6 +192,7 @@ export default function EventExpensesScreen() {
               label={hasExpenses ? '지출 추가하기' : '첫 지출 기록하기'}
               onPress={() => {
                 setError(null);
+                setSelectedCurrency(undefined);
                 setComposerOpen(true);
               }}
             />
@@ -204,11 +210,12 @@ export default function EventExpensesScreen() {
               style={styles.input}
               value={titleInput}
             />
+            <CurrencyField label="지출 통화" currency={currency} disabled={saving} onSelectCurrency={setSelectedCurrency} />
             <TextInput
-              accessibilityLabel="지출 금액"
-              keyboardType="number-pad"
+              accessibilityLabel={`지출 금액 ${currency}`}
+              keyboardType={isZeroDecimalCurrency(currency) ? 'number-pad' : 'decimal-pad'}
               onChangeText={setAmountInput}
-              placeholder={`금액 (${eventResponse.event.defaultCurrency})`}
+              placeholder={`금액 (${currency})`}
               placeholderTextColor={theme.color.v3.muted}
               style={[styles.input, styles.amountInput]}
               value={amountInput}

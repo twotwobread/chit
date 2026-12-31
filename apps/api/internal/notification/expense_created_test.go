@@ -95,3 +95,13 @@ func containsAny(value string, needles []string) bool {
 	}
 	return false
 }
+
+func TestFormatMoneyTravelCurrencies(t *testing.T) {
+	for currency, want := range map[string]string{
+		"VND": "1,234동", "GBP": "GBP 12.34", "THB": "THB 12.34",
+	} {
+		if got := FormatMoney(1234, currency); got != want {
+			t.Errorf("FormatMoney(1234, %q) = %q, want %q", currency, got, want)
+		}
+	}
+}

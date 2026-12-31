@@ -1,5 +1,7 @@
 import { PaymentMethodPicker } from './PaymentMethodPicker';
 import { usesTripExpenseEndpoint } from '../trips/expense-place';
+import { ExpenseCurrencyPickerSheet } from './ExpenseCurrencyPickerSheet';
+import { isZeroDecimalCurrency, currencyOptionLabel } from '../trips/currencies';
 import { Fragment, useState, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
@@ -48,12 +50,6 @@ import { DayChips } from './DayChips';
 import { ReceiptCaptureScanner } from './ReceiptCaptureScanner';
 import { styles } from './QuickExpenseEntryStyles';
 
-const supportedCurrencyOptions: { currency: SupportedCurrency; label: string; description: string }[] = [
-  { currency: 'KRW', label: 'KRW 원', description: '한국 원화로 기록해요.' },
-  { currency: 'JPY', label: 'JPY 엔', description: '일본 엔화로 기록해요.' },
-  { currency: 'USD', label: 'USD 달러', description: '미국 달러로 기록해요.' },
-  { currency: 'EUR', label: 'EUR 유로', description: '유로로 기록해요.' },
-];
 
 export type QuickExpenseFormSubmitStateInput = {
   amountInput: string;
@@ -305,7 +301,7 @@ export function QuickExpenseForm({
   const detailedPayer = selectedPayerOptions.find((option) => option.selected)?.displayName ?? '결제자 선택 필요';
   const detailedDate = expenseDateInput.trim() || '결제일자 선택 필요';
   const detailedCategoryLabel = getExpenseCategoryMarkerMeta(expenseCategory).label;
-  const detailedCurrencyLabel = detailedCurrencyOptionLabel(viewModel.currency);
+  const detailedCurrencyLabel = currencyOptionLabel(viewModel.currency);
   const detailedSchedule = detailedScheduleLinkSummary(viewModel);
   const selectExpenseCategoryFromSheet = (nextExpenseCategory: ExpenseCategory) => {
     onSelectExpenseCategory(nextExpenseCategory);
@@ -385,9 +381,9 @@ export function QuickExpenseForm({
           <TextInput
             accessibilityLabel="금액"
             editable={!formDisabled}
-            keyboardType={viewModel.currency === 'KRW' || viewModel.currency === 'JPY' ? 'number-pad' : 'decimal-pad'}
+            keyboardType={isZeroDecimalCurrency(viewModel.currency) ? 'number-pad' : 'decimal-pad'}
             onChangeText={onUpdateAmount}
-            placeholder={viewModel.currency === 'KRW' || viewModel.currency === 'JPY' ? '18500' : '12.34'}
+            placeholder={isZeroDecimalCurrency(viewModel.currency) ? '18500' : '12.34'}
             placeholderTextColor={theme.color.textFaint}
             style={styles.amountInput}
             value={amountInput}
@@ -495,9 +491,9 @@ export function QuickExpenseForm({
             <TextInput
               accessibilityLabel="금액"
               editable={!formDisabled}
-              keyboardType={viewModel.currency === 'KRW' || viewModel.currency === 'JPY' ? 'number-pad' : 'decimal-pad'}
+              keyboardType={isZeroDecimalCurrency(viewModel.currency) ? 'number-pad' : 'decimal-pad'}
               onChangeText={onUpdateAmount}
-              placeholder={viewModel.currency === 'KRW' || viewModel.currency === 'JPY' ? '18500' : '12.34'}
+              placeholder={isZeroDecimalCurrency(viewModel.currency) ? '18500' : '12.34'}
               placeholderTextColor={theme.color.textFaint}
               style={styles.amountInput}
               value={amountInput}
@@ -1022,47 +1018,6 @@ function ExpenseCategoryPickerSheet({
   );
 }
 
-function ExpenseCurrencyPickerSheet({
-  currency,
-  disabled,
-  onClose,
-  onSelectCurrency,
-  visible,
-}: {
-  currency: SupportedCurrency;
-  disabled: boolean;
-  onClose: () => void;
-  onSelectCurrency: (currency: SupportedCurrency) => void;
-  visible: boolean;
-}) {
-  return (
-    <BottomSheet onClose={onClose} visible={visible}>
-      <View style={styles.sheetContent}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sheetTitle}>통화 선택</Text>
-          <Text style={styles.helper}>환율 변환 없이 선택한 통화 그대로 저장돼요.</Text>
-        </View>
-        <View style={styles.optionList}>
-          {supportedCurrencyOptions.map((option) => (
-            <SelectableCard
-              checked={option.currency === currency}
-              description={option.description}
-              disabled={disabled}
-              key={option.currency}
-              mode="radio"
-              onPress={() => onSelectCurrency(option.currency)}
-              title={option.label}
-            />
-          ))}
-        </View>
-      </View>
-    </BottomSheet>
-  );
-}
-
-function detailedCurrencyOptionLabel(currency: SupportedCurrency): string {
-  return supportedCurrencyOptions.find((option) => option.currency === currency)?.label ?? currency;
-}
 
 function detailedScheduleLinkSummary(viewModel: QuickExpenseViewModel): { helper: string; value: string } {
   if (viewModel.selectedItem) {

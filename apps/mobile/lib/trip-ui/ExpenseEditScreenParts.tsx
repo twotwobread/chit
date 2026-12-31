@@ -1,4 +1,5 @@
 import { PaymentMethodPicker } from './PaymentMethodPicker';
+import { isZeroDecimalCurrency } from '../trips/currencies';
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
@@ -204,7 +205,7 @@ export function ExpenseEditForm({
           <TextInput
             accessibilityLabel="금액"
             editable={!saving && !deleting}
-            keyboardType={viewModel.currency === 'KRW' || viewModel.currency === 'JPY' ? 'number-pad' : 'decimal-pad'}
+            keyboardType={isZeroDecimalCurrency(viewModel.currency) ? 'number-pad' : 'decimal-pad'}
             onChangeText={onAmountChange}
             placeholder={viewModel.amountLabel}
             placeholderTextColor={theme.color.textFaint}

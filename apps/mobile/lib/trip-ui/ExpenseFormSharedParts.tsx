@@ -1,3 +1,4 @@
+import { isZeroDecimalCurrency, supportedCurrencies, currencyOptionLabel } from '../trips/currencies';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -40,7 +41,7 @@ export type ExpenseFormParticipantOption = {
   selected: boolean;
 };
 
-const supportedCurrencyValues: SupportedCurrency[] = ['KRW', 'JPY', 'USD', 'EUR'];
+const supportedCurrencyValues: SupportedCurrency[] = supportedCurrencies;
 const SPLIT_POLICY_LABELS: Record<QuickExpenseSplitPolicy, string> = {
   equal: '1/N 분할',
   manual: '직접 분할',
@@ -527,7 +528,7 @@ function ExpenseManualSplitSection({
             <TextInput
               accessibilityLabel={`${participant.displayName} 부담 금액`}
               editable={!disabled}
-              keyboardType={currency === 'KRW' || currency === 'JPY' ? 'number-pad' : 'decimal-pad'}
+              keyboardType={isZeroDecimalCurrency(currency) ? 'number-pad' : 'decimal-pad'}
               onChangeText={(value) => onUpdateManualSplitInput(participant.participantId, value)}
               placeholder="0"
               placeholderTextColor={theme.color.textFaint}
@@ -563,22 +564,6 @@ function ExpenseSettlementChoice({
   return <SelectableCard checked={selected} description={description} mode="radio" onPress={onPress} title={label} />;
 }
 
-function currencyOptionLabel(currency: SupportedCurrency): string {
-  switch (currency) {
-    case 'KRW':
-      return 'KRW 원';
-    case 'JPY':
-      return 'JPY 엔';
-    case 'USD':
-      return 'USD 달러';
-    case 'EUR':
-      return 'EUR 유로';
-    default: {
-      const exhaustive: never = currency;
-      return exhaustive;
-    }
-  }
-}
 
 function manualSplitDifferenceLabel(differenceMinor: number | null, currency: SupportedCurrency): string | null {
   if (differenceMinor === null || differenceMinor === 0) {

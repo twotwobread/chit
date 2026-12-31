@@ -712,12 +712,15 @@ function ExpenseCategoryBrowserContent({
         ))}
       </View>
       <V3Card style={styles.card}>
-        <V3ListRow
-          caption={`${viewModel.selectedCategorySummary.expenseCountLabel} · ${viewModel.selectedCategorySummary.percentageLabel}`}
-          label={viewModel.selectedCategorySummary.label}
-          trailing={viewModel.selectedCategorySummary.amountLabel}
-          trailingTone="strong"
-        />
+        {viewModel.selectedCategorySummaries.map((summary) => (
+          <V3ListRow
+            key={summary.currency}
+            caption={`${summary.currency} · ${summary.expenseCountLabel} · ${summary.percentageLabel}`}
+            label={summary.label}
+            trailing={summary.amountLabel}
+            trailingTone="strong"
+          />
+        ))}
       </V3Card>
       <ExpenseHistorySection
         key="history"

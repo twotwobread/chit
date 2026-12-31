@@ -1099,20 +1099,20 @@ test('builds latest settlement detail sections for multiple currencies without c
     tripId: 'trip-a',
     settlement: {
       tripId: 'trip-a',
-      defaultCurrency: 'KRW',
+      defaultCurrency: 'VND',
       currencySummaries: [
-        { currency: 'JPY', totalPaidMinor: 1000, totalShareMinor: 1000, balances: [], suggestedTransfers: [] },
-        { currency: 'KRW', totalPaidMinor: 10000, totalShareMinor: 10000, balances: [], suggestedTransfers: [] },
+        { currency: 'THB', totalPaidMinor: 1000, totalShareMinor: 1000, balances: [], suggestedTransfers: [] },
+        { currency: 'VND', totalPaidMinor: 10000, totalShareMinor: 10000, balances: [], suggestedTransfers: [] },
       ],
     },
     expenseDays: [
       {
         day: tripDay({ id: 'day-1', date: '2026-07-10', dayOrder: 1 }),
-        expenses: [dayExpense({ currency: 'JPY', amountMinor: 1000 })],
+        expenses: [dayExpense({ currency: 'THB', amountMinor: 1000 })],
       },
       {
         day: tripDay({ id: 'day-2', date: '2026-07-11', dayOrder: 2 }),
-        expenses: [dayExpense({ currency: 'KRW', amountMinor: 10000 })],
+        expenses: [dayExpense({ currency: 'VND', amountMinor: 10000 })],
       },
     ],
   });
@@ -1120,8 +1120,8 @@ test('builds latest settlement detail sections for multiple currencies without c
   assert.deepEqual(
     viewModel.currencySections.map((section) => [section.currency, section.totalPaidAmountLabel]),
     [
-      ['JPY', '1,000엔'],
-      ['KRW', '10,000원'],
+      ['THB', 'THB 10.00'],
+      ['VND', '10,000동'],
     ],
   );
 });

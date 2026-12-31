@@ -1,3 +1,4 @@
+import { formatAmountText } from '../design/components/amount-text';
 import { useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -170,8 +171,7 @@ function SpendMiniPanel({ helper, label, value }: { helper?: string; label: stri
 }
 
 function formatHeroAmount(value: number, currency: 'KRW' | 'JPY' | string): string {
-  const suffix = currency === 'KRW' ? '원' : currency === 'JPY' ? '엔' : '';
-  return `${Math.abs(Math.round(value)).toLocaleString('ko-KR')}${suffix}`;
+  return formatAmountText({ value, currency });
 }
 
 const styles = StyleSheet.create({

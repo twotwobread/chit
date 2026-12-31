@@ -1,3 +1,4 @@
+import { supportedCurrencies } from '../../lib/trips/currencies';
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, Luggage, X } from 'lucide-react-native';
 import { SearchField } from '../../lib/design/patterns/search-field';
@@ -105,7 +106,7 @@ type FormState = {
   defaultTravelMode: TripDefaultTravelMode;
 };
 
-const currencies: SupportedCurrency[] = ['KRW', 'JPY', 'USD', 'EUR'];
+const currencies: SupportedCurrency[] = supportedCurrencies;
 const yearOptionCount = 10;
 
 const initialForm: FormState = {
