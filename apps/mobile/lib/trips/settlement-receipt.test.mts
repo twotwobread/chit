@@ -312,17 +312,32 @@ test('transfer and balance evidence follows participant IDs in included receipts
 });
 
 test('excluded public fund retains its kind even for a payer-only split', () => {
-  const fund = expense({ id: 'fund', expenseKind: 'public_fund', includeInSettlement: false,
-    payer: me, amountMinor: 300, splits: [split(1, me, 300)] });
-  const section = buildSettlementReceiptViewModel({ expenses: [fund], settlement: threePersonSettlement() }).sections[0];
+  const fund = expense({
+    id: 'fund',
+    expenseKind: 'public_fund',
+    includeInSettlement: false,
+    payer: me,
+    amountMinor: 300,
+    splits: [split(1, me, 300)],
+  });
+  const section = buildSettlementReceiptViewModel({ expenses: [fund], settlement: threePersonSettlement() })
+    .sections[0];
   assert.equal(section.excludedGroup?.rows[0].kindLabel, '공금 지출');
 });
 
 test('currency notice includes currencies with only excluded expenses', () => {
   const vm = buildSettlementReceiptViewModel({
     settlement: threePersonSettlement(),
-    expenses: [expense({ id: 'usd', currency: 'USD', includeInSettlement: false, payer: me, amountMinor: 5,
-      splits: [split(1, me, 5)] })],
+    expenses: [
+      expense({
+        id: 'usd',
+        currency: 'USD',
+        includeInSettlement: false,
+        payer: me,
+        amountMinor: 5,
+        splits: [split(1, me, 5)],
+      }),
+    ],
   });
   assert.equal(vm.currencyNotice, '환율 변환 없이 KRW, USD 금액을 각각 계산해 보여줘요.');
 });

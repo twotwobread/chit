@@ -232,8 +232,14 @@ function QuickExpenseEntry() {
                 key={JSON.stringify([tripId, receiptDraft?.id, viewModel.selectedTripDayId])}
                 tripId={tripId ?? ''}
                 dayId={viewModel.selectedTripDayId ?? state.itinerary.day.id}
-                name={receiptDraft?.extraction.placeCandidateName?.trim() || receiptDraft?.extraction.merchantName || ''}
-                address={receiptDraft?.extraction.placeCandidateAddress?.trim() || receiptDraft?.extraction.merchantAddress || ''}
+                name={
+                  receiptDraft?.extraction.placeCandidateName?.trim() || receiptDraft?.extraction.merchantName || ''
+                }
+                address={
+                  receiptDraft?.extraction.placeCandidateAddress?.trim() ||
+                  receiptDraft?.extraction.merchantAddress ||
+                  ''
+                }
                 hasSchedule={Boolean(selectedItemId)}
                 selectedId={selectedTripPlaceId}
                 disabled={saving || receiptBusy || receiptPlaceBusy}

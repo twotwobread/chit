@@ -3,7 +3,12 @@ import { isZeroDecimalCurrency } from '../trips/currencies';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { type PaymentMethod, type SupportedCurrency, type ExpenseKind, type ExpenseReceiptDraft } from '@i-um/api-contract';
+import {
+  type PaymentMethod,
+  type SupportedCurrency,
+  type ExpenseKind,
+  type ExpenseReceiptDraft,
+} from '@i-um/api-contract';
 
 import {
   FormField,
@@ -341,7 +346,12 @@ export function QuickExpenseForm({
   return (
     <>
       <View style={styles.wrap}>
-        <CurrencyField label="지출 통화" currency={currency} disabled={submitting} onSelectCurrency={(next) => updateDraft({ currency: next })} />
+        <CurrencyField
+          label="지출 통화"
+          currency={currency}
+          disabled={submitting}
+          onSelectCurrency={(next) => updateDraft({ currency: next })}
+        />
         <FormField errorText={errors.amount} label="금액">
           <View style={styles.amountField}>
             <TextInput
@@ -715,7 +725,6 @@ function ParticipantChip({
   );
 }
 
-
 function currencyLabel(currency: string): string {
   if (currency === 'JPY') {
     return '엔';
@@ -725,7 +734,6 @@ function currencyLabel(currency: string): string {
   }
   return currency;
 }
-
 
 function receiptConfidenceLabel(confidence: string): string {
   if (confidence === 'high') {

@@ -739,7 +739,7 @@ export function useQuickExpenseController() {
     selectTripPlace: (id: string | null) => {
       setSelectedTripPlaceId(id);
       setSelectedItemId(null);
-      setErrors(current => ({ ...current, item: undefined }));
+      setErrors((current) => ({ ...current, item: undefined }));
       setFormMessage(null);
     },
     selectExpenseCategory,

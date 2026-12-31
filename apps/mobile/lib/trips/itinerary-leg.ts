@@ -35,7 +35,7 @@ export const legUnavailable = '이동 정보를 계산할 수 없어요';
 export function createLegLoader(now = Date.now) {
   const cached = new Map<string, { label: string; expires: number }>();
   const pending = new Map<string, Promise<string>>();
-  const waiting: Array<() => void> = [];
+  const waiting: (() => void)[] = [];
   let active = 0;
 
   async function run(key: string, fetch: () => Promise<string>) {

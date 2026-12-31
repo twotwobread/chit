@@ -426,7 +426,9 @@ export function useTripTodayController() {
             tripId: target.tripId,
           }),
           recoveryItem
-            ? offlineQuickExpenseStore.saveDraft(quickExpenseDraftFromQueueItem(recoveryItem, tripDetail.trip.defaultCurrency))
+            ? offlineQuickExpenseStore.saveDraft(
+                quickExpenseDraftFromQueueItem(recoveryItem, tripDetail.trip.defaultCurrency),
+              )
             : offlineQuickExpenseStore.loadDraft(ownerUser.id, target.tripId, target.date),
         ]);
         const selectedItemId = resolveQuickExpenseSelectedItemId({
@@ -917,7 +919,6 @@ function quickExpenseDraftFromQueueItem(
     includeInSettlement: item.request.includeInSettlement ?? item.request.expenseKind !== 'public_fund',
   };
 }
-
 
 function selectedTripFromDetail(detail: GetTripDetailResponse): TripListItem {
   return {

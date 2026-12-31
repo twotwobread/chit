@@ -6,7 +6,12 @@ import { ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { SupportedCurrency, GetEventResponse, GetEventSettlementResponse, ListEventExpensesResponse } from '@i-um/api-contract';
+import type {
+  SupportedCurrency,
+  GetEventResponse,
+  GetEventSettlementResponse,
+  ListEventExpensesResponse,
+} from '@i-um/api-contract';
 
 import { Plus, ReceiptText, Users } from 'lucide-react-native';
 
@@ -210,7 +215,12 @@ export default function EventExpensesScreen() {
               style={styles.input}
               value={titleInput}
             />
-            <CurrencyField label="지출 통화" currency={currency} disabled={saving} onSelectCurrency={setSelectedCurrency} />
+            <CurrencyField
+              label="지출 통화"
+              currency={currency}
+              disabled={saving}
+              onSelectCurrency={setSelectedCurrency}
+            />
             <TextInput
               accessibilityLabel={`지출 금액 ${currency}`}
               keyboardType={isZeroDecimalCurrency(currency) ? 'number-pad' : 'decimal-pad'}

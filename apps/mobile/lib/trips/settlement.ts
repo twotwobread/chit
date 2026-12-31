@@ -586,7 +586,13 @@ export function buildSettlementDetailViewModel({
   for (const { expenses } of expenseDays) {
     for (const { currency } of expenses) {
       if (!summaries.has(currency)) {
-        summaries.set(currency, { currency, totalPaidMinor: 0, totalShareMinor: 0, balances: [], suggestedTransfers: [] });
+        summaries.set(currency, {
+          currency,
+          totalPaidMinor: 0,
+          totalShareMinor: 0,
+          balances: [],
+          suggestedTransfers: [],
+        });
       }
     }
   }
@@ -668,7 +674,9 @@ function settlementDetailExpenseRow(
     splitRows: evidence.shareRows,
     category: expense.expenseCategory,
     categoryLabel: categoryMeta.label,
-    settlementLabel: expense.includeInSettlement ? '공동 지출 · 정산 포함' : `${excludedExpenseKind(expense)} · 정산 제외`,
+    settlementLabel: expense.includeInSettlement
+      ? '공동 지출 · 정산 포함'
+      : `${excludedExpenseKind(expense)} · 정산 제외`,
     includeInSettlement: expense.includeInSettlement,
   };
 }

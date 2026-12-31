@@ -125,10 +125,7 @@ function InviteAcceptResult({
       </Text>
       <Text style={styles.message}>{viewModel.message}</Text>
       <View style={styles.actionGroup}>
-        <V3Button
-          label={viewModel.primaryLabel}
-          onPress={() => onAction(viewModel.primaryAction, viewModel)}
-        />
+        <V3Button label={viewModel.primaryLabel} onPress={() => onAction(viewModel.primaryAction, viewModel)} />
         {viewModel.secondaryAction && viewModel.secondaryLabel ? (
           <V3Button
             tone="plain"

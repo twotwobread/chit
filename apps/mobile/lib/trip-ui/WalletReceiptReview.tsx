@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
-import type { SupportedCurrency, TripPlaceSummary } from '@i-um/api-contract';
+import type { SupportedCurrency } from '@i-um/api-contract';
 import { isValidDate } from '../trips/date';
 import { createManualTripPlace } from '../trips/expense-api';
 import { parseAmountMinor } from '../trips/quick-expense';
 import type { WalletReceipt } from '../trips/wallet-capture';
+import { ExpensePlacePicker } from './ExpensePlacePicker';
 import { BottomSheet } from './BottomSheet';
 import { V3Button, V3Label, V3ListRow, V3Title } from './SecondaryScreenRows';
 import { v3Text } from './V3Flat';
@@ -18,13 +19,13 @@ export type ReviewedReceipt = WalletReceipt & {
 
 export function WalletReceiptReview({
   initial,
-  places,
+  dayId,
   tripId,
   onClose,
   onConfirm,
 }: {
   initial: ReviewedReceipt;
-  places: TripPlaceSummary[];
+  dayId: string;
   tripId: string;
   onClose: () => void;
   onConfirm: (value: ReviewedReceipt) => void;
@@ -96,16 +97,15 @@ export function WalletReceiptReview({
           </View>
         );
       })}
-      {places.map((place) => (
-        <V3ListRow
-          key={place.id}
-          disabled={busy}
-          label={place.name}
-          caption={place.address}
-          trailing={value.tripPlaceId === place.id ? '선택됨' : '선택'}
-          onPress={() => setValue({ ...value, name: place.name, address: place.address, tripPlaceId: place.id })}
-        />
-      ))}
+      <ExpensePlacePicker
+        tripId={tripId}
+        dayId={dayId}
+        name={value.name}
+        address={value.address}
+        selectedId={value.tripPlaceId}
+        disabled={busy}
+        onSelect={(tripPlaceId) => setValue((current) => ({ ...current, tripPlaceId }))}
+      />
       {value.tripPlaceId ? (
         <Text style={v3Text.caption}>여행 장소에 연결해요.</Text>
       ) : (

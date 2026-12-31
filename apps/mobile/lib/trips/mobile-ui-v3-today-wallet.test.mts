@@ -38,7 +38,22 @@ describe('v3 today hero copy', () => {
 
 describe('v3 wallet keypad', () => {
   it('offers every supported currency with the trip default available', () => {
-    assert.deepEqual(WALLET_CURRENCY_OPTIONS, ['KRW', 'JPY', 'USD', 'EUR', 'THB', 'TWD', 'VND', 'PHP', 'SGD', 'HKD', 'CNY', 'GBP', 'AUD', 'CAD']);
+    assert.deepEqual(WALLET_CURRENCY_OPTIONS, [
+      'KRW',
+      'JPY',
+      'USD',
+      'EUR',
+      'THB',
+      'TWD',
+      'VND',
+      'PHP',
+      'SGD',
+      'HKD',
+      'CNY',
+      'GBP',
+      'AUD',
+      'CAD',
+    ]);
   });
 
   it('uses 00 for zero-decimal currencies and a decimal point otherwise', () => {
@@ -81,7 +96,22 @@ describe('v3 wallet keypad', () => {
     assert.equal(formatWalletAmountDigits('1234.5'), '1,234.5');
     assert.deepEqual(
       WALLET_CURRENCY_OPTIONS.map((currency) => walletCurrencyLabel(currency)),
-      ['KRW 원', 'JPY 엔', 'USD $', 'EUR €', 'THB 태국 바트', 'TWD 대만 달러', 'VND 베트남 동', 'PHP 필리핀 페소', 'SGD 싱가포르 달러', 'HKD 홍콩 달러', 'CNY 중국 위안', 'GBP 영국 파운드', 'AUD 호주 달러', 'CAD 캐나다 달러'],
+      [
+        'KRW 원',
+        'JPY 엔',
+        'USD $',
+        'EUR €',
+        'THB 태국 바트',
+        'TWD 대만 달러',
+        'VND 베트남 동',
+        'PHP 필리핀 페소',
+        'SGD 싱가포르 달러',
+        'HKD 홍콩 달러',
+        'CNY 중국 위안',
+        'GBP 영국 파운드',
+        'AUD 호주 달러',
+        'CAD 캐나다 달러',
+      ],
     );
   });
 

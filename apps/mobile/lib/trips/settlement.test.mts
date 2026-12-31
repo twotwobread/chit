@@ -1226,7 +1226,9 @@ test('detail shows the public fund exclusion even for a currency without a settl
   const detail = buildSettlementDetailViewModel({
     tripId: 'trip-a',
     settlement: { tripId: 'trip-a', defaultCurrency: 'KRW', currencySummaries: [] },
-    expenseDays: [{ day: tripDay(), expenses: [dayExpense({ expenseKind: 'public_fund', includeInSettlement: false })] }],
+    expenseDays: [
+      { day: tripDay(), expenses: [dayExpense({ expenseKind: 'public_fund', includeInSettlement: false })] },
+    ],
   });
   assert.equal(detail.currencySections[0]?.excludedExpenses[0]?.settlementLabel, '공금 지출 · 정산 제외');
 });

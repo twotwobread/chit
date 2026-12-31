@@ -199,8 +199,14 @@ function ExpenseEditor() {
         ) : null}
 
         {state.status === 'success' && viewModel ? (
-          <ExpensePlacePicker key={tripId} tripId={tripId ?? ''} selectedId={selectedTripPlaceId}
-            hasSchedule={Boolean(viewModel.selectedItem)} disabled={saving || deleting} onSelect={selectTripPlace} />
+          <ExpensePlacePicker
+            key={tripId}
+            tripId={tripId ?? ''}
+            selectedId={selectedTripPlaceId}
+            hasSchedule={Boolean(viewModel.selectedItem)}
+            disabled={saving || deleting}
+            onSelect={selectTripPlace}
+          />
         ) : null}
         {state.status === 'success' && viewModel ? (
           <ExpenseEditForm

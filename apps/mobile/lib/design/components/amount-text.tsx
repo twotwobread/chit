@@ -14,7 +14,6 @@ const AMOUNT_SIZE: Record<AmountSize, number> = {
   xl: theme.font.size.titleLg,
 };
 
-
 export function formatAmountText({
   currency = 'KRW',
   tone = 'neutral',

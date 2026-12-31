@@ -72,7 +72,6 @@ export function formatWalletAmountDigits(amount: string): string {
   return `${groupThousands(integer || '0')}${fraction !== undefined ? `.${fraction}` : ''}`;
 }
 
-
 /** `KRW 원` style label for the currency select. */
 export function walletCurrencyLabel(currency: SupportedCurrency): string {
   return `${currency} ${currency === 'USD' ? '$' : currency === 'EUR' ? '€' : currencyNames[currency]}`;

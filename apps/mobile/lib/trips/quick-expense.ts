@@ -150,7 +150,6 @@ export type QuickExpenseViewModel = {
   emptyMessage: string | null;
 };
 
-
 export type QuickExpenseReturnTo = 'settle' | 'expenses';
 
 export type QuickExpenseFormMode = 'today' | 'settlement';
@@ -1073,8 +1072,6 @@ function validateExpenseAmountPayerAndSplits({
 function normalizeParticipantDisplayName(value: string): string {
   return value.trim() || '참여자';
 }
-
-
 
 function amountError(): { ok: false; message: string } {
   return { ok: false, message: '금액을 1 이상 입력해주세요.' };

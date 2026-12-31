@@ -50,7 +50,6 @@ import { DayChips } from './DayChips';
 import { ReceiptCaptureScanner } from './ReceiptCaptureScanner';
 import { styles } from './QuickExpenseEntryStyles';
 
-
 export type QuickExpenseFormSubmitStateInput = {
   amountInput: string;
   expenseCategory: ExpenseCategory;
@@ -89,36 +88,35 @@ export function buildQuickExpenseFormSubmitState({
   const activeManualSplitInputs = manualSplitInputs.filter((input) =>
     selectedSplitParticipantIds.includes(input.participantId),
   );
-  const validation =
-    usesTripExpenseEndpoint(mode, selectedItemId, selectedTripPlaceId)
-      ? buildCreateTripExpenseRequest({
-          titleInput,
-          expenseDate: expenseDateInput,
-          amountInput,
-          currency: viewModel.currency,
-          expenseCategory,
-          selectedTripDayId: viewModel.selectedTripDayId,
-          scheduleItemId: selectedItemId,
-          tripPlaceId: selectedTripPlaceId,
-          splitPolicy,
-          participantIds: selectedSplitParticipantIds,
-          manualSplitInputs: activeManualSplitInputs,
-          payerParticipantId,
-          memoInput,
-          includeInSettlement,
-        })
-      : buildCreateQuickExpenseRequest({
-          amountInput,
-          currency: viewModel.currency,
-          expenseCategory,
-          scheduleItemId: selectedItemId,
-          tripPlaceId: selectedTripPlaceId,
-          splitPolicy,
-          participantIds: selectedSplitParticipantIds,
-          manualSplitInputs: activeManualSplitInputs,
-          payerParticipantId,
-          includeInSettlement,
-        });
+  const validation = usesTripExpenseEndpoint(mode, selectedItemId, selectedTripPlaceId)
+    ? buildCreateTripExpenseRequest({
+        titleInput,
+        expenseDate: expenseDateInput,
+        amountInput,
+        currency: viewModel.currency,
+        expenseCategory,
+        selectedTripDayId: viewModel.selectedTripDayId,
+        scheduleItemId: selectedItemId,
+        tripPlaceId: selectedTripPlaceId,
+        splitPolicy,
+        participantIds: selectedSplitParticipantIds,
+        manualSplitInputs: activeManualSplitInputs,
+        payerParticipantId,
+        memoInput,
+        includeInSettlement,
+      })
+    : buildCreateQuickExpenseRequest({
+        amountInput,
+        currency: viewModel.currency,
+        expenseCategory,
+        scheduleItemId: selectedItemId,
+        tripPlaceId: selectedTripPlaceId,
+        splitPolicy,
+        participantIds: selectedSplitParticipantIds,
+        manualSplitInputs: activeManualSplitInputs,
+        payerParticipantId,
+        includeInSettlement,
+      });
 
   return { disabled: !validation.ok || saving || Boolean(viewModel.emptyMessage) };
 }
@@ -291,8 +289,10 @@ export function QuickExpenseForm({
     setEntryMode('manual');
   };
   const entryChoice = buildQuickExpenseEntryChoiceViewModel({ hasTripId: Boolean(tripId) });
-  const receiptPlaceCandidateName = receiptDraft?.extraction.placeCandidateName?.trim() || receiptDraft?.extraction.merchantName?.trim();
-  const receiptPlaceCandidateAddress = receiptDraft?.extraction.placeCandidateAddress?.trim() || receiptDraft?.extraction.merchantAddress?.trim();
+  const receiptPlaceCandidateName =
+    receiptDraft?.extraction.placeCandidateName?.trim() || receiptDraft?.extraction.merchantName?.trim();
+  const receiptPlaceCandidateAddress =
+    receiptDraft?.extraction.placeCandidateAddress?.trim() || receiptDraft?.extraction.merchantAddress?.trim();
   const receiptPlaceCandidateWarnings = receiptDraft?.extraction.placeCandidateWarnings ?? [];
   const showReceiptPlaceCandidate = Boolean(receiptPlaceCandidateName && receiptPlaceCandidateAddress);
   const formDisabled = saving || Boolean(viewModel.emptyMessage);
@@ -353,8 +353,14 @@ export function QuickExpenseForm({
       {viewModel.helper ? <Text style={styles.helper}>{viewModel.helper}</Text> : null}
 
       {!selectedItemId && !selectedTripPlaceId ? (
-        <TextInputField disabled={saving} errorText={errors.title} label="지출명" onChangeText={onUpdateTitle}
-          placeholder="예: 택시비" value={titleInput} />
+        <TextInputField
+          disabled={saving}
+          errorText={errors.title}
+          label="지출명"
+          onChangeText={onUpdateTitle}
+          placeholder="예: 택시비"
+          value={titleInput}
+        />
       ) : null}
       <ExpenseFormScheduleSelector
         dayLabel="일차 선택"
@@ -566,13 +572,21 @@ export function QuickExpenseForm({
             <Text style={styles.label}>영수증 장소 후보</Text>
             <Text style={styles.helper}>{receiptPlaceCandidateName}</Text>
             <Text style={styles.helper}>{receiptPlaceCandidateAddress}</Text>
-            <Text style={styles.helper}>같은 장소가 있으면 여행 장소 연결에서 선택해주세요. 새 여행 장소로 등록해도 일정에는 추가하지 않아요.</Text>
+            <Text style={styles.helper}>
+              같은 장소가 있으면 여행 장소 연결에서 선택해주세요. 새 여행 장소로 등록해도 일정에는 추가하지 않아요.
+            </Text>
             {receiptPlaceCandidateWarnings[0] ? (
               <Text style={styles.helper}>{receiptPlaceCandidateWarnings[0]}</Text>
             ) : null}
             <SecondaryButton
               disabled={formDisabled || receiptPlaceBusy || Boolean(selectedTripPlaceId)}
-              label={selectedTripPlaceId ? '장소 연결됨' : receiptPlaceBusy ? '장소 등록 중...' : '새 여행 장소로 등록하고 연결'}
+              label={
+                selectedTripPlaceId
+                  ? '장소 연결됨'
+                  : receiptPlaceBusy
+                    ? '장소 등록 중...'
+                    : '새 여행 장소로 등록하고 연결'
+              }
               onPress={onCreateReceiptPlaceCandidate}
             />
           </View>
@@ -1017,7 +1031,6 @@ function ExpenseCategoryPickerSheet({
     </BottomSheet>
   );
 }
-
 
 function detailedScheduleLinkSummary(viewModel: QuickExpenseViewModel): { helper: string; value: string } {
   if (viewModel.selectedItem) {

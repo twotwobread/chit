@@ -1,6 +1,6 @@
 import { pendingWalletWrite, submitWalletWrite } from '../trips/wallet-persistence';
 import { type WalletWrite } from '../trips/wallet-recovery';
-import { walletWriteUncertain } from '../trips/wallet-api';
+import { walletWriteUncertain , getTripWallet } from '../trips/wallet-api';
 import { formatMoney } from '../trips/quick-expense';
 import { useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
@@ -12,13 +12,12 @@ import { theme } from '../design';
 import { localDateString } from '../trips/status';
 import { getTripDetail, listTripParticipants } from '../trips/trip-api';
 import { findTripCalendarDay } from '../trips/trip-tabs';
-import { getTripWallet } from '../trips/wallet-api';
 import { balanceLabels, transactionActions, walletActionLabels, type WalletAction } from '../trips/wallet-ledger';
 import { buildWalletSourceOptions, WALLET_CURRENCY_OPTIONS } from '../trips/wallet-keypad';
 import { BottomSheet } from './BottomSheet';
 import { IconTile, iconTileColor, V3Button, V3Title, V3_ICON_SIZE } from './SecondaryScreenRows';
 import { V3SheetRow, v3Text } from './V3Flat';
-import { WalletChoices } from './WalletChoices';
+import { currencyOptionLabel } from '../trips/currencies';
 import { WalletTransactionForm } from './WalletTransactionForm';
 
 type WalletState =
@@ -38,7 +37,7 @@ export function TripWalletSheet({ tripId, onClose }: { tripId: string; onClose: 
   const day = detail && findTripCalendarDay(detail.days, localDateString());
   const [selection, setSelection] = useState<SupportedCurrency>();
   const currency = selection ?? detail?.trip.defaultCurrency ?? 'KRW';
-  const [page, setPage] = useState<'balance' | 'manage' | WalletAction>('balance');
+  const [page, setPage] = useState<'balance' | 'manage' | 'currency' | WalletAction>('balance');
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState('');
   const busy = useRef(false);
@@ -137,7 +136,11 @@ export function TripWalletSheet({ tripId, onClose }: { tripId: string; onClose: 
                             adjust: '공금 조정',
                             deposit: state.pending.body.walletSource === 'fund' ? '공금 입금' : '내 현금 입금',
                           }[state.pending.body.kind]}{' '}
-                      · {formatMoney(state.pending.body.amountMinor, state.pending.body.currency ?? state.detail.trip.defaultCurrency)}
+                      ·{' '}
+                      {formatMoney(
+                        state.pending.body.amountMinor,
+                        state.pending.body.currency ?? state.detail.trip.defaultCurrency,
+                      )}
                     </Text>
                     <Text style={v3Text.caption}>이미 반영됐다면 같은 금액이 다시 기록되지 않아요.</Text>
                     <V3Button label="같은 요청 다시 시도" loading={retrying} onPress={() => void recover()} />
@@ -145,11 +148,10 @@ export function TripWalletSheet({ tripId, onClose }: { tripId: string; onClose: 
                 ) : (
                   <V3Title>어떤 돈으로 썼나요?</V3Title>
                 )}
-                <WalletChoices
+                <V3SheetRow
                   label="잔액 통화"
-                  options={WALLET_CURRENCY_OPTIONS}
-                  selected={currency}
-                  onChange={setSelection}
+                  caption={currencyOptionLabel(currency)}
+                  onPress={() => setPage('currency')}
                 />
                 {notice ? (
                   <Text accessibilityLiveRegion="polite" style={v3Text.caption}>
@@ -175,7 +177,9 @@ export function TripWalletSheet({ tripId, onClose }: { tripId: string; onClose: 
                       disabled={!day || !actions.length || !!state.pending}
                       onPress={() => record(option.kind)}
                       trailing={
-                        day && actions.length && !state.pending ? <ChevronRight color={theme.color.v3.chevron} size={17} /> : undefined
+                        day && actions.length && !state.pending ? (
+                          <ChevronRight color={theme.color.v3.chevron} size={17} />
+                        ) : undefined
                       }
                     />
                   );
@@ -183,6 +187,28 @@ export function TripWalletSheet({ tripId, onClose }: { tripId: string; onClose: 
                 {actions.length && !state.pending ? (
                   <V3Button label="입금·이체 관리" onPress={() => setPage('manage')} tone="pale" />
                 ) : null}
+              </>
+            ) : page === 'currency' ? (
+              <>
+                <V3Title>잔액 통화</V3Title>
+                {WALLET_CURRENCY_OPTIONS.map((option) => (
+                  <V3SheetRow
+                    key={option}
+                    label={currencyOptionLabel(option)}
+                    caption={
+                      option === currency
+                        ? '선택됨'
+                        : option === detail?.trip.defaultCurrency
+                          ? '여행 기본 통화'
+                          : undefined
+                    }
+                    onPress={() => {
+                      setSelection(option);
+                      setPage('balance');
+                    }}
+                  />
+                ))}
+                <V3Button label="돌아가기" tone="plain" onPress={() => setPage('balance')} />
               </>
             ) : page === 'manage' ? (
               <>

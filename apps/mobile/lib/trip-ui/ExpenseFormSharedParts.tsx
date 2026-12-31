@@ -564,7 +564,6 @@ function ExpenseSettlementChoice({
   return <SelectableCard checked={selected} description={description} mode="radio" onPress={onPress} title={label} />;
 }
 
-
 function manualSplitDifferenceLabel(differenceMinor: number | null, currency: SupportedCurrency): string | null {
   if (differenceMinor === null || differenceMinor === 0) {
     return null;

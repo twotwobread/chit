@@ -258,16 +258,24 @@ test('keeps the report entry reachable when the ledger contains an undated expen
 });
 test('카테고리 상세의 금액과 비율은 통화별로 계산한다', () => {
   const view = buildExpenseCategoryBrowserViewModel({
-    tripId: 'trip-a', days: [], selectedCategory: 'food',
-    response: response({ tripExpenses: [
-      expense({ currency: 'THB', amountMinor: 1500, expenseCategory: 'food' }),
-      expense({ currency: 'THB', amountMinor: 500, expenseCategory: 'transport' }),
-      expense({ currency: 'VND', amountMinor: 10000, expenseCategory: 'food' }),
-    ] }),
+    tripId: 'trip-a',
+    days: [],
+    selectedCategory: 'food',
+    response: response({
+      tripExpenses: [
+        expense({ currency: 'THB', amountMinor: 1500, expenseCategory: 'food' }),
+        expense({ currency: 'THB', amountMinor: 500, expenseCategory: 'transport' }),
+        expense({ currency: 'VND', amountMinor: 10000, expenseCategory: 'food' }),
+      ],
+    }),
   });
   assert.equal(view.status, 'success');
   if (view.status !== 'success') return;
-  assert.deepEqual(view.selectedCategorySummaries.map(row => [row.amountLabel, row.percentageLabel]), [
-    ['THB 15.00', '75%'], ['10,000동', '100%'],
-  ]);
+  assert.deepEqual(
+    view.selectedCategorySummaries.map((row) => [row.amountLabel, row.percentageLabel]),
+    [
+      ['THB 15.00', '75%'],
+      ['10,000동', '100%'],
+    ],
+  );
 });

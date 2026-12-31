@@ -1,10 +1,11 @@
+import { ExpenseCurrencyPickerSheet } from './ExpenseCurrencyPickerSheet';
 import { submitWalletWrite } from '../trips/wallet-persistence';
 import { useEffect, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ChevronDown, Delete } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { CreateTripExpenseRequest, SupportedCurrency, TripPlaceSummary, TripPlaceType } from '@i-um/api-contract';
+import type { CreateTripExpenseRequest, SupportedCurrency, TripPlaceType } from '@i-um/api-contract';
 
 import { ScreenBackground, theme } from '../design';
 import { itineraryWalletColors } from '../design/itinerary-wallet-colors';
@@ -53,7 +54,6 @@ type Context = {
   itemId: string | null;
   place: string;
   placeType: TripPlaceType;
-  places: TripPlaceSummary[];
   userId: string;
   members: string[];
   payer: string | null;
@@ -117,7 +117,6 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
           itemId,
           place: item?.place.name ?? '장소 미지정',
           placeType: item?.place.placeType ?? 'etc',
-          places: [...new Map(itinerary.scheduleItems.map(({ place }) => [place.id, place])).values()],
           members: members.participants.map((p) => p.participantId),
           payer: members.currentUserParticipantId,
         });
@@ -234,39 +233,25 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
             <ChevronDown color={itineraryWalletColors.currencySelect} size={16} strokeWidth={2.4} />
           </Pressable>
         </View>
-        {currencyOpen ? (
-          <View accessibilityRole="radiogroup" style={styles.currencyList}>
-            {WALLET_CURRENCY_OPTIONS.map((option) => {
-              const selected = option === currency;
-              return (
-                <Pressable
-                  accessibilityLabel={`${option}${option === detail.trip.defaultCurrency ? ' 여행 기본 통화' : ''}`}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  key={option}
-                  onPress={() => {
-                    const change = resolveWalletCurrencyChange(amount, currency, option);
-                    if (!change.ok) {
-                      setError(change.message);
-                      setCurrencyOpen(false);
-                      return;
-                    }
-                    currencyTouched.current = true;
-                    setAmount(change.amount);
-                    setCurrency(option);
-                    setCurrencyOpen(false);
-                    setError('');
-                  }}
-                  style={({ pressed }) => [styles.currencyOption, pressed ? styles.keyPressed : null]}
-                >
-                  <Text style={[styles.currencyOptionText, selected ? styles.currencyOptionTextSelected : null]}>
-                    {walletCurrencyLabel(option)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
+        <ExpenseCurrencyPickerSheet
+          currency={currency}
+          disabled={saving || uncertain}
+          visible={currencyOpen}
+          onClose={() => setCurrencyOpen(false)}
+          onSelectCurrency={(option) => {
+            const change = resolveWalletCurrencyChange(amount, currency, option);
+            if (!change.ok) {
+              setError(change.message);
+              setCurrencyOpen(false);
+              return;
+            }
+            currencyTouched.current = true;
+            setAmount(change.amount);
+            setCurrency(option);
+            setCurrencyOpen(false);
+            setError('');
+          }}
+        />
         <WalletChoices
           label="결제 수단"
           options={methodLabels}
@@ -353,7 +338,7 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
       {review && (
         <WalletReceiptReview
           initial={review}
-          places={context.places}
+          dayId={day.id}
           tripId={tripId}
           onClose={() => {
             if (!receipt) void cancelExpenseReceiptDraft(tripId, review.id).catch(() => undefined);
@@ -403,23 +388,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 46,
     paddingHorizontal: 10,
-  },
-  currencyList: {
-    backgroundColor: v3.section,
-    borderRadius: 13,
-    marginBottom: 6,
-    paddingVertical: 4,
-  },
-  currencyOption: { justifyContent: 'center', minHeight: theme.layout.tapMin, paddingHorizontal: 14 },
-  currencyOptionText: {
-    color: itineraryWalletColors.currencySelect,
-    fontFamily: theme.font.family.regular,
-    fontSize: 16,
-  },
-  currencyOptionTextSelected: {
-    color: v3.accent,
-    fontFamily: theme.font.family.bold,
-    fontWeight: theme.font.weight.bold,
   },
   currencyText: {
     color: itineraryWalletColors.currencySelect,
