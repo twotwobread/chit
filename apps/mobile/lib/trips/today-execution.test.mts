@@ -407,7 +407,7 @@ test('selects the earliest timed pending item while preserving untimed positions
   assert.deepEqual(viewModel.quickExpenseAction, {
     kind: 'route',
     label: '지출 등록',
-    route: '/trips/trip-current/days/2026-07-10/expenses/quick?itemId=item-early',
+    route: '/trips/trip-current/days/2026-07-10/expenses/quick',
   });
 });
 
@@ -491,7 +491,7 @@ test('maps the first ordered itinerary item to the next place without exposing s
     quickExpenseAction: {
       kind: 'route',
       label: '지출 등록',
-      route: '/trips/trip-current/days/2026-07-10/expenses/quick?itemId=item-next',
+      route: '/trips/trip-current/days/2026-07-10/expenses/quick',
     },
     skipAction: {
       kind: 'skip',

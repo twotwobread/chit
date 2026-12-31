@@ -305,7 +305,7 @@ test('Issue 395 high-emphasis journey heroes use Ledger Memory Hero and Coral ac
   assertStyleContains(tripCardsSource, 'heroCtaText', /color: theme\.color\.onActionPrimary/);
   assertStyleContains(tripCardsSource, 'upcomingHomeHero', /backgroundColor: theme\.color\.memorySurface/);
 
-  assert.match(representativeNextPlaceHeroSource, /<HeroCard[\s\S]*variant="graphite"/);
+  assert.match(representativeNextPlaceHeroSource, /<HeroCard[\s\S]*variant="panel"/);
   assert.match(representativeNextPlaceHeroSource, /HeroActions/);
   assert.doesNotMatch(representativeNextPlaceHeroSource, /actionGreen|actionTextLight/);
 });

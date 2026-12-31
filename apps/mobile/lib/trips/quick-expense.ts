@@ -258,7 +258,7 @@ export function resolveTodayQuickExpenseInitialItemId(
       return arrivedDiff !== 0 ? arrivedDiff : right.itemOrder - left.itemOrder;
     })[0];
 
-  return latestArrivedItem?.id ?? resolveInitialQuickExpenseItemIdFromOrderedItems(ordered);
+  return latestArrivedItem?.id ?? null;
 }
 
 export function resolveInitialQuickExpenseItemIdFromItineraries(

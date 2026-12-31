@@ -1,3 +1,6 @@
+import { useState, useCallback } from 'react';
+import { TripWalletSheet } from '../trip-ui/TripWalletSheet';
+import { TripWalletHandle } from './TripWalletHandle';
 import { TabDock } from './TabDock';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Compass, ListOrdered, ReceiptText, Wallet } from 'lucide-react-native';
@@ -45,28 +48,37 @@ export function TripTabBar({ navigation, state }: TripTabBarProps) {
   const { tripId: tripIdParam } = useLocalSearchParams<{ tripId?: string | string[] }>();
   const tripId = Array.isArray(tripIdParam) ? tripIdParam[0] : tripIdParam;
 
+  const [walletTrip, setWalletTrip] = useState<string | null>(null);
+  const openWallet = useCallback(() => {
+    if (tripId) setWalletTrip(tripId);
+  }, [tripId]);
   return (
-    <TabDock
-      items={state.routes
-        .filter((route) => route.name !== 'map')
-        .map((route) => ({ id: route.key, label: LABELS[route.name] ?? route.name, route }))}
-      selected={state.routes[state.index]?.key}
-      renderIcon={({ route }, focused) => {
-        const Icon = ICONS[route.name] ?? Compass;
-        return <Icon size={24} color={theme.color.shellHighest} strokeWidth={focused ? 2.5 : 2} />;
-      }}
-      onPress={({ route }, focused) => {
-        const event = navigation.emit({ canPreventDefault: true, target: route.key, type: 'tabPress' });
-        if (!focused && !event.defaultPrevented) {
-          if (tripId && isTripRootTab(route.name)) {
-            router.replace(
-              tripTabPathWithState(tripId, route.name, route.params as Record<string, unknown> | undefined),
-            );
-            return;
+    <>
+      <TabDock
+        accessory={tripId ? <TripWalletHandle onOpen={openWallet} /> : undefined}
+        onSwipeUp={tripId ? openWallet : undefined}
+        items={state.routes
+          .filter((route) => route.name !== 'map')
+          .map((route) => ({ id: route.key, label: LABELS[route.name] ?? route.name, route }))}
+        selected={state.routes[state.index]?.key}
+        renderIcon={({ route }, focused) => {
+          const Icon = ICONS[route.name] ?? Compass;
+          return <Icon size={24} color={theme.color.shellHighest} strokeWidth={focused ? 2.5 : 2} />;
+        }}
+        onPress={({ route }, focused) => {
+          const event = navigation.emit({ canPreventDefault: true, target: route.key, type: 'tabPress' });
+          if (!focused && !event.defaultPrevented) {
+            if (tripId && isTripRootTab(route.name)) {
+              router.replace(
+                tripTabPathWithState(tripId, route.name, route.params as Record<string, unknown> | undefined),
+              );
+              return;
+            }
+            navigation.navigate(route.name);
           }
-          navigation.navigate(route.name);
-        }
-      }}
-    />
+        }}
+      />
+      {tripId && walletTrip === tripId ? <TripWalletSheet tripId={tripId} onClose={() => setWalletTrip(null)} /> : null}
+    </>
   );
 }

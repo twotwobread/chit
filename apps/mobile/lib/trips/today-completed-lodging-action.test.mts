@@ -20,9 +20,9 @@ test('Today completed card keeps itinerary primary action and renders lodging as
 
   const cardSource = completedCard[0];
   assert.match(cardSource, /<PrimaryButton\s+label=\{viewModel\.primaryAction\.label\}/);
-  assert.match(cardSource, /<SecondaryButton[\s\S]*label=\{viewModel\.lodgingNavigationAction\.label\}/);
-  assert.match(cardSource, /disabled=\{viewModel\.lodgingNavigationAction\.disabled\}/);
-  assert.match(cardSource, /viewModel\.lodgingNavigationAction\.action/);
-  assert.match(cardSource, /onAction\(viewModel\.lodgingNavigationAction\.action\)/);
-  assert.match(cardSource, /viewModel\.lodgingNavigationAction\.helper/);
+  // The same named lodging row is available during and after the itinerary.
+  assert.doesNotMatch(cardSource, /숙소 길찾기/);
+  assert.match(todayTabSource, /'lodgingNavigationAction' in viewModel/);
+  assert.match(todayTabSource, /destination\.placeName\} · 숙소 길찾기/);
+  assert.match(todayTabSource, /viewModel\.lodgingNavigationAction\.helper/);
 });

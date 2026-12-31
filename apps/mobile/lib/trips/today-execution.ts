@@ -346,7 +346,7 @@ export function buildTodayExecutionViewModel({
         ? buildSkippedSection(skippedItems, selectedTrip.id, currentDay.id, displayOrderByItemId)
         : null,
     arrivalAction: arriveAction(selectedTrip.id, currentDay.id, nextItem.id),
-    quickExpenseAction: routeAction('지출 등록', buildQuickExpenseRoute(selectedTrip.id, currentDay.id, nextItem.id)),
+    quickExpenseAction: routeAction('지출 등록', buildQuickExpenseRoute(selectedTrip.id, currentDay.id)),
     skipAction: skipAction(selectedTrip.id, currentDay.id, nextItem.id),
   };
 }
