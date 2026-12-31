@@ -16,6 +16,8 @@ import { useTripShellState } from '../../../../lib/trips/trip-shell-context';
 import { updateTrip } from '../../../../lib/trips/trip-api';
 import { buildTripMapDayChips, resolveTripMapSelectedDay } from '../../../../lib/trips/trip-map';
 
+import { createLegLoader } from '../../../../lib/trips/itinerary-leg';
+
 type ItineraryState =
   | { status: 'loading' }
   | {
@@ -42,6 +44,7 @@ export default function TripItineraryTabScreen() {
   const tripId = Array.isArray(tripIdParam) ? tripIdParam[0] : tripIdParam;
   const routeDayId = Array.isArray(dayIdParam) ? dayIdParam[0] : dayIdParam;
   const initialAction = Array.isArray(initialActionParam) ? initialActionParam[0] : initialActionParam;
+  const [legLoader] = useState(() => createLegLoader());
   const shellState = useTripShellState();
   const selectedDayIdRef = useRef<string | null>(null);
   const [state, setState] = useState<ItineraryState>({ status: 'loading' });
@@ -115,6 +118,7 @@ export default function TripItineraryTabScreen() {
   if (state.status === 'success') {
     return (
       <DayItineraryEditor
+        legLoader={legLoader}
         date={state.selectedDay.id}
         headerContent={
           <ItineraryDayHeader

@@ -31,6 +31,8 @@ export type ItineraryTimelineReorder = {
 
 export type ItineraryTimelineProps = {
   items: ItineraryTimelineItem[];
+  hideLegLabels?: boolean;
+  legLabels?: ReadonlyMap<string, string>;
   emptyTitle?: string;
   emptyHelper?: string;
   onLongPressItem?: (item: ItineraryTimelineItem) => void;
@@ -88,6 +90,8 @@ function PlannerRow({
   renderActions,
   renderSwipeAction,
   reorder,
+  hideLegLabels,
+  legLabels,
   swipeActionWidth,
 }: Omit<ItineraryTimelineProps, 'items'> & {
   canStep: { up: boolean; down: boolean };
@@ -104,10 +108,7 @@ function PlannerRow({
     .join('  ·  ');
   const dragging = reorder?.activeItemId === item.id;
   const row = (
-    <View
-      onLayout={(event) => reorder?.onRowLayout(item, event.nativeEvent.layout.height)}
-      style={[styles.rowShell, dragging && styles.rowDragging]}
-    >
+    <View style={[styles.rowShell, dragging && styles.rowDragging]}>
       <CompactActionRow
         accessibilityLabel={getItemAccessibilityLabel?.(item)}
         accessibilityHint={onLongPressItem ? '길게 누르면 장소를 수정해요.' : undefined}
@@ -154,12 +155,28 @@ function PlannerRow({
       {reorder ? <DragHandle canStep={canStep} dragging={dragging} item={item} reorder={reorder} /> : null}
     </View>
   );
-  return swipeAction ? (
+  const interactiveRow = swipeAction ? (
     <SwipeActionRow actionWidth={swipeActionWidth} renderRightAction={() => swipeAction}>
       {row}
     </SwipeActionRow>
   ) : (
     row
+  );
+  const leg = legLabels?.get(item.id);
+  return (
+    <View onLayout={(event) => reorder?.onRowLayout(item, event.nativeEvent.layout.height)}>
+      {interactiveRow}
+      {leg ? (
+        <Text
+          accessible={!hideLegLabels}
+          accessibilityElementsHidden={hideLegLabels}
+          importantForAccessibility={hideLegLabels ? 'no-hide-descendants' : 'auto'}
+          style={[styles.caption, styles.leg, hideLegLabels && styles.hiddenLeg]}
+        >
+          {leg}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -279,6 +296,8 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginTop: 3,
   },
+  hiddenLeg: { opacity: 0 },
+  leg: { marginLeft: 54, marginBottom: 4 },
   done: { color: v3.muted },
   lodging: {
     alignSelf: 'flex-start',

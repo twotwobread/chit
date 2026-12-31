@@ -1298,7 +1298,7 @@ export class TripsService {
     }
     /**
      * Create an in-app route preview for a trip day schedule item
-     * Returns a lightweight current-location-to-next-place route preview for the selected first pending schedule item. Detailed navigation remains delegated to Google Maps.
+     * Returns a preview to the first pending item from the current location, or between same-day places when originScheduleItemId is supplied.
      * @param tripId
      * @param tripDayId
      * @param scheduleItemId

@@ -627,6 +627,9 @@ type CreateQuickExpenseResponse struct {
 type CreateRoutePreviewRequest struct {
 	Mode   *RoutePreviewMode `json:"mode,omitempty"`
 	Origin GeoPoint          `json:"origin"`
+
+	// OriginScheduleItemId Same-day source schedule item. Its stored coordinates must match origin.
+	OriginScheduleItemId *string `json:"originScheduleItemId,omitempty"`
 }
 
 // CreateTripExpenseRequest defines model for CreateTripExpenseRequest.
