@@ -25,6 +25,7 @@ import { styles } from '../../../../../../../lib/trip-ui/ExpenseEditScreenStyles
 import { useExpenseEditController } from '../../../../../../../lib/trip-ui/useExpenseEditController';
 
 import { TripExpenseWriteGate } from '../../../../../../../lib/trip-ui/TripExpenseWriteGate';
+import { ExpensePlacePicker } from '../../../../../../../lib/trip-ui/ExpensePlacePicker';
 
 export default function ExpenseEditScreen() {
   return (
@@ -37,6 +38,9 @@ export default function ExpenseEditScreen() {
 function ExpenseEditor() {
   const {
     amountInput,
+    tripId,
+    selectedTripPlaceId,
+    selectTripPlace,
     confirmDelete,
     deleting,
     errors,
@@ -192,6 +196,10 @@ function ExpenseEditor() {
           </Card>
         ) : null}
 
+        {state.status === 'success' && viewModel ? (
+          <ExpensePlacePicker key={tripId} tripId={tripId ?? ''} selectedId={selectedTripPlaceId}
+            hasSchedule={Boolean(viewModel.selectedItem)} disabled={saving || deleting} onSelect={selectTripPlace} />
+        ) : null}
         {state.status === 'success' && viewModel ? (
           <ExpenseEditForm
             amountInput={amountInput}

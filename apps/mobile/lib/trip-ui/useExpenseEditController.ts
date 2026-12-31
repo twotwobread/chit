@@ -373,6 +373,8 @@ export function useExpenseEditController() {
 
   return {
     amountInput,
+    tripId,
+    selectedTripPlaceId,
     confirmDelete,
     deleting,
     errors,
@@ -386,6 +388,12 @@ export function useExpenseEditController() {
     saving,
     clearTripDay,
     selectCurrency,
+    selectTripPlace: (id: string | null) => {
+      setSelectedTripPlaceId(id);
+      setSelectedItemId(null);
+      setErrors(current => ({ ...current, item: undefined }));
+      setFormMessage(null);
+    },
     selectExpenseCategory,
     selectItem,
     selectTripDay,

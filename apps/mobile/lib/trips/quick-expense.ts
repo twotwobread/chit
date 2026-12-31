@@ -423,6 +423,7 @@ export function buildQuickExpenseViewModel({
   selectedSplitParticipantIds,
   selectedTripDayId,
   selectedTripPlaceId,
+  allowTitleOnly = false,
   shouldChooseItem,
 }: {
   amountInput?: string;
@@ -434,6 +435,7 @@ export function buildQuickExpenseViewModel({
   selectedSplitParticipantIds?: string[];
   selectedTripDayId?: string | null;
   selectedTripPlaceId?: string | null;
+  allowTitleOnly?: boolean;
   shouldChooseItem: boolean;
 }): QuickExpenseViewModel {
   const itineraryList = itineraries && itineraries.length > 0 ? orderedItineraries(itineraries) : [itinerary];
@@ -508,10 +510,8 @@ export function buildQuickExpenseViewModel({
           : '현재 일정을 확정할 수 없어 오늘 일정에서 연결할 일정을 선택해주세요.'
         : null,
     emptyMessage:
-      itemOptions.length === 0 && !selectedTripPlaceId
-        ? isAllDayMode
-          ? null
-          : '오늘 일정에 등록된 일정이 없어 지출을 저장할 수 없어요.'
+      !allowTitleOnly && !isAllDayMode && !itemOptions.length && !selectedTripPlaceId
+        ? '오늘 일정에 등록된 일정이 없어 지출을 저장할 수 없어요.'
         : null,
   };
 }
@@ -772,7 +772,7 @@ export function buildCreateQuickExpenseRequest({
     manualSplitInputs,
     payerParticipantId,
   });
-  const normalizedTripPlaceId = tripPlaceId?.trim() || null;
+  const normalizedTripPlaceId = scheduleItemId ? null : tripPlaceId?.trim() || null;
   const normalizedExpenseKind = expenseKind ?? 'regular';
   const normalizedIncludeInSettlement =
     includeInSettlement ?? (normalizedExpenseKind === 'public_fund' ? false : undefined);
@@ -867,7 +867,7 @@ export function buildCreateTripExpenseRequest({
     payerParticipantId,
   });
   const title = titleInput.trim();
-  const normalizedTripPlaceId = tripPlaceId?.trim() || null;
+  const normalizedTripPlaceId = scheduleItemId ? null : tripPlaceId?.trim() || null;
   if (title === '' && !scheduleItemId && !normalizedTripPlaceId) {
     validation.errors.title = '지출명을 입력해주세요.';
   }
