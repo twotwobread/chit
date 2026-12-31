@@ -1,3 +1,4 @@
+import { currencyNames } from './currencies';
 import type {
   Expense,
   ExpenseCategory,
@@ -181,10 +182,7 @@ export function buildExpenseEditViewModel({
 }
 
 export function buildExpenseEditInitialAmountInput(expense: Expense): string {
-  if (expense.currency === 'KRW' || expense.currency === 'JPY') {
-    return String(expense.amountMinor);
-  }
-  return (expense.amountMinor / 100).toFixed(2);
+  return formatAmountInput(expense.amountMinor, expense.currency);
 }
 
 export function buildUpdateExpenseRequest({
@@ -382,5 +380,5 @@ function currencyLabel(currency: SupportedCurrency): string {
   if (currency === 'USD') {
     return '달러';
   }
-  return '유로';
+  return currencyNames[currency];
 }

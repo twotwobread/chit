@@ -247,10 +247,20 @@ const (
 
 // Defines values for SupportedCurrency.
 const (
+	AUD SupportedCurrency = "AUD"
+	CAD SupportedCurrency = "CAD"
+	CNY SupportedCurrency = "CNY"
 	EUR SupportedCurrency = "EUR"
+	GBP SupportedCurrency = "GBP"
+	HKD SupportedCurrency = "HKD"
 	JPY SupportedCurrency = "JPY"
 	KRW SupportedCurrency = "KRW"
+	PHP SupportedCurrency = "PHP"
+	SGD SupportedCurrency = "SGD"
+	THB SupportedCurrency = "THB"
+	TWD SupportedCurrency = "TWD"
 	USD SupportedCurrency = "USD"
+	VND SupportedCurrency = "VND"
 )
 
 // Defines values for TripDefaultTravelMode.

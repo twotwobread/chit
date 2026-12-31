@@ -5544,6 +5544,16 @@ components:
         - JPY
         - USD
         - EUR
+        - THB
+        - TWD
+        - VND
+        - PHP
+        - SGD
+        - HKD
+        - CNY
+        - GBP
+        - AUD
+        - CAD
     MeetingVisibility:
       type: string
       enum:

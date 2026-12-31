@@ -110,7 +110,7 @@ export type ExpenseCategoryBrowserViewModel =
       status: 'success';
       title: string;
       categoryChips: ExpenseCategoryChipViewModel[];
-      selectedCategorySummary: ExpenseDashboardCategoryRowViewModel;
+      selectedCategorySummaries: (ExpenseDashboardCategoryRowViewModel & { currency: SupportedCurrency })[];
       rows: ExpenseBrowserRowViewModel[];
     }
   | {
@@ -211,23 +211,22 @@ export function buildExpenseCategoryBrowserViewModel({
     };
   }
 
-  const allCategoryRows = buildCombinedCategoryRows(entries);
-  const activeCategory =
-    selectedCategory && allCategoryRows.some((row) => row.category === selectedCategory)
-      ? selectedCategory
-      : (allCategoryRows[0]?.category ?? 'etc');
-  const selectedCategorySummary = allCategoryRows.find((row) => row.category === activeCategory) ?? allCategoryRows[0];
+  const rowsByCurrency = buildCategorySections(entries).flatMap(({ currency, rows }) =>
+    rows.map((row) => ({ ...row, currency })),
+  );
+  const categories = [...new Set(rowsByCurrency.map((row) => row.category))];
+  const activeCategory = selectedCategory && categories.includes(selectedCategory) ? selectedCategory : categories[0];
   const categoryEntries = entries.filter((entry) => entry.expense.expenseCategory === activeCategory);
 
   return {
     status: 'success',
     title: '카테고리별 장부',
-    categoryChips: allCategoryRows.map((row) => ({
-      category: row.category,
-      label: row.label,
-      selected: row.category === activeCategory,
+    categoryChips: categories.map((category) => ({
+      category,
+      label: getExpenseCategoryMarkerMeta(category).label,
+      selected: category === activeCategory,
     })),
-    selectedCategorySummary,
+    selectedCategorySummaries: rowsByCurrency.filter((row) => row.category === activeCategory),
     rows: buildRows(categoryEntries, tripId),
   };
 }
@@ -306,12 +305,6 @@ function buildCategorySections(entries: FlattenedExpense[]): ExpenseDashboardCat
       rows: buildCategoryRows(currencyEntries, totalMinor, currency),
     };
   });
-}
-
-function buildCombinedCategoryRows(entries: FlattenedExpense[]): ExpenseDashboardCategoryRowViewModel[] {
-  const totalMinor = sumEntries(entries);
-  const primaryCurrency = entries[0]?.expense.currency ?? 'KRW';
-  return buildCategoryRows(entries, totalMinor, primaryCurrency);
 }
 
 function buildCategoryRows(

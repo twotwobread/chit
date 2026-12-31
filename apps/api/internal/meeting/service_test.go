@@ -409,7 +409,7 @@ func TestCreateEventValidation(t *testing.T) {
 		{name: "invalid date", patch: func(input *CreateEventInput) { input.StartDate = "2026-99-01" }},
 		{name: "reversed date", patch: func(input *CreateEventInput) { input.StartDate = "2026-09-04" }},
 		{name: "unsupported event type", patch: func(input *CreateEventInput) { input.EventType = "dinner" }},
-		{name: "unsupported currency", patch: func(input *CreateEventInput) { input.DefaultCurrency = "GBP" }},
+		{name: "unsupported currency", patch: func(input *CreateEventInput) { input.DefaultCurrency = "XYZ" }},
 		{name: "missing new meeting name", patch: func(input *CreateEventInput) { input.Meeting = EventMeetingInput{Mode: MeetingModeNew, Name: " "} }},
 		{name: "missing existing meeting id", patch: func(input *CreateEventInput) { input.Meeting = EventMeetingInput{Mode: MeetingModeExisting} }},
 	}
@@ -555,5 +555,16 @@ func TestRemoveAndLeaveMeetingMembersEnforceMinimalPolicy(t *testing.T) {
 	}
 	if err := newTestService(leaveRepo).LeaveMeeting(context.Background(), testUserID, testMeetingID); !errors.Is(err, ErrConflict) {
 		t.Fatalf("expected owner leave conflict, got %v", err)
+	}
+}
+
+func TestTravelCurrencySupport(t *testing.T) {
+	for _, code := range []string{"THB", "TWD", "VND", "PHP", "SGD", "HKD", "CNY", "GBP", "AUD", "CAD"} {
+		if !isSupportedCurrency(code) {
+			t.Errorf("unsupported currency %s", code)
+		}
+	}
+	if isSupportedCurrency("XYZ") {
+		t.Fatal("accepted unknown currency")
 	}
 }

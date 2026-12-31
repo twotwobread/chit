@@ -2381,7 +2381,7 @@ func isCountryCode(value string) bool {
 
 func isSupportedCurrency(value string) bool {
 	switch value {
-	case "KRW", "JPY", "USD", "EUR":
+	case "KRW", "JPY", "USD", "EUR", "THB", "TWD", "VND", "PHP", "SGD", "HKD", "CNY", "GBP", "AUD", "CAD":
 		return true
 	default:
 		return false

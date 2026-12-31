@@ -157,6 +157,10 @@ func FormatMoney(amountMinor int64, currency string) string {
 		return fmt.Sprintf("%s원", formatIntegerWithCommas(amountMinor))
 	case "JPY":
 		return fmt.Sprintf("%s엔", formatIntegerWithCommas(amountMinor))
+	case "VND":
+		return fmt.Sprintf("%s동", formatIntegerWithCommas(amountMinor))
+	case "THB", "TWD", "PHP", "SGD", "HKD", "CNY", "GBP", "AUD", "CAD":
+		return formatDecimalMoney(strings.TrimSpace(currency)+" ", amountMinor)
 	case "USD":
 		return formatDecimalMoney("$", amountMinor)
 	case "EUR":

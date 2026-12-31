@@ -1,17 +1,16 @@
+import { isZeroDecimalCurrency, currencyNames, supportedCurrencies } from './currencies';
 import type { SupportedCurrency } from '@i-um/api-contract';
 
 import type { WalletKind } from './wallet-capture';
 
-export const WALLET_CURRENCY_OPTIONS: readonly SupportedCurrency[] = ['KRW', 'JPY', 'USD', 'EUR'];
+export const WALLET_CURRENCY_OPTIONS: readonly SupportedCurrency[] = supportedCurrencies;
 
 export type WalletKeypadKey = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '00' | '.' | '0' | 'backspace';
 
 const MAX_INTEGER_DIGITS = 12;
 const MAX_FRACTION_DIGITS = 2;
 
-export function isZeroDecimalCurrency(currency: SupportedCurrency): boolean {
-  return currency === 'KRW' || currency === 'JPY';
-}
+export { isZeroDecimalCurrency } from './currencies';
 
 export function walletKeypadKeys(currency: SupportedCurrency): WalletKeypadKey[] {
   return ['1', '2', '3', '4', '5', '6', '7', '8', '9', isZeroDecimalCurrency(currency) ? '00' : '.', '0', 'backspace'];
@@ -73,11 +72,10 @@ export function formatWalletAmountDigits(amount: string): string {
   return `${groupThousands(integer || '0')}${fraction !== undefined ? `.${fraction}` : ''}`;
 }
 
-const CURRENCY_UNITS: Record<SupportedCurrency, string> = { KRW: '원', JPY: '엔', USD: '$', EUR: '€' };
 
 /** `KRW 원` style label for the currency select. */
 export function walletCurrencyLabel(currency: SupportedCurrency): string {
-  return `${currency} ${CURRENCY_UNITS[currency]}`;
+  return `${currency} ${currency === 'USD' ? '$' : currency === 'EUR' ? '€' : currencyNames[currency]}`;
 }
 
 export function formatWalletAmountPreview(amount: string, currency: SupportedCurrency): string {
@@ -85,7 +83,8 @@ export function formatWalletAmountPreview(amount: string, currency: SupportedCur
   const body = `${groupThousands(integer || '0')}${fraction !== undefined ? `.${fraction}` : ''}`;
   if (currency === 'KRW') return `${body}원`;
   if (currency === 'JPY') return `${body}엔`;
-  return `${currency === 'USD' ? '$' : '€'}${body}`;
+  if (currency === 'VND') return `${body}동`;
+  return `${currency === 'USD' ? '$' : currency === 'EUR' ? '€' : currency + ' '}${body}`;
 }
 
 export type WalletSourceOption = {

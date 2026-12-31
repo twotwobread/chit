@@ -1,4 +1,5 @@
-import type { CreateQuickExpenseRequest, ExpenseKind } from '@i-um/api-contract';
+import { isSupportedCurrency } from './currencies';
+import type { CreateQuickExpenseRequest, ExpenseKind, SupportedCurrency } from '@i-um/api-contract';
 
 import type { QuickExpenseSplitPolicy } from './quick-expense';
 
@@ -22,6 +23,7 @@ export type OfflineQuickExpenseDraft = {
   tripId: string;
   tripDayId: string;
   amountInput: string;
+  currency?: SupportedCurrency;
   expenseKind: ExpenseKind;
   itemId: string | null;
   payerParticipantId: string | null;
@@ -344,6 +346,7 @@ function normalizeDraft(
     tripId,
     tripDayId,
     amountInput: value.amountInput,
+    ...(typeof value.currency === 'string' && isSupportedCurrency(value.currency) ? { currency: value.currency } : {}),
     expenseKind,
     itemId: value.itemId,
     payerParticipantId: value.payerParticipantId,

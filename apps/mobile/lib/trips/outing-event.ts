@@ -4,6 +4,7 @@ import type {
   EventMeetingChoice,
   GetEventResponse,
   MeetingMember,
+  SupportedCurrency,
 } from '@i-um/api-contract';
 
 export type OutingMeetingContextSelection =
@@ -12,6 +13,7 @@ export type OutingMeetingContextSelection =
   | { mode: 'new_saved'; meetingName: string };
 
 export type OutingEventForm = {
+  currency?: SupportedCurrency;
   title: string;
   date: string;
   startTime?: string | null;
@@ -61,7 +63,7 @@ export function buildCreateOutingEventRequest(form: OutingEventForm): CreateEven
     startDate: date,
     endDate: date,
     eventType: 'outing',
-    defaultCurrency: 'KRW',
+    defaultCurrency: form.currency ?? 'KRW',
     meeting: buildEventMeetingChoice(form.meetingContext, title),
   };
 

@@ -1294,7 +1294,7 @@ func TestServiceCreateValidation(t *testing.T) {
 		{name: "invalid start date", input: CreateInput{Name: "오사카", StartDate: "2026/07/10", EndDate: "2026-07-13", DefaultCurrency: "JPY", DefaultTravelMode: "transit", Destinations: validCreateDestinations()}},
 		{name: "end before start", input: CreateInput{Name: "오사카", StartDate: "2026-07-13", EndDate: "2026-07-10", DefaultCurrency: "JPY", DefaultTravelMode: "transit", Destinations: validCreateDestinations()}},
 		{name: "past start date", input: CreateInput{Name: "오사카", StartDate: "2026-06-20", EndDate: "2026-07-13", DefaultCurrency: "JPY", DefaultTravelMode: "transit", Destinations: validCreateDestinations()}},
-		{name: "unsupported currency", input: CreateInput{Name: "오사카", StartDate: "2026-07-10", EndDate: "2026-07-13", DefaultCurrency: "GBP", DefaultTravelMode: "transit", Destinations: validCreateDestinations()}},
+		{name: "unsupported currency", input: CreateInput{Name: "오사카", StartDate: "2026-07-10", EndDate: "2026-07-13", DefaultCurrency: "XYZ", DefaultTravelMode: "transit", Destinations: validCreateDestinations()}},
 		{name: "walking travel mode", input: CreateInput{Name: "오사카", StartDate: "2026-07-10", EndDate: "2026-07-13", DefaultCurrency: "JPY", DefaultTravelMode: "walking", Destinations: validCreateDestinations()}},
 	}
 
@@ -1439,7 +1439,7 @@ func TestServiceUpdateValidation(t *testing.T) {
 		{name: "invalid start date", input: UpdateInput{StartDate: stringPtr("2026/07/10")}},
 		{name: "invalid end date", input: UpdateInput{EndDate: stringPtr("2026/07/13")}},
 		{name: "merged end before start", input: UpdateInput{StartDate: stringPtr("2026-07-14")}},
-		{name: "unsupported currency", input: UpdateInput{DefaultCurrency: stringPtr("GBP")}},
+		{name: "unsupported currency", input: UpdateInput{DefaultCurrency: stringPtr("XYZ")}},
 		{name: "unsupported travel mode", input: UpdateInput{DefaultTravelMode: stringPtr("walking")}},
 	}
 
@@ -4287,4 +4287,15 @@ func newTestService(repo Repository) *Service {
 	service := NewService(repo)
 	service.today = func() time.Time { return time.Date(2026, 6, 21, 12, 0, 0, 0, time.UTC) }
 	return service
+}
+
+func TestTravelCurrencySupport(t *testing.T) {
+	for _, code := range []string{"THB", "TWD", "VND", "PHP", "SGD", "HKD", "CNY", "GBP", "AUD", "CAD"} {
+		if !isSupportedCurrency(code) {
+			t.Errorf("unsupported currency %s", code)
+		}
+	}
+	if isSupportedCurrency("XYZ") {
+		t.Fatal("accepted unknown currency")
+	}
 }
