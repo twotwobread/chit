@@ -101,6 +101,8 @@ type Expense struct {
 	CreatedBy               pgtype.UUID
 	CreatedAt               pgtype.Timestamptz
 	UpdatedAt               pgtype.Timestamptz
+	PaymentMethod           pgtype.Text
+	WalletSource            pgtype.Text
 }
 
 type ExpenseReceipt struct {
@@ -427,4 +429,22 @@ type UserPushToken struct {
 	InvalidatedAt    pgtype.Timestamptz
 	CreatedAt        pgtype.Timestamptz
 	UpdatedAt        pgtype.Timestamptz
+}
+
+type WalletExpenseRequest struct {
+	TripID    pgtype.UUID
+	Actor     pgtype.UUID
+	RequestID string
+	Payload   []byte
+	Response  []byte
+}
+
+type WalletTransaction struct {
+	TripID       pgtype.UUID
+	Actor        pgtype.UUID
+	RequestID    string
+	Kind         string
+	WalletSource string
+	Currency     string
+	AmountMinor  int64
 }

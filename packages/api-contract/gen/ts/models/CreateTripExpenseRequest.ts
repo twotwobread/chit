@@ -6,8 +6,16 @@ import type { ExpenseCategory } from './ExpenseCategory';
 import type { ExpenseKind } from './ExpenseKind';
 import type { ExpenseSplitPolicy } from './ExpenseSplitPolicy';
 import type { ManualExpenseSplitInput } from './ManualExpenseSplitInput';
+import type { PaymentMethod } from './PaymentMethod';
 import type { SupportedCurrency } from './SupportedCurrency';
+import type { WalletSource } from './WalletSource';
 export type CreateTripExpenseRequest = {
+    paymentMethod?: PaymentMethod;
+    walletSource?: WalletSource;
+    /**
+     * Reuse the same ID and payload to replay the original creation result. Applies to all expenses and is required when walletSource is provided. A wallet source implies cash.
+     */
+    requestId?: string;
     /**
      * Optional display title. Required when no schedule item is selected.
      */

@@ -10,8 +10,12 @@ import type { ExpenseParticipantDisplay } from './ExpenseParticipantDisplay';
 import type { ExpensePlaceDisplay } from './ExpensePlaceDisplay';
 import type { ExpenseReceiptSummary } from './ExpenseReceiptSummary';
 import type { ExpenseSplitPolicy } from './ExpenseSplitPolicy';
+import type { PaymentMethod } from './PaymentMethod';
 import type { SupportedCurrency } from './SupportedCurrency';
+import type { WalletSource } from './WalletSource';
 export type DayExpenseListItem = {
+    paymentMethod?: PaymentMethod;
+    walletSource?: WalletSource;
     id: string;
     anchorType: ExpenseAnchorType;
     tripDayId: string | null;

@@ -10,8 +10,12 @@ import type { ExpensePlaceDisplay } from './ExpensePlaceDisplay';
 import type { ExpenseReceiptSummary } from './ExpenseReceiptSummary';
 import type { ExpenseSplit } from './ExpenseSplit';
 import type { ExpenseSplitPolicy } from './ExpenseSplitPolicy';
+import type { PaymentMethod } from './PaymentMethod';
 import type { SupportedCurrency } from './SupportedCurrency';
+import type { WalletSource } from './WalletSource';
 export type Expense = {
+    paymentMethod?: PaymentMethod;
+    walletSource?: WalletSource;
     id: string;
     tripId: string;
     anchorType: ExpenseAnchorType;

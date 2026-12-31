@@ -2098,6 +2098,84 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /trips/{tripId}/wallet:
+    get:
+      operationId: getTripWallet
+      description: Active participants can read their personal balance and the trip fund. Missing currencies have zero balance.
+      tags: [Trips]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: tripId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Caller personal and shared fund balances by currency
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [balances]
+                properties:
+                  balances: {type: array, items: {$ref: '#/components/schemas/WalletBalance'}}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '404':
+          description: Trip not found
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /trips/{tripId}/wallet/transactions:
+    post:
+      operationId: createWalletTransaction
+      description: Deposits credit the selected wallet. Transfers move positive amounts from caller personal cash to the shared fund atomically. Only the creator may adjust the fund by a signed nonzero delta. Balances may be negative. Retry with the original requestId and payload.
+      tags: [Trips]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: tripId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WalletTransaction'}
+      responses:
+        '204': {description: Transaction applied or replayed}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '404':
+          description: Trip not found
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '409':
+          description: Ledger closed or requestId conflict
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
   /trips/{tripId}/expenses:
     get:
       operationId: listTripExpenses
@@ -5436,6 +5514,29 @@ components:
         - shopping
         - sights
         - transport
+    WalletSource:
+      type: string
+      enum: [personal, fund]
+    PaymentMethod:
+      type: string
+      enum: [cash, card, pay]
+    WalletBalance:
+      type: object
+      required: [currency, personalMinor, fundMinor]
+      properties:
+        currency: {$ref: '#/components/schemas/SupportedCurrency'}
+        personalMinor: {type: integer, format: int64}
+        fundMinor: {type: integer, format: int64}
+    WalletTransaction:
+      type: object
+      additionalProperties: false
+      required: [requestId, kind, walletSource, currency, amountMinor]
+      properties:
+        requestId: {type: string, minLength: 1, maxLength: 128}
+        kind: {type: string, enum: [deposit, transfer, adjust]}
+        walletSource: {$ref: '#/components/schemas/WalletSource'}
+        currency: {$ref: '#/components/schemas/SupportedCurrency'}
+        amountMinor: {type: integer, format: int64}
     SupportedCurrency:
       type: string
       enum:
@@ -6993,6 +7094,10 @@ components:
         - receipt
         - createdAt
       properties:
+        paymentMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+        walletSource:
+          $ref: '#/components/schemas/WalletSource'
         id:
           type: string
         anchorType:
@@ -7314,6 +7419,8 @@ components:
         - tripPlaceId
         - splitPolicy
       properties:
+        paymentMethod:
+          $ref: '#/components/schemas/PaymentMethod'
         amountMinor:
           type: integer
           format: int64
@@ -7388,6 +7495,15 @@ components:
         - splitPolicy
         - memo
       properties:
+        paymentMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+        walletSource:
+          $ref: '#/components/schemas/WalletSource'
+        requestId:
+          description: Reuse the same ID and payload to replay the original creation result. Applies to all expenses and is required when walletSource is provided. A wallet source implies cash.
+          type: string
+          minLength: 1
+          maxLength: 128
         title:
           type: string
           nullable: true
@@ -7468,6 +7584,15 @@ components:
         - payerParticipantId
         - splitPolicy
       properties:
+        paymentMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+        walletSource:
+          $ref: '#/components/schemas/WalletSource'
+        requestId:
+          description: Reuse the same ID and payload to replay the original creation result. Applies to all expenses and is required when walletSource is provided. A wallet source implies cash.
+          type: string
+          minLength: 1
+          maxLength: 128
         scheduleItemId:
           type: string
           nullable: true
@@ -7558,6 +7683,10 @@ components:
         - receipt
         - createdAt
       properties:
+        paymentMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+        walletSource:
+          $ref: '#/components/schemas/WalletSource'
         id:
           type: string
         tripId:

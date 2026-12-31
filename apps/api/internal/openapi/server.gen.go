@@ -174,6 +174,13 @@ const (
 	ExpenseCreated NotificationEventType = "expense.created"
 )
 
+// Defines values for PaymentMethod.
+const (
+	Card PaymentMethod = "card"
+	Cash PaymentMethod = "cash"
+	Pay  PaymentMethod = "pay"
+)
+
 // Defines values for PushPlatform.
 const (
 	Android PushPlatform = "android"
@@ -274,6 +281,19 @@ const (
 	Shopping  TripPlaceType = "shopping"
 	Sights    TripPlaceType = "sights"
 	Transport TripPlaceType = "transport"
+)
+
+// Defines values for WalletSource.
+const (
+	Fund     WalletSource = "fund"
+	Personal WalletSource = "personal"
+)
+
+// Defines values for WalletTransactionKind.
+const (
+	Adjust   WalletTransactionKind = "adjust"
+	Deposit  WalletTransactionKind = "deposit"
+	Transfer WalletTransactionKind = "transfer"
 )
 
 // AcceptTripInviteResponse defines model for AcceptTripInviteResponse.
@@ -568,10 +588,14 @@ type CreateQuickExpenseRequest struct {
 	ParticipantIds *[]string `json:"participantIds,omitempty"`
 
 	// PayerParticipantId Active trip participant who paid the expense.
-	PayerParticipantId string `json:"payerParticipantId"`
+	PayerParticipantId string         `json:"payerParticipantId"`
+	PaymentMethod      *PaymentMethod `json:"paymentMethod,omitempty"`
 
 	// ReceiptDraftId Optional reviewed receipt draft to promote as the saved expense receipt. Must belong to the same trip and authenticated user.
 	ReceiptDraftId *string `json:"receiptDraftId"`
+
+	// RequestId Reuse the same ID and payload to replay the original creation result. Applies to all expenses and is required when walletSource is provided. A wallet source implies cash.
+	RequestId *string `json:"requestId,omitempty"`
 
 	// ScheduleItemId Optional schedule item for the selected Day. Must belong to tripId/tripDayId. When present, its place is authoritative.
 	ScheduleItemId *string `json:"scheduleItemId"`
@@ -583,7 +607,8 @@ type CreateQuickExpenseRequest struct {
 	Splits *[]ManualExpenseSplitInput `json:"splits,omitempty"`
 
 	// TripPlaceId Optional trip-level place to link for a Day expense when no schedule item is selected. Does not create a schedule item.
-	TripPlaceId *string `json:"tripPlaceId"`
+	TripPlaceId  *string       `json:"tripPlaceId"`
+	WalletSource *WalletSource `json:"walletSource,omitempty"`
 }
 
 // CreateQuickExpenseResponse defines model for CreateQuickExpenseResponse.
@@ -614,11 +639,15 @@ type CreateTripExpenseRequest struct {
 	Memo                *string `json:"memo"`
 
 	// ParticipantIds Required only when splitPolicy is equal. Must be omitted for manual.
-	ParticipantIds     *[]string `json:"participantIds,omitempty"`
-	PayerParticipantId string    `json:"payerParticipantId"`
+	ParticipantIds     *[]string      `json:"participantIds,omitempty"`
+	PayerParticipantId string         `json:"payerParticipantId"`
+	PaymentMethod      *PaymentMethod `json:"paymentMethod,omitempty"`
 
 	// ReceiptDraftId Optional reviewed receipt draft to promote as the saved expense receipt. Must belong to the same trip and authenticated user.
 	ReceiptDraftId *string `json:"receiptDraftId"`
+
+	// RequestId Reuse the same ID and payload to replay the original creation result. Applies to all expenses and is required when walletSource is provided. A wallet source implies cash.
+	RequestId *string `json:"requestId,omitempty"`
 
 	// ScheduleItemId Optional related schedule item. When present, the schedule item place is authoritative and takes precedence over tripPlaceId.
 	ScheduleItemId *string `json:"scheduleItemId"`
@@ -636,7 +665,8 @@ type CreateTripExpenseRequest struct {
 	TripDayId *string `json:"tripDayId"`
 
 	// TripPlaceId Optional trip-level place to link when no schedule item is selected. Does not create or require a schedule item.
-	TripPlaceId *string `json:"tripPlaceId"`
+	TripPlaceId  *string       `json:"tripPlaceId"`
+	WalletSource *WalletSource `json:"walletSource,omitempty"`
 }
 
 // CreateTripExpenseResponse defines model for CreateTripExpenseResponse.
@@ -712,14 +742,16 @@ type DayExpenseListItem struct {
 	// IncludeInSettlement Whether this expense is included in final settlement calculations. False means it was settled on-site and remains in history/total spend only.
 	IncludeInSettlement bool                      `json:"includeInSettlement"`
 	Payer               ExpenseParticipantDisplay `json:"payer"`
+	PaymentMethod       *PaymentMethod            `json:"paymentMethod,omitempty"`
 	Place               *ExpensePlaceDisplay      `json:"place"`
 	Receipt             ExpenseReceiptSummary     `json:"receipt"`
 	ScheduleItemId      *string                   `json:"scheduleItemId"`
 
 	// SplitPolicy Persisted split policy for current quick expenses.
-	SplitPolicy ExpenseSplitPolicy        `json:"splitPolicy"`
-	Splits      []DayExpenseSplitListItem `json:"splits"`
-	TripDayId   *string                   `json:"tripDayId"`
+	SplitPolicy  ExpenseSplitPolicy        `json:"splitPolicy"`
+	Splits       []DayExpenseSplitListItem `json:"splits"`
+	TripDayId    *string                   `json:"tripDayId"`
+	WalletSource *WalletSource             `json:"walletSource,omitempty"`
 }
 
 // DayExpenseSplitListItem defines model for DayExpenseSplitListItem.
@@ -852,6 +884,7 @@ type Expense struct {
 	IncludeInSettlement bool                      `json:"includeInSettlement"`
 	Memo                *string                   `json:"memo"`
 	Payer               ExpenseParticipantDisplay `json:"payer"`
+	PaymentMethod       *PaymentMethod            `json:"paymentMethod,omitempty"`
 	Place               *ExpensePlaceDisplay      `json:"place"`
 	Receipt             ExpenseReceiptSummary     `json:"receipt"`
 
@@ -863,9 +896,10 @@ type Expense struct {
 	Splits      []ExpenseSplit     `json:"splits"`
 
 	// Title Optional stored title supplied by the user for general expenses.
-	Title     *string `json:"title"`
-	TripDayId *string `json:"tripDayId"`
-	TripId    string  `json:"tripId"`
+	Title        *string       `json:"title"`
+	TripDayId    *string       `json:"tripDayId"`
+	TripId       string        `json:"tripId"`
+	WalletSource *WalletSource `json:"walletSource,omitempty"`
 }
 
 // ExpenseAnchorType defines model for ExpenseAnchorType.
@@ -1480,6 +1514,9 @@ type OpenMyFlightBoardingPassResponse struct {
 	Url string `json:"url"`
 }
 
+// PaymentMethod defines model for PaymentMethod.
+type PaymentMethod string
+
 // PersonalSettlementRequest defines model for PersonalSettlementRequest.
 type PersonalSettlementRequest struct {
 	AmountMinor int64  `json:"amountMinor"`
@@ -1975,7 +2012,8 @@ type UpdateExpenseRequest struct {
 	ParticipantIds *[]string `json:"participantIds,omitempty"`
 
 	// PayerParticipantId Required current trip participant who paid the expense.
-	PayerParticipantId string `json:"payerParticipantId"`
+	PayerParticipantId string         `json:"payerParticipantId"`
+	PaymentMethod      *PaymentMethod `json:"paymentMethod,omitempty"`
 
 	// ScheduleItemId Same-day schedule item to link, or null to use tripPlaceId or clear the schedule link. When present, its place is authoritative.
 	ScheduleItemId *string `json:"scheduleItemId"`
@@ -2100,6 +2138,28 @@ type UserNotificationListItem struct {
 	Snapshot   NotificationSnapshot  `json:"snapshot"`
 	Title      string                `json:"title"`
 }
+
+// WalletBalance defines model for WalletBalance.
+type WalletBalance struct {
+	Currency      SupportedCurrency `json:"currency"`
+	FundMinor     int64             `json:"fundMinor"`
+	PersonalMinor int64             `json:"personalMinor"`
+}
+
+// WalletSource defines model for WalletSource.
+type WalletSource string
+
+// WalletTransaction defines model for WalletTransaction.
+type WalletTransaction struct {
+	AmountMinor  int64                 `json:"amountMinor"`
+	Currency     SupportedCurrency     `json:"currency"`
+	Kind         WalletTransactionKind `json:"kind"`
+	RequestId    string                `json:"requestId"`
+	WalletSource WalletSource          `json:"walletSource"`
+}
+
+// WalletTransactionKind defines model for WalletTransaction.Kind.
+type WalletTransactionKind string
 
 // SearchDestinationsParams defines parameters for SearchDestinations.
 type SearchDestinationsParams struct {
@@ -2273,6 +2333,9 @@ type CreateGoogleTripPlaceBookmarkJSONRequestBody = CreateGoogleTripPlaceBookmar
 
 // CreateManualTripPlaceJSONRequestBody defines body for CreateManualTripPlace for application/json ContentType.
 type CreateManualTripPlaceJSONRequestBody = CreateManualTripPlaceRequest
+
+// CreateWalletTransactionJSONRequestBody defines body for CreateWalletTransaction for application/json ContentType.
+type CreateWalletTransactionJSONRequestBody = WalletTransaction
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -2561,6 +2624,12 @@ type ServerInterface interface {
 	// Get trip settlement calculation
 	// (GET /trips/{tripId}/settlement)
 	GetTripSettlement(w http.ResponseWriter, r *http.Request, tripId string)
+
+	// (GET /trips/{tripId}/wallet)
+	GetTripWallet(w http.ResponseWriter, r *http.Request, tripId string)
+
+	// (POST /trips/{tripId}/wallet/transactions)
+	CreateWalletTransaction(w http.ResponseWriter, r *http.Request, tripId string)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -3130,6 +3199,16 @@ func (_ Unimplemented) ListTripScheduleItems(w http.ResponseWriter, r *http.Requ
 // Get trip settlement calculation
 // (GET /trips/{tripId}/settlement)
 func (_ Unimplemented) GetTripSettlement(w http.ResponseWriter, r *http.Request, tripId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /trips/{tripId}/wallet)
+func (_ Unimplemented) GetTripWallet(w http.ResponseWriter, r *http.Request, tripId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /trips/{tripId}/wallet/transactions)
+func (_ Unimplemented) CreateWalletTransaction(w http.ResponseWriter, r *http.Request, tripId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -6477,6 +6556,68 @@ func (siw *ServerInterfaceWrapper) GetTripSettlement(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetTripWallet operation middleware
+func (siw *ServerInterfaceWrapper) GetTripWallet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTripWallet(w, r, tripId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWalletTransaction operation middleware
+func (siw *ServerInterfaceWrapper) CreateWalletTransaction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWalletTransaction(w, r, tripId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -6874,6 +7015,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/trips/{tripId}/settlement", wrapper.GetTripSettlement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/trips/{tripId}/wallet", wrapper.GetTripWallet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/trips/{tripId}/wallet/transactions", wrapper.CreateWalletTransaction)
 	})
 
 	return r

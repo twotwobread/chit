@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ChevronDown, Delete } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { SupportedCurrency, TripPlaceType } from '@i-um/api-contract';
+import type { CreateTripExpenseRequest, SupportedCurrency, TripPlaceType } from '@i-um/api-contract';
 
 import { ScreenBackground, theme } from '../design';
 import { itineraryWalletColors } from '../design/itinerary-wallet-colors';
@@ -29,7 +29,12 @@ import { buildWalletCapture, type WalletKind } from '../trips/wallet-capture';
 import { useTripShellState } from '../trips/trip-shell-context';
 import { localDateString } from '../trips/status';
 import { tripExpensesPath } from '../trips/routes';
-import { apiErrorStatus } from '../auth/errors';
+import { WalletSubmission, walletRequestId } from '../trips/wallet-ledger';
+import { walletWriteUncertain } from '../trips/wallet-api';
+import { WalletChoices } from './WalletChoices';
+
+const methods = { 현금: 'cash', 카드: 'card', 간편결제: 'pay' } as const;
+const methodLabels = ['현금', '카드', '간편결제'] as const;
 
 const v3 = theme.color.v3;
 
@@ -58,10 +63,14 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
   const [currency, setCurrency] = useState<SupportedCurrency>(detail?.trip.defaultCurrency ?? 'KRW'),
     [currencyOpen, setCurrencyOpen] = useState(false);
   const currencyTouched = useRef(false);
-  const defaultCurrency = detail?.trip.defaultCurrency;
+  const { walletCurrency } = useLocalSearchParams<{ walletCurrency?: string }>();
+  const defaultCurrency =
+    WALLET_CURRENCY_OPTIONS.find((option) => option === walletCurrency) ?? detail?.trip.defaultCurrency;
   useEffect(() => {
     if (defaultCurrency && !currencyTouched.current) setCurrency(defaultCurrency);
   }, [defaultCurrency]);
+  const [method, setMethod] = useState<keyof typeof methods>('현금');
+  const submission = useRef(new WalletSubmission<CreateTripExpenseRequest>()).current;
   const running = useRef(false),
     mounted = useRef(false);
   useEffect(() => {
@@ -100,13 +109,15 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
     else router.replace(tripExpensesPath(tripId));
   }
   async function submit() {
-    if (!context || !detail || !day || running.current || uncertain) return;
+    if (!context || !detail || !day || running.current || (uncertain && !submission.pending?.walletSource)) return;
     if (day.date !== localDateString() || detail.trip.ledgerClosed) {
       setError('기록 가능한 날짜 또는 장부 상태가 바뀌었어요. 지갑을 다시 열어주세요.');
       return;
     }
     const result = buildWalletCapture({
       kind,
+      paymentMethod: methods[method],
+      requestId: method === '현금' ? (submission.pending?.requestId ?? walletRequestId()) : undefined,
       amount,
       currency,
       date: day.date,
@@ -123,15 +134,21 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
     setSaving(true);
     setError('');
     try {
-      await createTripExpense(tripId, result.request);
+      await submission.send(result.request, (body) => createTripExpense(tripId, body), walletWriteUncertain);
       if (mounted.current) back();
     } catch (e) {
       if (mounted.current) {
-        const status = apiErrorStatus(e);
-        if (!status || status >= 500) {
+        if (walletWriteUncertain(e)) {
           setUncertain(true);
-          setError('저장 여부를 확인할 수 없어요. 중복으로 기록하지 않도록 장부를 먼저 확인해주세요.');
-        } else setError('기록하지 못했어요. 여행 장부 상태와 입력 금액을 확인해주세요.');
+          setError(
+            method === '현금'
+              ? '저장 여부를 확인할 수 없어요. 같은 요청으로 다시 시도해주세요.'
+              : '저장 여부를 확인할 수 없어요. 장부에서 기록을 확인해주세요.',
+          );
+        } else {
+          setUncertain(false);
+          setError('기록하지 못했어요. 여행 장부 상태와 입력 금액을 확인해주세요.');
+        }
       }
     } finally {
       running.current = false;
@@ -222,6 +239,18 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
             })}
           </View>
         ) : null}
+        <WalletChoices
+          label="결제 수단"
+          options={methodLabels}
+          selected={method}
+          onChange={setMethod}
+          disabled={saving || uncertain}
+        />
+        <Text style={v3Text.caption}>
+          {method === '현금'
+            ? `${kind === 'public_fund' ? '공금' : '내 현금'} 잔액에서 차감해요.`
+            : '지갑 잔액 차감 없이 지출만 기록해요.'}
+        </Text>
         <View style={styles.placeRow}>
           <PlaceTypeIconTile tone="mint" type={context.placeType} />
           <View style={styles.placeBody}>
@@ -261,10 +290,12 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
       <V3Footer bottomInset={insets.bottom}>
         <V3Button
           accessibilityHint="함께 정산할 금액에는 포함되지 않아요."
-          label={uncertain ? '장부에서 확인' : `${preview} 기록하기`}
+          label={uncertain ? (method === '현금' ? '같은 요청 다시 시도' : '장부에서 확인') : `${preview} 기록하기`}
           loading={saving}
           loadingLabel="기록 중…"
-          onPress={uncertain ? () => router.replace(tripExpensesPath(tripId)) : () => void submit()}
+          onPress={
+            uncertain && method !== '현금' ? () => router.replace(tripExpensesPath(tripId)) : () => void submit()
+          }
         />
       </V3Footer>
     </ScreenBackground>

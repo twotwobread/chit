@@ -1,9 +1,11 @@
-import type { CreateTripExpenseRequest, SupportedCurrency } from '@i-um/api-contract';
+import type { CreateTripExpenseRequest, PaymentMethod, SupportedCurrency } from '@i-um/api-contract';
 import { parseAmountMinor } from './quick-expense';
 
 export type WalletKind = 'regular' | 'public_fund';
 export function buildWalletCapture(input: {
   kind: WalletKind;
+  paymentMethod?: PaymentMethod;
+  requestId?: string;
   amount: string;
   currency: SupportedCurrency;
   date: string;
@@ -18,10 +20,14 @@ export function buildWalletCapture(input: {
   if (!parsed.ok) return parsed;
   if (!input.payer || !input.participants.includes(input.payer))
     return { ok: false, message: '여행 참여자 정보를 확인해주세요.' };
+  const cash = input.paymentMethod === 'cash';
+  if (cash && !input.requestId?.trim()) return { ok: false, message: '지갑을 다시 열어주세요.' };
   return {
     ok: true,
     request: {
-      title: input.itemId ? null : '현금 지출',
+      ...(input.paymentMethod && { paymentMethod: input.paymentMethod }),
+      ...(cash && { walletSource: input.kind === 'public_fund' ? 'fund' : 'personal', requestId: input.requestId }),
+      title: input.itemId ? null : cash ? '현금 지출' : '지출',
       expenseDate: input.date,
       tripDayId: input.dayId,
       scheduleItemId: input.itemId,

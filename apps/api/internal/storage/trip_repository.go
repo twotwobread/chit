@@ -1377,6 +1377,8 @@ func (s *Store) ListDayExpensesByTripDay(ctx context.Context, tripID string, tri
 			AmountMinor:         expenseRow.AmountMinor,
 			Currency:            expenseRow.Currency,
 			ExpenseCategory:     expenseRow.ExpenseCategory,
+			PaymentMethod:       textPtr(expenseRow.PaymentMethod),
+			WalletSource:        visibleWalletSource(ctx, textPtr(expenseRow.WalletSource), expenseRow.WalletOwner),
 			ExpenseKind:         expenseRow.ExpenseKind,
 			Payer:               expenseParticipantDisplay(expenseRow.PayerParticipantID, expenseRow.PayerDisplayName, expenseRow.PayerSource),
 			ClientMutationID:    textPtr(expenseRow.ClientMutationID),
@@ -1430,6 +1432,8 @@ func (s *Store) ListTripExpenses(ctx context.Context, tripID string, searchQuery
 			AmountMinor:         expenseRow.AmountMinor,
 			Currency:            expenseRow.Currency,
 			ExpenseCategory:     expenseRow.ExpenseCategory,
+			PaymentMethod:       textPtr(expenseRow.PaymentMethod),
+			WalletSource:        visibleWalletSource(ctx, textPtr(expenseRow.WalletSource), expenseRow.WalletOwner),
 			ExpenseKind:         expenseRow.ExpenseKind,
 			Payer:               expenseParticipantDisplay(expenseRow.PayerParticipantID, expenseRow.PayerDisplayName, expenseRow.PayerSource),
 			ClientMutationID:    textPtr(expenseRow.ClientMutationID),
@@ -1805,6 +1809,7 @@ func (s *Store) GetExpenseByTripDayAndID(ctx context.Context, tripID string, tri
 	if err != nil {
 		return trip.Expense{}, false, err
 	}
+	expense.WalletSource = visibleWalletSource(ctx, expense.WalletSource, expenseRow.WalletOwner)
 	expense.Splits = splits
 	return expense, true, nil
 }
@@ -1825,6 +1830,7 @@ func (s *Store) GetTripExpenseByID(ctx context.Context, tripID string, expenseID
 	if err != nil {
 		return trip.Expense{}, false, err
 	}
+	expense.WalletSource = visibleWalletSource(ctx, expense.WalletSource, expenseRow.WalletOwner)
 	expense.Splits = splits
 	return expense, true, nil
 }
@@ -1836,6 +1842,9 @@ func (s *Store) UpdateExpense(ctx context.Context, record trip.UpdateExpenseReco
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	if err := checkWalletEdit(ctx, tx, record.TripID, record.ExpenseID, record.PaymentMethod); err != nil {
+		return trip.Expense{}, err
+	}
 	qtx := s.queries.WithTx(tx)
 	if _, err := qtx.GetExpenseByTripDayAndID(ctx, db.GetExpenseByTripDayAndIDParams{
 		TripID:    mustUUID(record.TripID),
@@ -1928,6 +1937,7 @@ func (s *Store) UpdateExpense(ctx context.Context, record trip.UpdateExpenseReco
 		AmountMinor:         record.AmountMinor,
 		Currency:            nullableText(record.Currency),
 		ExpenseCategory:     nullableText(record.ExpenseCategory),
+		PaymentMethod:       nullableText(record.PaymentMethod),
 		ExpenseKind:         nullableText(record.ExpenseKind),
 		SplitPolicy:         record.SplitPolicy,
 		PayerParticipantID:  mustUUID(payerRow.ID),
@@ -1989,6 +1999,9 @@ func (s *Store) UpdateTripExpense(ctx context.Context, record trip.UpdateExpense
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	if err := checkWalletEdit(ctx, tx, record.TripID, record.ExpenseID, record.PaymentMethod); err != nil {
+		return trip.Expense{}, err
+	}
 	qtx := s.queries.WithTx(tx)
 	if _, err := qtx.GetTripExpenseByID(ctx, db.GetTripExpenseByIDParams{
 		TripID:    mustUUID(record.TripID),
@@ -2058,6 +2071,7 @@ func (s *Store) UpdateTripExpense(ctx context.Context, record trip.UpdateExpense
 		AmountMinor:         record.AmountMinor,
 		Currency:            nullableText(record.Currency),
 		ExpenseCategory:     nullableText(record.ExpenseCategory),
+		PaymentMethod:       nullableText(record.PaymentMethod),
 		ExpenseKind:         nullableText(record.ExpenseKind),
 		SplitPolicy:         record.SplitPolicy,
 		PayerParticipantID:  mustUUID(payerRow.ID),
@@ -2117,6 +2131,9 @@ func (s *Store) DeleteTripExpenseByID(ctx context.Context, tripID string, expens
 		return false, err
 	}
 	defer tx.Rollback(ctx)
+	if err := checkWalletEdit(ctx, tx, tripID, expenseID, nil); err != nil {
+		return false, err
+	}
 	qtx := s.queries.WithTx(tx)
 	if err := qtx.EnqueueExpenseReceiptDeletionJobForExpense(ctx, db.EnqueueExpenseReceiptDeletionJobForExpenseParams{Reason: "expense_deleted", TripID: mustUUID(tripID), ExpenseID: mustUUID(expenseID)}); err != nil {
 		return false, err
@@ -2143,6 +2160,9 @@ func (s *Store) DeleteExpenseByTripDayAndID(ctx context.Context, tripID string, 
 		return false, err
 	}
 	defer tx.Rollback(ctx)
+	if err := checkWalletEdit(ctx, tx, tripID, expenseID, nil); err != nil {
+		return false, err
+	}
 	qtx := s.queries.WithTx(tx)
 	if err := qtx.EnqueueExpenseReceiptDeletionJobForExpense(ctx, db.EnqueueExpenseReceiptDeletionJobForExpenseParams{Reason: "expense_deleted", TripID: mustUUID(tripID), ExpenseID: mustUUID(expenseID)}); err != nil {
 		return false, err
@@ -2171,6 +2191,15 @@ func (s *Store) CreateQuickExpense(ctx context.Context, record trip.CreateQuickE
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	if record.RequestID != nil {
+		replay, err := reserveExpense(ctx, tx, record.TripID, record.CreatedBy, *record.RequestID, record)
+		if err != nil {
+			return trip.CreateQuickExpenseResult{}, err
+		}
+		if replay != nil {
+			return trip.CreateQuickExpenseResult{Expense: *replay}, nil
+		}
+	}
 	qtx := s.queries.WithTx(tx)
 	tripRow, err := qtx.GetTripDefaultCurrencyForQuickExpense(ctx, mustUUID(record.TripID))
 	if err == pgx.ErrNoRows {
@@ -2195,6 +2224,9 @@ func (s *Store) CreateQuickExpense(ctx context.Context, record trip.CreateQuickE
 		expense, found, err := s.quickExpenseByClientMutationID(ctx, qtx, record.TripID, record.CreatedBy, *record.ClientMutationID)
 		if err != nil {
 			return trip.CreateQuickExpenseResult{}, err
+		}
+		if found && record.RequestID != nil {
+			return trip.CreateQuickExpenseResult{}, trip.ErrConflict
 		}
 		if found {
 			return trip.CreateQuickExpenseResult{Expense: expense}, nil
@@ -2294,6 +2326,8 @@ func (s *Store) CreateQuickExpense(ctx context.Context, record trip.CreateQuickE
 		AmountMinor:         record.AmountMinor,
 		Currency:            expenseCurrency(record.Currency, tripRow.DefaultCurrency),
 		ExpenseCategory:     expenseCategory(record.ExpenseCategory, textString(placeType)),
+		PaymentMethod:       nullableText(record.PaymentMethod),
+		WalletSource:        nullableText(record.WalletSource),
 		ExpenseKind:         expenseKind(record.ExpenseKind),
 		SplitPolicy:         record.SplitPolicy,
 		PayerParticipantID:  mustUUID(payerRow.ID),
@@ -2308,6 +2342,9 @@ func (s *Store) CreateQuickExpense(ctx context.Context, record trip.CreateQuickE
 		expense, found, lookupErr := s.quickExpenseByClientMutationID(ctx, s.queries, record.TripID, record.CreatedBy, *record.ClientMutationID)
 		if lookupErr != nil {
 			return trip.CreateQuickExpenseResult{}, lookupErr
+		}
+		if found && record.RequestID != nil {
+			return trip.CreateQuickExpenseResult{}, trip.ErrConflict
 		}
 		if found {
 			return trip.CreateQuickExpenseResult{Expense: expense}, nil
@@ -2370,11 +2407,7 @@ func (s *Store) CreateQuickExpense(ctx context.Context, record trip.CreateQuickE
 		return trip.CreateQuickExpenseResult{}, err
 	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return trip.CreateQuickExpenseResult{}, err
-	}
-
-	return trip.CreateQuickExpenseResult{Expense: trip.Expense{
+	expense := trip.Expense{
 		ID:                  expenseRow.ID,
 		TripID:              expenseRow.TripID,
 		AnchorType:          expenseRow.AnchorType,
@@ -2387,6 +2420,8 @@ func (s *Store) CreateQuickExpense(ctx context.Context, record trip.CreateQuickE
 		AmountMinor:         expenseRow.AmountMinor,
 		Currency:            expenseRow.Currency,
 		ExpenseCategory:     expenseRow.ExpenseCategory,
+		PaymentMethod:       textPtr(expenseRow.PaymentMethod),
+		WalletSource:        textPtr(expenseRow.WalletSource),
 		ExpenseKind:         expenseRow.ExpenseKind,
 		Payer:               expenseParticipantDisplay(expenseRow.PayerParticipantID, expenseRow.PayerDisplayName, trip.ExpenseDisplaySourceLive),
 		Memo:                textPtr(expenseRow.Memo),
@@ -2396,7 +2431,16 @@ func (s *Store) CreateQuickExpense(ctx context.Context, record trip.CreateQuickE
 		IncludeInSettlement: expenseRow.IncludeInSettlement,
 		Receipt:             receipt,
 		CreatedAt:           expenseRow.CreatedAt.Time,
-	}}, nil
+	}
+	if record.RequestID != nil {
+		if err := finishExpense(ctx, tx, record.TripID, record.CreatedBy, *record.RequestID, expense); err != nil {
+			return trip.CreateQuickExpenseResult{}, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return trip.CreateQuickExpenseResult{}, err
+	}
+	return trip.CreateQuickExpenseResult{Expense: expense}, nil
 }
 
 func (s *Store) CreateTripExpense(ctx context.Context, record trip.CreateTripExpenseRecord) (trip.CreateTripExpenseResult, error) {
@@ -2406,6 +2450,15 @@ func (s *Store) CreateTripExpense(ctx context.Context, record trip.CreateTripExp
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	if record.RequestID != nil {
+		replay, err := reserveExpense(ctx, tx, record.TripID, record.CreatedBy, *record.RequestID, record)
+		if err != nil {
+			return trip.CreateTripExpenseResult{}, err
+		}
+		if replay != nil {
+			return trip.CreateTripExpenseResult{Expense: *replay}, nil
+		}
+	}
 	qtx := s.queries.WithTx(tx)
 	tripRow, err := qtx.GetTripDefaultCurrencyForQuickExpense(ctx, mustUUID(record.TripID))
 	if err == pgx.ErrNoRows {
@@ -2513,6 +2566,8 @@ func (s *Store) CreateTripExpense(ctx context.Context, record trip.CreateTripExp
 		AmountMinor:         record.AmountMinor,
 		Currency:            expenseCurrency(record.Currency, tripRow.DefaultCurrency),
 		ExpenseCategory:     expenseCategory(record.ExpenseCategory, textString(placeType)),
+		PaymentMethod:       nullableText(record.PaymentMethod),
+		WalletSource:        nullableText(record.WalletSource),
 		ExpenseKind:         expenseKind(record.ExpenseKind),
 		SplitPolicy:         record.SplitPolicy,
 		PayerParticipantID:  mustUUID(payerRow.ID),
@@ -2576,12 +2631,17 @@ func (s *Store) CreateTripExpense(ctx context.Context, record trip.CreateTripExp
 		return trip.CreateTripExpenseResult{}, err
 	}
 
+	expense := expenseFromInsertRow(expenseRow, splits, placeSource)
+	expense.Receipt = receipt
+
+	if record.RequestID != nil {
+		if err := finishExpense(ctx, tx, record.TripID, record.CreatedBy, *record.RequestID, expense); err != nil {
+			return trip.CreateTripExpenseResult{}, err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return trip.CreateTripExpenseResult{}, err
 	}
-
-	expense := expenseFromInsertRow(expenseRow, splits, placeSource)
-	expense.Receipt = receipt
 	return trip.CreateTripExpenseResult{Expense: expense}, nil
 }
 
@@ -4515,6 +4575,8 @@ func expenseFromGetRow(row db.GetExpenseByTripDayAndIDRow) trip.Expense {
 		AmountMinor:         row.AmountMinor,
 		Currency:            row.Currency,
 		ExpenseCategory:     row.ExpenseCategory,
+		PaymentMethod:       textPtr(row.PaymentMethod),
+		WalletSource:        textPtr(row.WalletSource),
 		ExpenseKind:         row.ExpenseKind,
 		Payer:               expenseParticipantDisplay(row.PayerParticipantID, row.PayerDisplayName, row.PayerSource),
 		Memo:                textPtr(row.Memo),
@@ -4541,6 +4603,8 @@ func expenseFromTripGetRow(row db.GetTripExpenseByIDRow) trip.Expense {
 		AmountMinor:         row.AmountMinor,
 		Currency:            row.Currency,
 		ExpenseCategory:     row.ExpenseCategory,
+		PaymentMethod:       textPtr(row.PaymentMethod),
+		WalletSource:        textPtr(row.WalletSource),
 		ExpenseKind:         row.ExpenseKind,
 		Payer:               expenseParticipantDisplay(row.PayerParticipantID, row.PayerDisplayName, row.PayerSource),
 		Memo:                textPtr(row.Memo),
@@ -4571,6 +4635,8 @@ func expenseFromUpdateRow(row db.UpdateExpenseRow) trip.Expense {
 		AmountMinor:         row.AmountMinor,
 		Currency:            row.Currency,
 		ExpenseCategory:     row.ExpenseCategory,
+		PaymentMethod:       textPtr(row.PaymentMethod),
+		WalletSource:        textPtr(row.WalletSource),
 		ExpenseKind:         row.ExpenseKind,
 		Payer:               expenseParticipantDisplay(row.PayerParticipantID, row.PayerDisplayName, trip.ExpenseDisplaySourceLive),
 		Memo:                textPtr(row.Memo),
@@ -4601,6 +4667,8 @@ func expenseFromUpdateTripRow(row db.UpdateTripExpenseRow) trip.Expense {
 		AmountMinor:         row.AmountMinor,
 		Currency:            row.Currency,
 		ExpenseCategory:     row.ExpenseCategory,
+		PaymentMethod:       textPtr(row.PaymentMethod),
+		WalletSource:        textPtr(row.WalletSource),
 		ExpenseKind:         row.ExpenseKind,
 		Payer:               expenseParticipantDisplay(row.PayerParticipantID, row.PayerDisplayName, trip.ExpenseDisplaySourceLive),
 		Memo:                textPtr(row.Memo),
@@ -4627,6 +4695,8 @@ func expenseFromInsertRow(row db.InsertExpenseRow, splits []trip.ExpenseSplit, p
 		AmountMinor:         row.AmountMinor,
 		Currency:            row.Currency,
 		ExpenseCategory:     row.ExpenseCategory,
+		PaymentMethod:       textPtr(row.PaymentMethod),
+		WalletSource:        textPtr(row.WalletSource),
 		ExpenseKind:         row.ExpenseKind,
 		Payer:               expenseParticipantDisplay(row.PayerParticipantID, row.PayerDisplayName, trip.ExpenseDisplaySourceLive),
 		Memo:                textPtr(row.Memo),

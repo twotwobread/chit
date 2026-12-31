@@ -50,6 +50,8 @@ import type { UpdateScheduleItemResponse } from '../models/UpdateScheduleItemRes
 import type { UpdateTripRequest } from '../models/UpdateTripRequest';
 import type { UpdateTripResponse } from '../models/UpdateTripResponse';
 import type { UploadExpenseReceiptResponse } from '../models/UploadExpenseReceiptResponse';
+import type { WalletBalance } from '../models/WalletBalance';
+import type { WalletTransaction } from '../models/WalletTransaction';
 import type { CancelablePromise } from '../core/CancelablePromise';
 import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
@@ -356,6 +358,59 @@ export class TripsService {
                 401: `Unauthorized.`,
                 403: `Forbidden.`,
                 500: `Unexpected server error.`,
+            },
+        });
+    }
+    /**
+     * Active participants can read their personal balance and the trip fund. Missing currencies have zero balance.
+     * @param tripId
+     * @returns any Caller personal and shared fund balances by currency
+     * @throws ApiError
+     */
+    public static getTripWallet(
+        tripId: string,
+    ): CancelablePromise<{
+        balances: Array<WalletBalance>;
+    }> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/trips/{tripId}/wallet',
+            path: {
+                'tripId': tripId,
+            },
+            errors: {
+                400: `Invalid request`,
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Trip not found`,
+            },
+        });
+    }
+    /**
+     * Deposits credit the selected wallet. Transfers move positive amounts from caller personal cash to the shared fund atomically. Only the creator may adjust the fund by a signed nonzero delta. Balances may be negative. Retry with the original requestId and payload.
+     * @param tripId
+     * @param requestBody
+     * @returns void
+     * @throws ApiError
+     */
+    public static createWalletTransaction(
+        tripId: string,
+        requestBody: WalletTransaction,
+    ): CancelablePromise<void> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/trips/{tripId}/wallet/transactions',
+            path: {
+                'tripId': tripId,
+            },
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Invalid request`,
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Trip not found`,
+                409: `Ledger closed or requestId conflict`,
             },
         });
     }

@@ -35,3 +35,25 @@ test('rejects invalid amounts and stale payer membership', () => {
   for (const changes of [{ amount: '-5' }, { amount: '0' }, { amount: '1.1' }, { payer: null }, { payer: 'removed' }])
     assert.equal(buildWalletCapture({ ...base, ...changes }).ok, false);
 });
+
+test('explicit cash charges exactly the selected source and requires an idempotency key', () => {
+  for (const kind of ['regular', 'public_fund'] as const) {
+    const result = buildWalletCapture({ ...base, kind, paymentMethod: 'cash', requestId: 'tap-1' });
+    assert.ok(result.ok);
+    assert.equal(result.request.walletSource, kind === 'regular' ? 'personal' : 'fund');
+    assert.equal(result.request.requestId, 'tap-1');
+    assert.equal(result.request.paymentMethod, 'cash');
+    assert.equal(buildWalletCapture({ ...base, kind, paymentMethod: 'cash' }).ok, false);
+  }
+});
+
+test('card, pay and unknown payment stay off the wallet ledger', () => {
+  for (const paymentMethod of ['card', 'pay', undefined] as const) {
+    const result = buildWalletCapture({ ...base, itemId: null, paymentMethod });
+    assert.ok(result.ok);
+    assert.equal(result.request.paymentMethod, paymentMethod);
+    assert.equal(result.request.walletSource, undefined);
+    assert.equal(result.request.requestId, undefined);
+    if (paymentMethod) assert.doesNotMatch(result.request.title ?? '', /현금/);
+  }
+});

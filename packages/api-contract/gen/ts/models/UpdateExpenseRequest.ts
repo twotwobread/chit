@@ -6,8 +6,10 @@ import type { ExpenseCategory } from './ExpenseCategory';
 import type { ExpenseKind } from './ExpenseKind';
 import type { ExpenseSplitPolicy } from './ExpenseSplitPolicy';
 import type { ManualExpenseSplitInput } from './ManualExpenseSplitInput';
+import type { PaymentMethod } from './PaymentMethod';
 import type { SupportedCurrency } from './SupportedCurrency';
 export type UpdateExpenseRequest = {
+    paymentMethod?: PaymentMethod;
     amountMinor: number;
     /**
      * Required current trip participant who paid the expense.

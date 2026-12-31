@@ -104,6 +104,9 @@ type CreateManualTripPlaceInput struct {
 }
 
 type CreateQuickExpenseInput struct {
+	PaymentMethod       *string
+	WalletSource        *string
+	RequestID           *string
 	ScheduleItemID      *string
 	TripPlaceID         *string
 	AmountMinor         int64
@@ -121,6 +124,9 @@ type CreateQuickExpenseInput struct {
 }
 
 type CreateTripExpenseInput struct {
+	PaymentMethod       *string
+	WalletSource        *string
+	RequestID           *string
 	Title               *string
 	ExpenseDate         string
 	TripDayID           *string
@@ -157,6 +163,7 @@ type CreateEventExpenseInput struct {
 type UpdateEventExpenseInput = CreateEventExpenseInput
 
 type UpdateExpenseInput struct {
+	PaymentMethod       *string
 	AmountMinor         int64
 	Currency            *string
 	ExpenseCategory     *string
@@ -336,6 +343,9 @@ type CreateManualTripPlaceRecord struct {
 }
 
 type CreateQuickExpenseRecord struct {
+	PaymentMethod       *string
+	WalletSource        *string
+	RequestID           *string
 	TripID              string
 	TripDayID           string
 	ScheduleItemID      *string
@@ -356,6 +366,9 @@ type CreateQuickExpenseRecord struct {
 }
 
 type CreateTripExpenseRecord struct {
+	PaymentMethod       *string
+	WalletSource        *string
+	RequestID           *string
 	TripID              string
 	Title               *string
 	ExpenseDate         time.Time
@@ -395,6 +408,7 @@ type EventExpenseRecord struct {
 }
 
 type UpdateExpenseRecord struct {
+	PaymentMethod       *string
 	TripID              string
 	TripDayID           string
 	ExpenseID           string
@@ -901,6 +915,8 @@ type ExpenseSplit struct {
 }
 
 type Expense struct {
+	PaymentMethod       *string
+	WalletSource        *string
 	ID                  string
 	TripID              string
 	EventID             string
@@ -962,6 +978,8 @@ type DayExpenseSplitListItem struct {
 }
 
 type DayExpenseListItem struct {
+	PaymentMethod       *string
+	WalletSource        *string
 	ID                  string
 	AnchorType          string
 	TripDayID           *string

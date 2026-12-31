@@ -693,6 +693,7 @@ func (s *Service) ListTripScheduleItems(ctx context.Context, userID string, trip
 }
 
 func (s *Service) ListDayExpenses(ctx context.Context, userID string, tripID string, tripDayID string) (ListDayExpensesResult, error) {
+	ctx = context.WithValue(ctx, expenseActorKey{}, userID)
 	if _, err := s.activeTripDay(ctx, userID, tripID, tripDayID); err != nil {
 		return ListDayExpensesResult{}, err
 	}
@@ -706,6 +707,7 @@ func (s *Service) ListDayExpenses(ctx context.Context, userID string, tripID str
 }
 
 func (s *Service) ListTripExpenses(ctx context.Context, userID string, tripID string, searchQuery string) (ListTripExpensesResult, error) {
+	ctx = context.WithValue(ctx, expenseActorKey{}, userID)
 	if strings.TrimSpace(userID) == "" {
 		return ListTripExpensesResult{}, ErrUnauthorized
 	}
@@ -741,6 +743,7 @@ func (s *Service) ListTripExpenses(ctx context.Context, userID string, tripID st
 }
 
 func (s *Service) GetDayExpense(ctx context.Context, userID string, tripID string, tripDayID string, expenseID string) (GetExpenseResult, error) {
+	ctx = context.WithValue(ctx, expenseActorKey{}, userID)
 	expenseID = strings.TrimSpace(expenseID)
 	if !isUUID(expenseID) {
 		return GetExpenseResult{}, ErrValidation
@@ -760,6 +763,7 @@ func (s *Service) GetDayExpense(ctx context.Context, userID string, tripID strin
 }
 
 func (s *Service) GetTripExpense(ctx context.Context, userID string, tripID string, expenseID string) (GetExpenseResult, error) {
+	ctx = context.WithValue(ctx, expenseActorKey{}, userID)
 	expenseID = strings.TrimSpace(expenseID)
 	if !isUUID(expenseID) {
 		return GetExpenseResult{}, ErrValidation
@@ -780,6 +784,11 @@ func (s *Service) GetTripExpense(ctx context.Context, userID string, tripID stri
 }
 
 func (s *Service) UpdateTripExpense(ctx context.Context, userID string, tripID string, expenseID string, input UpdateExpenseInput) (UpdateExpenseResult, error) {
+	method, err := walletPayment(nil, input.PaymentMethod, nil)
+	if err != nil {
+		return UpdateExpenseResult{}, err
+	}
+	ctx = context.WithValue(ctx, expenseActorKey{}, userID)
 	expenseID = strings.TrimSpace(expenseID)
 	payerParticipantID := strings.TrimSpace(input.PayerParticipantID)
 	splitPolicy, participantIDs, manualSplits, err := normalizeExpenseSplitInput(input.SplitPolicy, input.ParticipantIDs, input.ManualSplits, input.AmountMinor)
@@ -827,6 +836,7 @@ func (s *Service) UpdateTripExpense(ctx context.Context, userID string, tripID s
 		AmountMinor:         input.AmountMinor,
 		Currency:            currency,
 		ExpenseCategory:     expenseCategory,
+		PaymentMethod:       method,
 		ExpenseKind:         expenseKind,
 		PayerParticipantID:  payerParticipantID,
 		SplitPolicy:         splitPolicy,
@@ -845,6 +855,7 @@ func (s *Service) UpdateTripExpense(ctx context.Context, userID string, tripID s
 }
 
 func (s *Service) DeleteTripExpense(ctx context.Context, userID string, tripID string, expenseID string) error {
+	ctx = context.WithValue(ctx, expenseActorKey{}, userID)
 	expenseID = strings.TrimSpace(expenseID)
 	if !isUUID(expenseID) {
 		return ErrValidation
@@ -864,6 +875,11 @@ func (s *Service) DeleteTripExpense(ctx context.Context, userID string, tripID s
 }
 
 func (s *Service) UpdateExpense(ctx context.Context, userID string, tripID string, tripDayID string, expenseID string, input UpdateExpenseInput) (UpdateExpenseResult, error) {
+	method, err := walletPayment(nil, input.PaymentMethod, nil)
+	if err != nil {
+		return UpdateExpenseResult{}, err
+	}
+	ctx = context.WithValue(ctx, expenseActorKey{}, userID)
 	expenseID = strings.TrimSpace(expenseID)
 	payerParticipantID := strings.TrimSpace(input.PayerParticipantID)
 	splitPolicy, participantIDs, manualSplits, err := normalizeExpenseSplitInput(input.SplitPolicy, input.ParticipantIDs, input.ManualSplits, input.AmountMinor)
@@ -918,6 +934,7 @@ func (s *Service) UpdateExpense(ctx context.Context, userID string, tripID strin
 		AmountMinor:         input.AmountMinor,
 		Currency:            currency,
 		ExpenseCategory:     expenseCategory,
+		PaymentMethod:       method,
 		ExpenseKind:         expenseKind,
 		PayerParticipantID:  payerParticipantID,
 		SplitPolicy:         splitPolicy,
@@ -936,6 +953,7 @@ func (s *Service) UpdateExpense(ctx context.Context, userID string, tripID strin
 }
 
 func (s *Service) DeleteExpense(ctx context.Context, userID string, tripID string, tripDayID string, expenseID string) error {
+	ctx = context.WithValue(ctx, expenseActorKey{}, userID)
 	expenseID = strings.TrimSpace(expenseID)
 	if !isUUID(expenseID) {
 		return ErrValidation
@@ -954,6 +972,10 @@ func (s *Service) DeleteExpense(ctx context.Context, userID string, tripID strin
 }
 
 func (s *Service) CreateQuickExpense(ctx context.Context, userID string, tripID string, tripDayID string, input CreateQuickExpenseInput) (CreateQuickExpenseResult, error) {
+	method, err := walletPayment(input.WalletSource, input.PaymentMethod, input.RequestID)
+	if err != nil {
+		return CreateQuickExpenseResult{}, err
+	}
 	scheduleItemID, err := normalizeOptionalExpenseTripPlaceID(input.ScheduleItemID)
 	if err != nil {
 		return CreateQuickExpenseResult{}, err
@@ -1006,6 +1028,9 @@ func (s *Service) CreateQuickExpense(ctx context.Context, userID string, tripID 
 		AmountMinor:         input.AmountMinor,
 		Currency:            currency,
 		ExpenseCategory:     expenseCategory,
+		PaymentMethod:       method,
+		WalletSource:        input.WalletSource,
+		RequestID:           input.RequestID,
 		ExpenseKind:         expenseKind,
 		PayerParticipantID:  payerParticipantID,
 		SplitPolicy:         splitPolicy,
@@ -1020,6 +1045,10 @@ func (s *Service) CreateQuickExpense(ctx context.Context, userID string, tripID 
 }
 
 func (s *Service) CreateTripExpense(ctx context.Context, userID string, tripID string, input CreateTripExpenseInput) (CreateTripExpenseResult, error) {
+	method, err := walletPayment(input.WalletSource, input.PaymentMethod, input.RequestID)
+	if err != nil {
+		return CreateTripExpenseResult{}, err
+	}
 	if strings.TrimSpace(userID) == "" {
 		return CreateTripExpenseResult{}, ErrUnauthorized
 	}
@@ -1121,6 +1150,9 @@ func (s *Service) CreateTripExpense(ctx context.Context, userID string, tripID s
 		AmountMinor:         input.AmountMinor,
 		Currency:            currency,
 		ExpenseCategory:     expenseCategory,
+		PaymentMethod:       method,
+		WalletSource:        input.WalletSource,
+		RequestID:           input.RequestID,
 		ExpenseKind:         expenseKind,
 		PayerParticipantID:  payerParticipantID,
 		SplitPolicy:         splitPolicy,
