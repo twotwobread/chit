@@ -1,7 +1,8 @@
 import { isInviteTokenFormatValid } from './invite';
 
 export const LOGIN_GENERIC_SUBTITLE = '일정을 함께 이어가려면 로그인해주세요.';
-export const LOGIN_INVITE_HANDOFF_SUBTITLE = '로그인하면 이 초대 링크로 돌아와요.';
+export const LOGIN_INVITE_HANDOFF_SUBTITLE =
+  '로그인하면 자동으로 참여를 시도해요. 이어지지 않으면 초대 링크를 다시 열어주세요.';
 
 export type InviteLoginReturnPath = `/invite/${string}`;
 
@@ -13,14 +14,7 @@ export type PendingInviteLoginHandoff = {
 let pendingInviteLoginHandoff: PendingInviteLoginHandoff | null = null;
 
 export function buildInviteLoginReturnPath(token: string | null | undefined): InviteLoginReturnPath | null {
-  if (typeof token !== 'string') {
-    return null;
-  }
-  const normalizedToken = token.trim();
-  if (!isInviteTokenFormatValid(normalizedToken)) {
-    return null;
-  }
-  return `/invite/${normalizedToken}`;
+  return isInviteTokenFormatValid(token) ? `/invite/${token}` : null;
 }
 
 export function parseInviteLoginReturnPath(path: string | null | undefined): PendingInviteLoginHandoff | null {

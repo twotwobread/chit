@@ -7,6 +7,7 @@ import {
   buildOfflineQuickExpenseSyncSummary,
   createOfflineQuickExpenseStore,
   newOfflineQuickExpenseClientMutationId,
+  type FullExpenseDraft,
   type OfflineQuickExpenseKeyValueStorage,
 } from './offline-quick-expense-store';
 import { syncOfflineQuickExpenses } from './offline-quick-expense-sync';
@@ -614,4 +615,227 @@ test('new offline quick expense client mutation ids are short and unique enough 
   assert.match(first, /^qe_[a-z0-9]+_[a-z0-9]+$/);
   assert.notEqual(first, second);
   assert.ok(first.length <= 64);
+});
+
+function fullExpenseDraft(): FullExpenseDraft {
+  const itinerary = { day: { id: 'd', date: '2026-01-01', dayOrder: 1, lodgingPlace: null }, items: [] };
+  return {
+    context: {
+      status: 'success',
+      tripName: '여행',
+      currency: 'KRW',
+      itinerary,
+      itineraries: [itinerary],
+      participants: [],
+      mode: 'settlement',
+      shouldChooseItem: false,
+    },
+    mutationId: 'stable',
+    titleInput: '택시',
+    expenseDateInput: '2026-01-02',
+    amountInput: '123',
+    memoInput: '야간',
+    selectedItemId: null,
+    selectedTripDayId: null,
+    payerParticipantId: 'p',
+    selectedSplitParticipantIds: ['p'],
+    splitPolicy: 'manual',
+    manualSplitInputs: [{ participantId: 'p', amountInput: '123' }],
+    includeInSettlement: true,
+    expenseCategory: 'transport',
+    selectedTripPlaceId: null,
+    receiptDraft: null,
+  };
+}
+
+test('trip creates preserve title, business date and unattached day across restart and never use day create', async () => {
+  const storage = new MemoryStorage();
+  const request = { ...quickRequest(), title: '공항 버스', tripDayId: null, expenseDate: '2026-01-01', memo: '왕복' };
+  const input = {
+    id: 'trip-create',
+    ownerUserId: 'me',
+    tripId: 'trip',
+    tripDayId: 'day',
+    request,
+    endpoint: 'trip' as const,
+  };
+  await createOfflineQuickExpenseStore(storage).enqueue(input);
+  // Reopen an item persisted by a version without a general-create idempotency key.
+  const key = [...storage.values.keys()].find((key) => key.endsWith('/' + input.id))!;
+  const legacy = JSON.parse(storage.values.get(key)!);
+  delete legacy.request.requestId;
+  storage.values.set(key, JSON.stringify(legacy));
+  const store = createOfflineQuickExpenseStore(storage);
+  const createQuickExpense = async () => {
+    throw new Error('unexpected day create');
+  };
+  await syncOfflineQuickExpenses({ store, createQuickExpense });
+  assert.equal((await store.listQueue())[0].attemptCount, 0);
+  let sent = 0;
+  const createTripExpense = async (_trip: string, payload: typeof request) => {
+    sent++;
+    assert.deepEqual(payload, request);
+    throw new Error('response lost');
+  };
+  await Promise.all([1, 2].map(() => syncOfflineQuickExpenses({ store, createQuickExpense, createTripExpense })));
+  assert.equal(sent, 1);
+  assert.equal((await store.listQueue())[0].deliveryUncertain, true);
+  await syncOfflineQuickExpenses({ store, createQuickExpense, createTripExpense, itemId: input.id });
+  assert.equal(sent, 1);
+});
+
+test('full draft survives restart independently of Today, route and account', async () => {
+  const storage = new MemoryStorage();
+  const scope = { ownerUserId: 'me', tripId: 't', tripDayId: 'd', route: 'settle' };
+  const draft = fullExpenseDraft();
+  await createOfflineQuickExpenseStore(storage).saveFullDraft(scope, draft);
+  const restored = createOfflineQuickExpenseStore(storage);
+  assert.deepEqual(await restored.loadFullDraft(scope), draft);
+  assert.equal(await restored.loadFullDraft({ ...scope, route: 'expenses' }), null);
+  assert.equal(await restored.loadFullDraft({ ...scope, ownerUserId: 'other' }), null);
+  assert.equal(await restored.loadDraft('me', 't', 'd'), null);
+});
+
+test('editing and deleting failed records respect concurrent retry or deletion', async () => {
+  const store = createOfflineQuickExpenseStore(new MemoryStorage());
+  const input = { id: 'qe', ownerUserId: 'me', tripId: 't', tripDayId: 'd', request: quickRequest() };
+  await store.enqueue(input);
+  await store.markFailed(input.id, '수정 필요');
+  const [failed] = await store.listQueue();
+  await store.deleteFailed(failed);
+  await assert.rejects(store.enqueue({ ...input, expectedFailedVersion: failed.updatedAt }));
+  assert.equal(await store.claimSync(failed), false);
+  assert.deepEqual(await store.listQueue(), []);
+});
+
+test('general trip expense repeats the original requestId after lost response and restart', async () => {
+  const storage = new MemoryStorage();
+  const id = 'general-stable';
+  const request = { ...quickRequest(), title: '철도', tripDayId: null, expenseDate: '2026-04-01', memo: '왕복' };
+  await createOfflineQuickExpenseStore(storage).enqueue({
+    id,
+    endpoint: 'trip',
+    tripId: 't',
+    tripDayId: 'd',
+    ownerUserId: 'me',
+    request,
+  });
+  const calls: string[] = [];
+  const send = () =>
+    syncOfflineQuickExpenses({
+      store: createOfflineQuickExpenseStore(storage),
+      tripId: 't',
+      ownerUserId: 'me',
+      createQuickExpense: async () => {
+        throw new Error('wrong endpoint');
+      },
+      createTripExpense: async (_trip, payload) => {
+        assert.deepEqual(payload, { ...request, requestId: id });
+        calls.push(payload.requestId!);
+        if (calls.length === 1) throw new Error('response lost');
+        return createQuickExpenseResponse(request);
+      },
+    });
+  assert.equal((await send()).pendingCount, 1);
+  assert.equal((await send()).syncedCount, 1);
+  assert.deepEqual(calls, [id, id]);
+});
+
+test('offline tab can reopen its last draft without loading trip days', async () => {
+  const store = createOfflineQuickExpenseStore(new MemoryStorage());
+  const scope = { ownerUserId: 'a', tripId: 't', tripDayId: 'day-3', route: 'expenses', itemId: 'item' };
+  const draft = { ...fullExpenseDraft(), mutationId: 'q', amountInput: '5000' };
+  await store.saveFullDraft(scope, draft);
+  assert.deepEqual(await store.latestFullDraftScope('a', 't', 'expenses'), scope);
+  assert.equal(await store.latestFullDraftScope('b', 't', 'expenses'), null);
+  await store.clearFullDraft(scope, 'q');
+  assert.equal(await store.latestFullDraftScope('a', 't', 'expenses'), null);
+});
+
+test('retry after a failed index write publishes the original full expense exactly once', async () => {
+  const storage = new MemoryStorage();
+  const write = storage.setItem.bind(storage);
+  let failIndex = true;
+  storage.setItem = async (key, value) => {
+    if (failIndex && key.endsWith('/index')) {
+      failIndex = false;
+      throw new Error('storage full');
+    }
+    await write(key, value);
+  };
+  const store = createOfflineQuickExpenseStore(storage);
+  const scope = { ownerUserId: 'me', tripId: 't', tripDayId: 'd', route: 'expenses' };
+  const draft = fullExpenseDraft();
+  const input = { ...scope, id: draft.mutationId, request: quickRequest(), fullEntry: { scope, draft } };
+  await assert.rejects(store.enqueue(input));
+  await store.enqueue(input);
+  assert.deepEqual(
+    (await store.listQueue()).map((item) => item.id),
+    [input.id],
+  );
+});
+
+test('general expense waits offline, survives session loss, supports failed edit and saves once after recovery', async () => {
+  const store = createOfflineQuickExpenseStore(new MemoryStorage());
+  const draft = fullExpenseDraft();
+  const scope = { ownerUserId: 'me', tripId: 'trip', tripDayId: 'day', route: 'settle' };
+  const request = {
+    scheduleItemId: null,
+    tripPlaceId: null,
+    title: '택시',
+    expenseDate: draft.expenseDateInput,
+    tripDayId: null,
+    amountMinor: 123,
+    memo: '야간',
+    payerParticipantId: 'p',
+    splitPolicy: 'manual' as const,
+    splits: [{ participantId: 'p', amountMinor: 123 }],
+  };
+  const input = { ...scope, id: draft.mutationId, endpoint: 'trip' as const, request, fullEntry: { scope, draft } };
+  await store.saveFullDraft(scope, draft);
+  await store.enqueue(input);
+  const attempts: string[] = [];
+  let connected = false;
+  let status = 401;
+  const send = (itemId?: string) =>
+    syncOfflineQuickExpenses({
+      store,
+      tripId: scope.tripId,
+      ownerUserId: scope.ownerUserId,
+      itemId,
+      canSend: async () => connected,
+      createQuickExpense: async () => {
+        throw new Error('wrong endpoint');
+      },
+      createTripExpense: async (_trip, payload) => {
+        attempts.push(payload.requestId!);
+        if (status) throw apiStatusError(status);
+        assert.equal(payload.memo, '수정한 메모');
+        return createQuickExpenseResponse(payload);
+      },
+    });
+  assert.equal((await send()).pendingCount, 1);
+  assert.deepEqual(attempts, []);
+  connected = true;
+  assert.equal((await send()).pendingCount, 1);
+  status = 422;
+  assert.equal((await send()).failedCount, 1);
+  assert.equal((await send()).attemptedCount, 0);
+  const [failed] = await store.listQueue('trip', 'me');
+  assert.equal(failed.fullEntry?.draft.memoInput, draft.memoInput);
+  assert.deepEqual(await store.listQueue('trip', 'other'), []);
+  await store.enqueue({
+    ...input,
+    request: { ...request, memo: '수정한 메모' },
+    expectedFailedVersion: failed.updatedAt,
+  });
+  await store.deleteFailed(failed);
+  status = 0;
+  const results = await Promise.all([send(input.id), send(input.id)]);
+  assert.equal(
+    results.reduce((sum, result) => sum + result.syncedCount, 0),
+    1,
+  );
+  assert.deepEqual(attempts, [input.id, input.id, input.id]);
+  assert.deepEqual(await store.listQueue(), []);
 });

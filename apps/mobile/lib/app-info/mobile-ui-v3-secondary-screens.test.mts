@@ -107,7 +107,10 @@ describe('A. shared v3 canvas and palette', () => {
     assert.match(styleBlock(rows, 'iconTile'), /borderRadius: 16,[\s\S]*height: 42,[\s\S]*width: 42/);
     assert.match(styleBlock(rows, 'row'), /gap: 12,[\s\S]*minHeight: 64/);
     assert.doesNotMatch(rows, /divider|borderTopWidth/);
-    assert.match(styleBlock(rows, 'button'), /borderRadius: 15,[\s\S]*height: 50/);
+    assert.match(styleBlock(rows, 'button'), /borderRadius: 15,[\s\S]*minHeight: 50/);
+    assert.match(styleBlock(rows, 'buttonText'), /flexShrink: 1/);
+    assert.match(rows, /fontScale/);
+    assert.match(rows, /stackTrailing/);
     assert.match(styleBlock(rows, 'poster'), /borderRadius: 23,[\s\S]*paddingVertical: 26/);
     assert.match(styleBlock(rows, 'hero'), /borderRadius: 32,[\s\S]*height: 80/);
   });

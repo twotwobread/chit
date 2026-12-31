@@ -34,6 +34,7 @@ import {
   V3SectionHeader,
   V3Title,
 } from '../../../../lib/trip-ui/SecondaryScreenRows';
+import { FullExpenseRecovery } from '../../../../lib/trip-ui/FullExpenseRecovery';
 import { TripScreen, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
 import { listTripExpenses } from '../../../../lib/trips/expense-api';
 import {
@@ -193,6 +194,9 @@ export default function TripExpensesTabScreen() {
       <TripScreen keyboardAware contentContainerStyle={styles.content}>
         {detail?.trip.ledgerClosed ? (
           <TripStateCard title="마감된 장부" helper="지출 내역을 확인할 수 있지만 변경할 수는 없어요." />
+        ) : null}
+        {tripId && state.status !== 'auth' && state.status !== 'notFound' ? (
+          <FullExpenseRecovery key={tripId} tripId={tripId} returnTo="expenses" onSynced={load} />
         ) : null}
         {state.status === 'loading' ? <TripStateCard loading title="장부를 불러오는 중..." /> : null}
         {state.status === 'auth' ? (

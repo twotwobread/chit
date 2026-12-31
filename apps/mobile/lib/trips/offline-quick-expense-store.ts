@@ -1,15 +1,74 @@
-import type { CreateQuickExpenseRequest, ExpenseKind } from '@i-um/api-contract';
+import type {
+  CreateQuickExpenseRequest,
+  CreateTripExpenseRequest,
+  ExpenseKind,
+  ExpenseCategory,
+  ExpenseReceiptDraft,
+  GetDayScheduleItemsResponse,
+  SupportedCurrency,
+  TripParticipantListItem,
+} from '@i-um/api-contract';
 
-import type { QuickExpenseSplitPolicy } from './quick-expense';
+import type { QuickExpenseManualSplitInput, QuickExpenseSplitPolicy } from './quick-expense';
 
 export type OfflineQuickExpenseStatus = 'pending' | 'syncing' | 'failed';
+
+export type FullExpenseContext = {
+  status: 'success';
+  tripName: string;
+  currency: SupportedCurrency;
+  itinerary: GetDayScheduleItemsResponse;
+  itineraries: GetDayScheduleItemsResponse[];
+  participants: TripParticipantListItem[];
+  mode: 'today' | 'settlement';
+  shouldChooseItem: boolean;
+};
+
+export type FullExpenseDraftScope = {
+  ownerUserId: string;
+  tripId: string;
+  tripDayId: string;
+  route: string;
+  itemId?: string;
+  recoveryId?: string;
+  returnDayId?: string;
+};
+
+export type FullExpenseDraft = {
+  context: FullExpenseContext;
+  expenseKind?: ExpenseKind;
+  originalReceiptId?: string | null;
+  mutationId: string;
+  titleInput: string;
+  expenseDateInput: string;
+  amountInput: string;
+  memoInput: string;
+  selectedItemId: string | null;
+  selectedTripDayId: string | null;
+  payerParticipantId: string | null;
+  selectedSplitParticipantIds: string[];
+  splitPolicy: QuickExpenseSplitPolicy;
+  manualSplitInputs: QuickExpenseManualSplitInput[];
+  includeInSettlement: boolean;
+  expenseCategory: ExpenseCategory;
+  selectedTripPlaceId: string | null;
+  receiptDraft: ExpenseReceiptDraft | null;
+};
+
+type FullEntry = {
+  scope: FullExpenseDraftScope;
+  draft: FullExpenseDraft;
+};
 
 export type OfflineQuickExpenseQueueItem = {
   id: string;
   ownerUserId: string;
   tripId: string;
   tripDayId: string;
-  request: CreateQuickExpenseRequest;
+  request: CreateQuickExpenseRequest & Partial<CreateTripExpenseRequest> & { requestId?: string };
+  endpoint?: 'trip' | 'day';
+  fullEntry?: FullEntry;
+  deliveryUncertain?: boolean;
   status: OfflineQuickExpenseStatus;
   createdAt: string;
   updatedAt: string;
@@ -44,7 +103,10 @@ export type OfflineQuickExpenseEnqueueInput = {
   ownerUserId: string;
   tripId: string;
   tripDayId: string;
-  request: CreateQuickExpenseRequest;
+  request: CreateQuickExpenseRequest & Partial<CreateTripExpenseRequest> & { requestId?: string };
+  endpoint?: 'trip' | 'day';
+  fullEntry?: FullEntry;
+  expectedFailedVersion?: string;
 };
 
 export type OfflineQuickExpenseKeyValueStorage = {
@@ -139,23 +201,83 @@ export function createOfflineQuickExpenseStore(
     });
   };
 
+  const fullKey = (scope: FullExpenseDraftScope) =>
+    draftKey(scope.ownerUserId, scope.tripId, scope.tripDayId) +
+    '/full/' +
+    encodeURIComponent(JSON.stringify([scope.route, scope.itemId, scope.recoveryId]));
+  const latestKey = (owner: string, trip: string, route: string) => draftKey(owner, trip, route) + '/latest-full';
+
   return {
+    async saveFullDraft(scope: FullExpenseDraftScope, draft: FullExpenseDraft) {
+      const key = fullKey(scope);
+      await serializeDraft(key, async () => {
+        await storage.setItem(key, JSON.stringify(draft));
+        if (!scope.recoveryId)
+          await storage.setItem(latestKey(scope.ownerUserId, scope.tripId, scope.route), JSON.stringify(scope));
+      });
+    },
+
+    async latestFullDraftScope(owner: string, trip: string, route: string): Promise<FullExpenseDraftScope | null> {
+      const scope = await readJson(storage, latestKey(owner, trip, route));
+      if (
+        !isRecord(scope) ||
+        scope.ownerUserId !== owner ||
+        scope.tripId !== trip ||
+        scope.route !== route ||
+        typeof scope.tripDayId !== 'string'
+      )
+        return null;
+      const saved = scope as FullExpenseDraftScope;
+      await waitForDraft(fullKey(saved));
+      return (await storage.getItem(fullKey(saved))) ? saved : null;
+    },
+
+    async loadFullDraft(scope: FullExpenseDraftScope): Promise<FullExpenseDraft | null> {
+      const key = fullKey(scope);
+      await waitForDraft(key);
+      return (await readJson(storage, key)) as FullExpenseDraft | null;
+    },
+
+    async clearFullDraft(scope: FullExpenseDraftScope, mutationId: string) {
+      const key = fullKey(scope);
+      await serializeDraft(key, async () => {
+        const draft = await readJson(storage, key);
+        if (isRecord(draft) && draft.mutationId === mutationId) await storage.removeItem(key);
+      });
+    },
+
     async enqueue(input: OfflineQuickExpenseEnqueueInput): Promise<OfflineQuickExpenseQueueItem> {
       return serializeQueue(async () => {
+        const ids = await readQueueIndex();
+        const previous = ids.includes(input.id) ? await readQueueItem(input.id) : null;
+        if (input.expectedFailedVersion && previous?.updatedAt !== input.expectedFailedVersion) {
+          throw new Error('지출 상태가 바뀌었어요. 목록에서 다시 확인해주세요.');
+        }
+        if (
+          previous &&
+          input.fullEntry &&
+          (previous.ownerUserId !== input.ownerUserId ||
+            previous.tripId !== input.tripId ||
+            previous.status !== 'failed' ||
+            previous.deliveryUncertain)
+        ) {
+          throw new Error('다른 화면에서 처리한 지출이에요. 목록을 다시 확인해주세요.');
+        }
         const timestamp = now();
         const nextItem: OfflineQuickExpenseQueueItem = {
           id: input.id,
           ownerUserId: input.ownerUserId,
           tripId: input.tripId,
           tripDayId: input.tripDayId,
-          request: input.request,
+          request: input.endpoint === 'trip' ? { ...input.request, requestId: input.id } : input.request,
+          ...(input.endpoint && { endpoint: input.endpoint }),
+          ...(input.fullEntry && { fullEntry: input.fullEntry }),
           status: 'pending',
           createdAt: timestamp,
           updatedAt: timestamp,
           attemptCount: 0,
           lastError: null,
         };
-        const ids = await readQueueIndex();
         await writeQueueItem(nextItem);
         if (!ids.includes(input.id)) {
           await writeQueueIndex([...ids, input.id]);
@@ -182,6 +304,31 @@ export function createOfflineQuickExpenseStore(
       });
     },
 
+    async claimSync(item: OfflineQuickExpenseQueueItem) {
+      return serializeQueue(async () => {
+        const current = await readQueueItem(item.id);
+        if (!current || current.updatedAt !== item.updatedAt || current.status !== item.status) return false;
+        await writeQueueItem({ ...current, status: 'syncing', lastError: null, updatedAt: now() });
+        return true;
+      });
+    },
+
+    async deleteFailed(item: OfflineQuickExpenseQueueItem) {
+      return serializeQueue(async () => {
+        const current = await readQueueItem(item.id);
+        if (
+          current?.status !== 'failed' ||
+          current.ownerUserId !== item.ownerUserId ||
+          current.tripId !== item.tripId ||
+          current.updatedAt !== item.updatedAt
+        )
+          return;
+        const ids = await readQueueIndex();
+        await writeQueueIndex(ids.filter((id) => id !== item.id));
+        await storage.removeItem(queueItemKey(item.id));
+      });
+    },
+
     async markSyncing(id: string): Promise<void> {
       const timestamp = now();
       await updateQueueItem(id, (item) => ({
@@ -203,11 +350,12 @@ export function createOfflineQuickExpenseStore(
       }));
     },
 
-    async markFailed(id: string, lastError: string): Promise<void> {
+    async markFailed(id: string, lastError: string, deliveryUncertain = false): Promise<void> {
       const timestamp = now();
       await updateQueueItem(id, (item) => ({
         ...item,
         status: 'failed',
+        ...(deliveryUncertain && { deliveryUncertain }),
         updatedAt: timestamp,
         attemptCount: item.attemptCount + 1,
         lastError,

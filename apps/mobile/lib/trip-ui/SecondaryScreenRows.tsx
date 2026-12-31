@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
+  useWindowDimensions,
   Pressable,
   StyleSheet,
   Text,
@@ -78,6 +79,9 @@ export function V3ListRow({
   trailing?: ReactNode;
   trailingTone?: RowTrailingTone;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  // Allow long amounts to use a full line before they squeeze the label off screen.
+  const stackTrailing = typeof trailing === 'string' && (width / fontScale < 320 || trailing.length > 12);
   const DisclosureIcon =
     disclosure === 'expand' ? ChevronDown : disclosure === 'collapse' ? ChevronUp : disclosure ? ChevronRight : null;
   const content = (
@@ -86,8 +90,13 @@ export function V3ListRow({
       <View style={styles.body}>
         <Text style={[styles.label, emphasis ? styles.labelEmphasis : null]}>{label}</Text>
         {caption ? <Text style={styles.caption}>{caption}</Text> : null}
+        {stackTrailing ? <Text style={trailingStyles[trailingTone]}>{trailing}</Text> : null}
       </View>
-      {typeof trailing === 'string' ? <Text style={trailingStyles[trailingTone]}>{trailing}</Text> : trailing}
+      {stackTrailing ? null : typeof trailing === 'string' ? (
+        <Text style={trailingStyles[trailingTone]}>{trailing}</Text>
+      ) : (
+        trailing
+      )}
       {DisclosureIcon ? <DisclosureIcon color={v3.chevron} size={17} strokeWidth={2} /> : null}
     </>
   );
@@ -339,12 +348,14 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     flexDirection: 'row',
     gap: 6,
-    height: 50,
+    minHeight: 50,
     justifyContent: 'center',
     marginVertical: 8,
     paddingHorizontal: 16,
   },
   buttonText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontFamily: theme.font.family.bold,
     fontSize: 16,
     fontWeight: theme.font.weight.bold,

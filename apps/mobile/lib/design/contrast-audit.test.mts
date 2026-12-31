@@ -19,6 +19,26 @@ describe('mobile contrast audit', () => {
     const secondaryPairs = auditedContrastPairs.filter((pair) => pair.name.startsWith('secondary text'));
     assert.ok(secondaryPairs.every((pair) => pair.minimumRatio === 4.5));
   });
+  it('checks v3 small text against the actual receipt, section, poster and action backgrounds', () => {
+    const { v3 } = theme.color;
+    for (const [foreground, background] of [
+      [v3.muted, v3.canvas],
+      [v3.muted, v3.section],
+      [v3.accent, v3.canvas],
+      [v3.button.onPrimary, v3.button.primary],
+      [v3.poster.caption, v3.poster.bg],
+      [v3.ledgerSettlement.slipTotal, v3.ledgerSettlement.slip],
+      [v3.ledgerSettlement.emptyText, v3.canvas],
+    ]) {
+      assert.ok(
+        auditedContrastPairs.some(
+          (p) => p.foreground === foreground && p.background === background && p.minimumRatio >= 4.5,
+        ),
+        foreground,
+      );
+    }
+  });
+
   it('computes WCAG contrast ratios for hex and alpha-over-background colors', () => {
     assert.equal(Number(contrastRatio('#22242A', '#FFFFFF').toFixed(2)), 15.51);
     assert.equal(Number(contrastRatio('rgba(34,36,42,0.72)', '#FFF8ED').toFixed(2)), 6.02);
