@@ -215,6 +215,8 @@ function ExpenseEditor() {
             errors={errors}
             paymentMethod={paymentMethod}
             onPaymentMethodChange={setPaymentMethod}
+            walletLinked={!!state.expense.walletSource}
+            personalWallet={state.expense.walletSource === 'personal'}
             allowUnspecified={!state.expense.paymentMethod}
             expenseCategory={expenseCategory}
             formMessage={formMessage}

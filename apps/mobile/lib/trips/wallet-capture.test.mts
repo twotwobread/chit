@@ -110,3 +110,14 @@ test('lost expense response replays the confirmed receipt and wallet charge toge
     () => true,
   );
 });
+
+test('wallet-backed expenses show a fixed cash label instead of offering rejected payment changes', async () => {
+  const { readFileSync } = await import('node:fs');
+  const edit = readFileSync(
+    new URL('../../app/trips/[tripId]/days/[date]/expenses/[expenseId]/edit.tsx', import.meta.url),
+    'utf8',
+  );
+  const parts = readFileSync(new URL('../trip-ui/ExpenseEditScreenParts.tsx', import.meta.url), 'utf8');
+  assert.ok(edit.includes('walletLinked={!!state.expense.walletSource}'));
+  assert.match(parts, /walletLinked \? \([\s\S]*지갑에 연결된 현금 지출[\s\S]*: \(\s*<PaymentMethodPicker/);
+});

@@ -76,6 +76,11 @@ func TestWalletLedgerIntegration(t *testing.T) {
 	balances(member, -20, 20)
 	key = "wallet-spend"
 	in.WalletSource = &source
+	otherPayer := in
+	otherPayer.PayerParticipantID = op
+	if _, err = api.CreateTripExpense(ctx, member, id, otherPayer); !errors.Is(err, trip.ErrValidation) {
+		t.Fatalf("personal expense with other payer: %v", err)
+	}
 	ids := make(chan string, 2)
 	for i := 0; i < 2; i++ {
 		go func() { v, err := api.CreateTripExpense(ctx, member, id, in); ids <- v.Expense.ID; done <- err }()
@@ -99,6 +104,9 @@ func TestWalletLedgerIntegration(t *testing.T) {
 	}
 	if err := api.DeleteTripExpense(ctx, owner, id, x); !errors.Is(err, trip.ErrForbidden) {
 		t.Fatalf("other user delete %v", err)
+	}
+	if _, err = api.UpdateTripExpense(ctx, member, id, x, trip.UpdateExpenseInput{Title: &title, AmountMinor: 15, PayerParticipantID: op, SplitPolicy: "equal", ParticipantIDs: []string{op}}); !errors.Is(err, trip.ErrValidation) {
+		t.Fatalf("changed personal payer: %v", err)
 	}
 	excluded := false
 	usd := "USD"

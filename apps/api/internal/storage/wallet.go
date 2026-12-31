@@ -74,10 +74,11 @@ func (s *Store) ApplyWalletTransaction(ctx context.Context, user, id string, b t
 	return tx.Commit(ctx)
 }
 
-func checkWalletEdit(ctx context.Context, tx pgx.Tx, id, expense string, method *string) error {
+func checkWalletEdit(ctx context.Context, tx pgx.Tx, id, expense, payer string, method *string) error {
 	var source *string
 	var owner string
-	err := tx.QueryRow(ctx, `SELECT wallet_source,created_by::text FROM expenses WHERE trip_id=$1 AND id=$2 FOR UPDATE`, id, expense).Scan(&source, &owner)
+	var originalPayer *string
+	err := tx.QueryRow(ctx, `SELECT wallet_source,created_by::text,payer_participant_id::text FROM expenses WHERE trip_id=$1 AND id=$2 FOR UPDATE`, id, expense).Scan(&source, &owner, &originalPayer)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -90,6 +91,9 @@ func checkWalletEdit(ctx context.Context, tx pgx.Tx, id, expense string, method 
 	}
 	if _, err := walletMember(ctx, tx, actor, id); err != nil {
 		return err
+	}
+	if *source == "personal" && payer != "" && (originalPayer == nil || *originalPayer != payer) {
+		return trip.ErrValidation
 	}
 	if method != nil && *method != "cash" {
 		return trip.ErrValidation

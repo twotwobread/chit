@@ -96,6 +96,8 @@ export function ExpenseEditForm({
   onCurrencyChange,
   paymentMethod,
   onPaymentMethodChange,
+  personalWallet,
+  walletLinked,
   allowUnspecified,
   onExpenseCategoryChange,
   onSettlementIncludeChange,
@@ -130,6 +132,8 @@ export function ExpenseEditForm({
   onCurrencyChange: (value: SupportedCurrency) => void;
   paymentMethod?: PaymentMethod;
   onPaymentMethodChange: (value: PaymentMethod | undefined) => void;
+  personalWallet: boolean;
+  walletLinked: boolean;
   allowUnspecified: boolean;
   onExpenseCategoryChange: (value: ExpenseCategory) => void;
   onSettlementIncludeChange: (value: boolean) => void;
@@ -220,12 +224,16 @@ export function ExpenseEditForm({
           onSelectCurrency={onCurrencyChange}
         />
 
-        <PaymentMethodPicker
-          value={paymentMethod}
-          onChange={onPaymentMethodChange}
-          disabled={saving || deleting}
-          allowUnspecified={allowUnspecified}
-        />
+        {walletLinked ? (
+          <Text style={styles.message}>지갑에 연결된 현금 지출이에요. 금액을 바꾸면 잔액도 바뀌어요.</Text>
+        ) : (
+          <PaymentMethodPicker
+            value={paymentMethod}
+            onChange={onPaymentMethodChange}
+            disabled={saving || deleting}
+            allowUnspecified={allowUnspecified}
+          />
+        )}
         <ExpenseCategorySelector
           disabled={saving || deleting}
           expenseCategory={expenseCategory}
@@ -319,7 +327,9 @@ export function ExpenseEditForm({
         participantError={errors.participants ?? viewModel.splitParticipantError}
         participants={viewModel.splitParticipantOptions}
         payerError={errors.payer}
-        payerOptions={viewModel.payerOptions}
+        payerOptions={
+          personalWallet ? viewModel.payerOptions.filter((option) => option.selected) : viewModel.payerOptions
+        }
         splitPolicy={splitPolicy}
         splitPreviewMessage={viewModel.splitPreviewMessage}
         splitPreviewRows={viewModel.splitPreviewRows}

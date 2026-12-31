@@ -1842,7 +1842,7 @@ func (s *Store) UpdateExpense(ctx context.Context, record trip.UpdateExpenseReco
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if err := checkWalletEdit(ctx, tx, record.TripID, record.ExpenseID, record.PaymentMethod); err != nil {
+	if err := checkWalletEdit(ctx, tx, record.TripID, record.ExpenseID, record.PayerParticipantID, record.PaymentMethod); err != nil {
 		return trip.Expense{}, err
 	}
 	qtx := s.queries.WithTx(tx)
@@ -1999,7 +1999,7 @@ func (s *Store) UpdateTripExpense(ctx context.Context, record trip.UpdateExpense
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if err := checkWalletEdit(ctx, tx, record.TripID, record.ExpenseID, record.PaymentMethod); err != nil {
+	if err := checkWalletEdit(ctx, tx, record.TripID, record.ExpenseID, record.PayerParticipantID, record.PaymentMethod); err != nil {
 		return trip.Expense{}, err
 	}
 	qtx := s.queries.WithTx(tx)
@@ -2131,7 +2131,7 @@ func (s *Store) DeleteTripExpenseByID(ctx context.Context, tripID string, expens
 		return false, err
 	}
 	defer tx.Rollback(ctx)
-	if err := checkWalletEdit(ctx, tx, tripID, expenseID, nil); err != nil {
+	if err := checkWalletEdit(ctx, tx, tripID, expenseID, "", nil); err != nil {
 		return false, err
 	}
 	qtx := s.queries.WithTx(tx)
@@ -2160,7 +2160,7 @@ func (s *Store) DeleteExpenseByTripDayAndID(ctx context.Context, tripID string, 
 		return false, err
 	}
 	defer tx.Rollback(ctx)
-	if err := checkWalletEdit(ctx, tx, tripID, expenseID, nil); err != nil {
+	if err := checkWalletEdit(ctx, tx, tripID, expenseID, "", nil); err != nil {
 		return false, err
 	}
 	qtx := s.queries.WithTx(tx)
@@ -2292,6 +2292,10 @@ func (s *Store) CreateQuickExpense(ctx context.Context, record trip.CreateQuickE
 	}
 	if err != nil {
 		return trip.CreateQuickExpenseResult{}, err
+	}
+
+	if record.WalletSource != nil && *record.WalletSource == "personal" && payerRow.UserID != record.CreatedBy {
+		return trip.CreateQuickExpenseResult{}, trip.ErrValidation
 	}
 
 	participantRows, err := qtx.ListQuickExpenseSplitParticipants(ctx, mustUUID(record.TripID))
@@ -2532,6 +2536,10 @@ func (s *Store) CreateTripExpense(ctx context.Context, record trip.CreateTripExp
 	}
 	if err != nil {
 		return trip.CreateTripExpenseResult{}, err
+	}
+
+	if record.WalletSource != nil && *record.WalletSource == "personal" && payerRow.UserID != record.CreatedBy {
+		return trip.CreateTripExpenseResult{}, trip.ErrValidation
 	}
 
 	participantRows, err := qtx.ListQuickExpenseSplitParticipants(ctx, mustUUID(record.TripID))

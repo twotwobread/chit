@@ -45,3 +45,28 @@ test('parallel attempts cannot replace the in-flight wallet instruction', async 
   assert.equal(count, 1);
   assert.equal(results.filter((x) => x.status === 'fulfilled').length, 1);
 });
+
+test('corrupt data can be explicitly discarded without deleting a newer valid request', async () => {
+  let value: string | null = '{';
+  const journal = walletJournal(
+    {
+      getItem: async () => value,
+      setItem: async (_, data) => {
+        value = data;
+      },
+      removeItem: async () => {
+        value = null;
+      },
+    },
+    'user',
+    'trip',
+    () => true,
+  );
+  await assert.rejects(journal.read());
+  assert.equal(value, '{');
+  await journal.discardDamaged();
+  assert.equal(await journal.read(), null);
+  value = JSON.stringify(request);
+  await journal.discardDamaged();
+  assert.deepEqual(await journal.read(), request);
+});

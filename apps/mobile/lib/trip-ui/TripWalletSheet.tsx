@@ -1,5 +1,5 @@
-import { pendingWalletWrite, submitWalletWrite } from '../trips/wallet-persistence';
-import { type WalletWrite } from '../trips/wallet-recovery';
+import { discardDamagedWalletWrite, pendingWalletWrite, submitWalletWrite } from '../trips/wallet-persistence';
+import { WalletDataError, type WalletWrite } from '../trips/wallet-recovery';
 import { walletWriteUncertain, getTripWallet } from '../trips/wallet-api';
 import { formatMoney } from '../trips/quick-expense';
 import { useEffect, useRef, useState } from 'react';
@@ -22,6 +22,7 @@ import { WalletTransactionForm } from './WalletTransactionForm';
 
 type WalletState =
   | { status: 'loading' }
+  | { status: 'damaged'; userId: string }
   | { status: 'error' }
   | {
       status: 'ready';
@@ -51,7 +52,16 @@ export function TripWalletSheet({ tripId, onClose }: { tripId: string; onClose: 
           setState({ status: 'error' });
           return;
         }
-        const pending = await pendingWalletWrite(self.userId, tripId);
+        let pending;
+        try {
+          pending = await pendingWalletWrite(self.userId, tripId);
+        } catch (error) {
+          if (active && error instanceof WalletDataError) {
+            setState({ status: 'damaged', userId: self.userId });
+            return;
+          }
+          throw error;
+        }
         if (!active) return;
         setState({ status: 'ready', pending, balances: wallet.balances, userId: self.userId, detail });
       })
@@ -115,6 +125,22 @@ export function TripWalletSheet({ tripId, onClose }: { tripId: string; onClose: 
           <Text accessibilityLiveRegion="polite" style={v3Text.caption}>
             잔액을 불러오는 중이에요.
           </Text>
+        ) : state.status === 'damaged' ? (
+          <>
+            <V3Title>저장 요청을 읽을 수 없어요</V3Title>
+            <Text style={v3Text.caption}>
+              이미 반영됐을 수 있어요. 장부를 확인한 뒤 이 기기의 손상된 요청만 지워주세요. 저장된 지출은 그대로 남아요.
+            </Text>
+            <V3Button
+              label="손상된 요청 지우기"
+              onPress={() =>
+                void discardDamagedWalletWrite(state.userId, tripId).then(
+                  () => refresh(),
+                  () => setState({ status: 'error' }),
+                )
+              }
+            />
+          </>
         ) : state.status === 'error' ? (
           <>
             <V3Title>지갑을 불러오지 못했어요</V3Title>
