@@ -206,7 +206,7 @@ describe('v3 today and wallet surfaces', () => {
     assert.match(capture, /if \(!change\.ok\) \{\s*setError\(change\.message\)/);
     assert.match(capture, /useState<SupportedCurrency>\(detail\?\.trip\.defaultCurrency \?\? 'KRW'\)/);
     assert.match(capture, /accessibilityLabel=\{`지출 통화 \$\{currency\}`\}/);
-    assert.match(capture, /currency,\n\s*date: day\.date/);
+    assert.match(capture, /date: receipt\?\.date \?\? day\.date/);
     // The settlement exclusion stays announced on the record action; the visible note is the mock's.
     assert.match(capture, /accessibilityHint="함께 정산할 금액에는 포함되지 않아요\."/);
     assert.match(capture, /이번 지출에만 적용 · 자동 환산 안 함/);

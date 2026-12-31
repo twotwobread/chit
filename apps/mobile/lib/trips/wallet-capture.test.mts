@@ -66,3 +66,47 @@ test('wallet retries preserve the same request id for non-cash expenses without 
     assert.equal(result.request.walletSource, undefined);
   }
 });
+
+test('reviewed receipt saves the actual draft and edited place instead of the recent stop', () => {
+  const receipt = { id: 'scan-42', name: '수정한 가게', tripPlaceId: 'place-7' };
+  const result = buildWalletCapture({ ...base, receipt, date: '2026-07-09' });
+  assert.ok(result.ok);
+  assert.equal(result.request.receiptDraftId, receipt.id);
+  assert.equal(result.request.scheduleItemId, null);
+  assert.equal(result.request.tripPlaceId, receipt.tripPlaceId);
+  assert.equal(result.request.title, receipt.name);
+  assert.equal(result.request.expenseDate, '2026-07-09');
+  assert.equal(buildWalletCapture({ ...base, receipt, date: '2026-02-31' }).ok, false);
+});
+
+test('lost expense response replays the confirmed receipt and wallet charge together', async () => {
+  const { WalletSubmission } = await import('./wallet-ledger.ts');
+  const result = buildWalletCapture({
+    ...base,
+    paymentMethod: 'cash',
+    requestId: 'wallet-tap',
+    receipt: { id: 'confirmed-draft', name: '직접 입력한 가게', tripPlaceId: null },
+  });
+  assert.ok(result.ok);
+  const submission = new WalletSubmission<typeof result.request>();
+  await assert.rejects(
+    submission.send(
+      result.request,
+      async () => {
+        throw new Error('lost response');
+      },
+      () => true,
+    ),
+  );
+  await submission.send(
+    { ...result.request, receiptDraftId: null },
+    async (body) => {
+      assert.equal(body, result.request);
+      assert.equal(body.receiptDraftId, 'confirmed-draft');
+      assert.equal(body.requestId, 'wallet-tap');
+      assert.equal(body.walletSource, 'personal');
+      assert.equal(body.title, '직접 입력한 가게');
+    },
+    () => true,
+  );
+});
