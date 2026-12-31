@@ -3,13 +3,21 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ChevronDown, Delete } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { CreateTripExpenseRequest, SupportedCurrency, TripPlaceType } from '@i-um/api-contract';
+import type { CreateTripExpenseRequest, SupportedCurrency, TripPlaceSummary, TripPlaceType } from '@i-um/api-contract';
 
 import { ScreenBackground, theme } from '../design';
 import { itineraryWalletColors } from '../design/itinerary-wallet-colors';
 import { TripScreen, TripStateCard } from './TripScreenScaffold';
 import { PlaceTypeIconTile } from './PlaceTypeIcon';
-import { V3Button, V3Footer, V3Label, V3Title, V3_SCREEN_PADDING, V3_SECTION_GAP } from './SecondaryScreenRows';
+import {
+  V3Button,
+  V3Footer,
+  V3ListRow,
+  V3Label,
+  V3Title,
+  V3_SCREEN_PADDING,
+  V3_SECTION_GAP,
+} from './SecondaryScreenRows';
 import { v3Text } from './V3Flat';
 import {
   WALLET_CURRENCY_OPTIONS,
@@ -23,14 +31,16 @@ import {
 } from '../trips/wallet-keypad';
 import { getTripDayItinerary } from '../trips/itinerary-api';
 import { listTripParticipants } from '../trips/trip-api';
-import { resolveTodayQuickExpenseInitialItemId } from '../trips/quick-expense';
-import { createTripExpense } from '../trips/expense-api';
+import { formatAmountInput, resolveTodayQuickExpenseInitialItemId } from '../trips/quick-expense';
+import { cancelExpenseReceiptDraft, createTripExpense } from '../trips/expense-api';
 import { buildWalletCapture, type WalletKind } from '../trips/wallet-capture';
 import { useTripShellState } from '../trips/trip-shell-context';
 import { localDateString } from '../trips/status';
 import { tripExpensesPath } from '../trips/routes';
 import { WalletSubmission, walletRequestId } from '../trips/wallet-ledger';
 import { walletWriteUncertain } from '../trips/wallet-api';
+import { ReceiptCaptureScanner } from './ReceiptCaptureScanner';
+import { WalletReceiptReview, type ReviewedReceipt } from './WalletReceiptReview';
 import { WalletChoices } from './WalletChoices';
 
 const methods = { 현금: 'cash', 카드: 'card', 간편결제: 'pay' } as const;
@@ -42,6 +52,7 @@ type Context = {
   itemId: string | null;
   place: string;
   placeType: TripPlaceType;
+  places: TripPlaceSummary[];
   members: string[];
   payer: string | null;
 };
@@ -71,6 +82,14 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
   }, [defaultCurrency]);
   const [method, setMethod] = useState<keyof typeof methods>('현금');
   const submission = useRef(new WalletSubmission<CreateTripExpenseRequest>()).current;
+  const scanGeneration = useRef(0);
+  const [scannerSession, setScannerSession] = useState<number | null>(null);
+  function closeScanner() {
+    scanGeneration.current++;
+    setScannerSession(null);
+  }
+  const [receipt, setReceipt] = useState<ReviewedReceipt | null>(null);
+  const [review, setReview] = useState<ReviewedReceipt | null>(null);
   const running = useRef(false),
     mounted = useRef(false);
   useEffect(() => {
@@ -93,6 +112,7 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
           itemId,
           place: item?.place.name ?? '장소 미지정',
           placeType: item?.place.placeType ?? 'etc',
+          places: [...new Map(itinerary.scheduleItems.map(({ place }) => [place.id, place])).values()],
           members: members.participants.map((p) => p.participantId),
           payer: members.currentUserParticipantId,
         });
@@ -110,22 +130,25 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
   }
   async function submit() {
     if (!context || !detail || !day || running.current || (uncertain && !submission.pending?.requestId)) return;
-    if (day.date !== localDateString() || detail.trip.ledgerClosed) {
+    if (!submission.pending && (day.date !== localDateString() || detail.trip.ledgerClosed)) {
       setError('기록 가능한 날짜 또는 장부 상태가 바뀌었어요. 지갑을 다시 열어주세요.');
       return;
     }
-    const result = buildWalletCapture({
-      kind,
-      paymentMethod: methods[method],
-      requestId: submission.pending?.requestId ?? walletRequestId(),
-      amount,
-      currency,
-      date: day.date,
-      dayId: day.id,
-      itemId: context.itemId,
-      payer: context.payer,
-      participants: context.members,
-    });
+    const result = submission.pending
+      ? { ok: true as const, request: submission.pending }
+      : buildWalletCapture({
+          kind,
+          paymentMethod: methods[method],
+          requestId: submission.pending?.requestId ?? walletRequestId(),
+          amount,
+          currency,
+          receipt,
+          date: receipt?.date ?? day.date,
+          dayId: day.id,
+          itemId: context.itemId,
+          payer: context.payer,
+          participants: context.members,
+        });
     if (!result.ok) {
       setError(result.message);
       return;
@@ -247,11 +270,20 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
             ? `${kind === 'public_fund' ? '공금' : '내 현금'} 잔액에서 차감해요.`
             : '지갑 잔액 차감 없이 지출만 기록해요.'}
         </Text>
+        <V3ListRow
+          label={receipt ? '첨부한 영수증 수정' : '영수증 촬영·첨부'}
+          caption={receipt ? receipt.date : undefined}
+          disclosure="navigate"
+          disabled={saving || uncertain}
+          onPress={() =>
+            receipt ? setReview({ ...receipt, amount, currency }) : setScannerSession(++scanGeneration.current)
+          }
+        />
         <View style={styles.placeRow}>
-          <PlaceTypeIconTile tone="mint" type={context.placeType} />
+          <PlaceTypeIconTile tone="mint" type={receipt ? 'etc' : context.placeType} />
           <View style={styles.placeBody}>
-            <Text style={styles.placeName}>{context.place}</Text>
-            <Text style={v3Text.caption}>기록할 일정</Text>
+            <Text style={styles.placeName}>{receipt ? receipt.name || '장소 미지정' : context.place}</Text>
+            <Text style={v3Text.caption}>{receipt ? '영수증 장소' : '기록할 일정'}</Text>
           </View>
         </View>
         <View style={styles.keys}>
@@ -283,6 +315,51 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
         ) : null}
         <Text style={[v3Text.note, styles.note]}>이번 지출에만 적용 · 자동 환산 안 함</Text>
       </ScrollView>
+      {scannerSession !== null && (
+        <ReceiptCaptureScanner
+          tripId={tripId}
+          visible
+          onClose={closeScanner}
+          onDirectInput={closeScanner}
+          onDraftCreated={(draft) => {
+            if (!mounted.current || scannerSession !== scanGeneration.current) {
+              void cancelExpenseReceiptDraft(tripId, draft.id).catch(() => undefined);
+              return;
+            }
+            const candidate = draft.extraction;
+            const unit = candidate.totalAmountMinor == null ? currency : (candidate.currency ?? currency);
+            closeScanner();
+            setReview({
+              id: draft.id,
+              currency: unit,
+              date: candidate.expenseDate ?? day.date,
+              amount: candidate.totalAmountMinor == null ? amount : formatAmountInput(candidate.totalAmountMinor, unit),
+              name: candidate.placeCandidateName || candidate.merchantName || '',
+              address: candidate.placeCandidateAddress || candidate.merchantAddress || '',
+              tripPlaceId: null,
+            });
+          }}
+        />
+      )}
+      {review && (
+        <WalletReceiptReview
+          initial={review}
+          places={context.places}
+          tripId={tripId}
+          onClose={() => {
+            if (!receipt) void cancelExpenseReceiptDraft(tripId, review.id).catch(() => undefined);
+            setReview(null);
+          }}
+          onConfirm={(confirmed) => {
+            currencyTouched.current = true;
+            setReceipt(confirmed);
+            setAmount(confirmed.amount);
+            setCurrency(confirmed.currency);
+            setReview(null);
+            setError('');
+          }}
+        />
+      )}
       <V3Footer bottomInset={insets.bottom}>
         <V3Button
           accessibilityHint="함께 정산할 금액에는 포함되지 않아요."
