@@ -26,7 +26,8 @@ export function buildWalletCapture(input: {
     ok: true,
     request: {
       ...(input.paymentMethod && { paymentMethod: input.paymentMethod }),
-      ...(cash && { walletSource: input.kind === 'public_fund' ? 'fund' : 'personal', requestId: input.requestId }),
+      ...(input.requestId && { requestId: input.requestId }),
+      ...(cash && { walletSource: input.kind === 'public_fund' ? 'fund' : 'personal' }),
       title: input.itemId ? null : cash ? '현금 지출' : '지출',
       expenseDate: input.date,
       tripDayId: input.dayId,

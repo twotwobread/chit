@@ -57,3 +57,12 @@ test('card, pay and unknown payment stay off the wallet ledger', () => {
     if (paymentMethod) assert.doesNotMatch(result.request.title ?? '', /현금/);
   }
 });
+
+test('wallet retries preserve the same request id for non-cash expenses without debiting cash', () => {
+  for (const paymentMethod of ['pay', 'card'] as const) {
+    const result = buildWalletCapture({ ...base, paymentMethod, requestId: 'retry-id' });
+    assert.ok(result.ok);
+    assert.equal(result.request.requestId, 'retry-id');
+    assert.equal(result.request.walletSource, undefined);
+  }
+});

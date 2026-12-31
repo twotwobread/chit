@@ -109,7 +109,7 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
     else router.replace(tripExpensesPath(tripId));
   }
   async function submit() {
-    if (!context || !detail || !day || running.current || (uncertain && !submission.pending?.walletSource)) return;
+    if (!context || !detail || !day || running.current || (uncertain && !submission.pending?.requestId)) return;
     if (day.date !== localDateString() || detail.trip.ledgerClosed) {
       setError('기록 가능한 날짜 또는 장부 상태가 바뀌었어요. 지갑을 다시 열어주세요.');
       return;
@@ -117,7 +117,7 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
     const result = buildWalletCapture({
       kind,
       paymentMethod: methods[method],
-      requestId: method === '현금' ? (submission.pending?.requestId ?? walletRequestId()) : undefined,
+      requestId: submission.pending?.requestId ?? walletRequestId(),
       amount,
       currency,
       date: day.date,
@@ -140,11 +140,7 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
       if (mounted.current) {
         if (walletWriteUncertain(e)) {
           setUncertain(true);
-          setError(
-            method === '현금'
-              ? '저장 여부를 확인할 수 없어요. 같은 요청으로 다시 시도해주세요.'
-              : '저장 여부를 확인할 수 없어요. 장부에서 기록을 확인해주세요.',
-          );
+          setError('저장 여부를 확인할 수 없어요. 같은 요청으로 다시 시도해주세요.');
         } else {
           setUncertain(false);
           setError('기록하지 못했어요. 여행 장부 상태와 입력 금액을 확인해주세요.');
@@ -290,12 +286,10 @@ export function TripWalletCapture({ tripId, dayId, kind }: { tripId: string; day
       <V3Footer bottomInset={insets.bottom}>
         <V3Button
           accessibilityHint="함께 정산할 금액에는 포함되지 않아요."
-          label={uncertain ? (method === '현금' ? '같은 요청 다시 시도' : '장부에서 확인') : `${preview} 기록하기`}
+          label={uncertain ? '같은 요청 다시 시도' : `${preview} 기록하기`}
           loading={saving}
           loadingLabel="기록 중…"
-          onPress={
-            uncertain && method !== '현금' ? () => router.replace(tripExpensesPath(tripId)) : () => void submit()
-          }
+          onPress={() => void submit()}
         />
       </V3Footer>
     </ScreenBackground>
