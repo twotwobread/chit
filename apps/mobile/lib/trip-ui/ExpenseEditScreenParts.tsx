@@ -1,7 +1,8 @@
+import { PaymentMethodPicker } from './PaymentMethodPicker';
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
-import { type SupportedCurrency } from '@i-um/api-contract';
+import { type PaymentMethod, type SupportedCurrency } from '@i-um/api-contract';
 
 import { Card, FormField, PrimaryButton, SecondaryButton, TextInputField, theme } from '../design';
 import { type ExpenseCategory } from './expense-category-markers';
@@ -92,6 +93,9 @@ export function ExpenseEditForm({
   onMemoLayout,
   onPayerChange,
   onCurrencyChange,
+  paymentMethod,
+  onPaymentMethodChange,
+  allowUnspecified,
   onExpenseCategoryChange,
   onSettlementIncludeChange,
   onClearTripDay,
@@ -123,6 +127,9 @@ export function ExpenseEditForm({
   onMemoLayout?: (layout: { height: number; y: number }) => void;
   onPayerChange: (value: string) => void;
   onCurrencyChange: (value: SupportedCurrency) => void;
+  paymentMethod?: PaymentMethod;
+  onPaymentMethodChange: (value: PaymentMethod | undefined) => void;
+  allowUnspecified: boolean;
   onExpenseCategoryChange: (value: ExpenseCategory) => void;
   onSettlementIncludeChange: (value: boolean) => void;
   onClearTripDay: () => void;
@@ -212,6 +219,12 @@ export function ExpenseEditForm({
           onSelectCurrency={onCurrencyChange}
         />
 
+        <PaymentMethodPicker
+          value={paymentMethod}
+          onChange={onPaymentMethodChange}
+          disabled={saving || deleting}
+          allowUnspecified={allowUnspecified}
+        />
         <ExpenseCategorySelector
           disabled={saving || deleting}
           expenseCategory={expenseCategory}

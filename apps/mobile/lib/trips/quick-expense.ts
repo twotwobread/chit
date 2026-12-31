@@ -8,6 +8,7 @@ import type {
   ExpenseSplit,
   GetDayScheduleItemsResponse,
   ExpenseCategory,
+  PaymentMethod,
   ExpenseKind,
   SupportedCurrency,
   TripParticipantListItem,
@@ -721,6 +722,7 @@ export function buildQuickExpenseMemoUpdateRequest({
     splitPolicy: createRequest.splitPolicy,
     ...(createRequest.currency ? { currency: createRequest.currency } : {}),
     ...(createRequest.expenseCategory ? { expenseCategory: createRequest.expenseCategory } : {}),
+    ...(createRequest.paymentMethod ? { paymentMethod: createRequest.paymentMethod } : {}),
     ...(createRequest.expenseKind ? { expenseKind: createRequest.expenseKind } : {}),
     ...(createRequest.participantIds ? { participantIds: createRequest.participantIds } : {}),
     ...(createRequest.splits ? { splits: createRequest.splits } : {}),
@@ -739,6 +741,7 @@ export function buildCreateQuickExpenseRequest({
   scheduleItemId,
   tripPlaceId,
   expenseCategory,
+  paymentMethod,
   expenseKind,
   splitPolicy,
   participantIds,
@@ -754,6 +757,7 @@ export function buildCreateQuickExpenseRequest({
   scheduleItemId: string | null;
   tripPlaceId?: string | null;
   expenseCategory?: ExpenseCategory;
+  paymentMethod?: PaymentMethod;
   expenseKind?: ExpenseKind;
   splitPolicy: QuickExpenseSplitPolicy;
   participantIds: string[];
@@ -796,6 +800,7 @@ export function buildCreateQuickExpenseRequest({
     tripPlaceId: normalizedTripPlaceId,
     amountMinor: validation.parsedAmount.amountMinor,
     currency,
+    ...(paymentMethod ? { paymentMethod } : {}),
     ...(expenseCategory ? { expenseCategory } : {}),
     ...(expenseKind ? { expenseKind: normalizedExpenseKind } : {}),
     payerParticipantId,
@@ -834,6 +839,7 @@ export function buildCreateTripExpenseRequest({
   scheduleItemId,
   tripPlaceId,
   expenseCategory,
+  paymentMethod,
   splitPolicy,
   participantIds,
   manualSplitInputs,
@@ -850,6 +856,7 @@ export function buildCreateTripExpenseRequest({
   scheduleItemId: string | null;
   tripPlaceId?: string | null;
   expenseCategory?: ExpenseCategory;
+  paymentMethod?: PaymentMethod;
   splitPolicy: QuickExpenseSplitPolicy;
   participantIds: string[];
   manualSplitInputs: QuickExpenseManualSplitInput[];
@@ -888,6 +895,7 @@ export function buildCreateTripExpenseRequest({
     tripPlaceId: normalizedTripPlaceId,
     amountMinor: validation.parsedAmount.amountMinor,
     currency,
+    ...(paymentMethod ? { paymentMethod } : {}),
     ...(expenseCategory ? { expenseCategory } : {}),
     payerParticipantId,
     splitPolicy,

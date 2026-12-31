@@ -6,6 +6,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import {
   type DayExpenseListItem,
+  type PaymentMethod,
   type GetDayScheduleItemsResponse,
   type GetTripDetailResponse,
   type SupportedCurrency,
@@ -115,6 +116,7 @@ export type QuickExpenseOverlayState =
       itinerary: GetDayScheduleItemsResponse;
       participants: TripParticipantListItem[];
       selectedItemId: string | null;
+      paymentMethod?: PaymentMethod;
       expenseKind: 'regular' | 'public_fund';
       includeInSettlement: boolean;
       payerParticipantId: string | null;
@@ -417,6 +419,7 @@ export function useTripTodayController() {
         const ownerUser = await getStoredAuthUser();
         const [preset, storedDraft] = await Promise.all([
           loadQuickExpensePreset({
+            ownerUserId: ownerUser.id,
             currentUserParticipantId: participantsResponse.currentUserParticipantId,
             participants,
             tripId: target.tripId,
@@ -449,6 +452,7 @@ export function useTripTodayController() {
           itinerary,
           participants,
           selectedItemId,
+          paymentMethod: storedDraft ? storedDraft.paymentMethod : preset.paymentMethod,
           expenseKind: storedDraft?.expenseKind ?? preset.expenseKind,
           includeInSettlement: storedDraft?.includeInSettlement ?? preset.includeInSettlement,
           payerParticipantId,
@@ -481,6 +485,7 @@ export function useTripTodayController() {
   const submitQuickExpenseOverlay = useCallback(
     async ({
       amount,
+      paymentMethod,
       expenseKind,
       itemId,
       memoInput,
@@ -490,6 +495,7 @@ export function useTripTodayController() {
       receiptDraftId,
     }: {
       amount: number;
+      paymentMethod?: PaymentMethod;
       expenseKind: 'regular' | 'public_fund';
       itemId: string;
       memoInput: string;
@@ -508,6 +514,7 @@ export function useTripTodayController() {
         currency: quickExpenseState.currency,
         scheduleItemId: itemId,
         tripPlaceId: null,
+        paymentMethod,
         expenseKind,
         splitPolicy: 'equal',
         participantIds: splitParticipantIds,
@@ -550,8 +557,10 @@ export function useTripTodayController() {
           .clearDraft(quickExpenseState.ownerUserId, quickExpenseState.target.tripId, quickExpenseState.target.date)
           .catch(() => undefined),
         saveQuickExpensePreset({
+          ownerUserId: quickExpenseState.ownerUserId,
           tripId: quickExpenseState.target.tripId,
           preset: {
+            paymentMethod,
             expenseKind,
             includeInSettlement,
             payerParticipantId,
@@ -601,6 +610,7 @@ export function useTripTodayController() {
         splitMode: draft.splitMode,
         splitParticipantIds: draft.splitParticipantIds,
         memoInput: draft.memoInput,
+        paymentMethod: draft.paymentMethod,
         expenseKind: draft.expenseKind,
         includeInSettlement: draft.includeInSettlement,
       });
@@ -895,6 +905,7 @@ function quickExpenseDraftFromQueueItem(item: OfflineQuickExpenseQueueItem): Off
     tripId: item.tripId,
     tripDayId: item.tripDayId,
     amountInput: quickExpenseAmountInput(item.request.amountMinor, item.request.currency),
+    paymentMethod: item.request.paymentMethod,
     expenseKind: item.request.expenseKind ?? 'regular',
     itemId: item.request.scheduleItemId,
     payerParticipantId: item.request.payerParticipantId,

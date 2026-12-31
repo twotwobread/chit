@@ -1,8 +1,10 @@
+import { loadQuickExpensePreset, saveQuickExpensePreset } from '../trips/quick-expense-preset';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import {
   type ExpenseCategory,
+  type PaymentMethod,
   type ExpenseReceiptDraft,
   type ScheduleItem,
   type SupportedCurrency,
@@ -90,6 +92,7 @@ export function useQuickExpenseController() {
   const [splitPolicy, setSplitPolicy] = useState<QuickExpenseSplitPolicy>('equal');
   const [manualSplitInputs, setManualSplitInputs] = useState<QuickExpenseManualSplitInput[]>([]);
   const [includeInSettlement, setIncludeInSettlement] = useState(true);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>();
   const [expenseCategory, setExpenseCategory] = useState<ExpenseCategory>('etc');
   const [errors, setErrors] = useState<QuickExpenseFormErrors>({});
   const [saving, setSaving] = useState(false);
@@ -127,6 +130,7 @@ export function useQuickExpenseController() {
             splitPolicy,
             manualSplitInputs,
             includeInSettlement,
+            paymentMethod,
             expenseCategory,
             selectedTripPlaceId,
             receiptDraft,
@@ -145,6 +149,7 @@ export function useQuickExpenseController() {
       splitPolicy,
       manualSplitInputs,
       includeInSettlement,
+      paymentMethod,
       expenseCategory,
       selectedTripPlaceId,
       receiptDraft,
@@ -173,6 +178,7 @@ export function useQuickExpenseController() {
     setSplitPolicy(draft.splitPolicy);
     setManualSplitInputs(draft.manualSplitInputs);
     setIncludeInSettlement(draft.includeInSettlement);
+    setPaymentMethod(draft.paymentMethod);
     setExpenseCategory(draft.expenseCategory);
     setSelectedTripPlaceId(draft.selectedTripPlaceId);
     setReceiptDraft(draft.receiptDraft);
@@ -304,6 +310,7 @@ export function useQuickExpenseController() {
         restore({
           context: { ...context, currency },
           mutationId: recovery.id,
+          paymentMethod: request.paymentMethod,
           expenseKind: request.expenseKind,
           originalReceiptId: request.receiptDraftId,
           receiptDraft: null,
@@ -326,7 +333,10 @@ export function useQuickExpenseController() {
           expenseCategory: request.expenseCategory ?? 'etc',
         });
       } else {
+        const preset = await loadQuickExpensePreset({ ownerUserId: user.id, tripId, participants }).catch(() => null);
+        if (version !== loadVersion.current) return;
         restore({
+          paymentMethod: preset?.paymentMethod,
           context,
           mutationId: newOfflineQuickExpenseClientMutationId(),
           titleInput: '',
@@ -586,6 +596,7 @@ export function useQuickExpenseController() {
     const common = {
       amountInput,
       currency: state.currency,
+      paymentMethod,
       expenseCategory,
       scheduleItemId: selectedItemId,
       tripPlaceId: selectedTripPlaceId,
@@ -624,6 +635,23 @@ export function useQuickExpenseController() {
         fullEntry: { scope, draft: fullDraft },
       });
       submitted.current = true;
+      await saveQuickExpensePreset({
+        ownerUserId: scope.ownerUserId,
+        tripId: scope.tripId,
+        preset: {
+          expenseKind: fullDraft.expenseKind ?? 'regular',
+          paymentMethod,
+          includeInSettlement,
+          payerParticipantId: validation.request.payerParticipantId,
+          splitParticipantIds: selectedSplitParticipantIds,
+          splitTargetMode:
+            state.participants.length <= 1
+              ? 'self'
+              : selectedSplitParticipantIds.length === state.participants.length
+                ? 'all'
+                : 'custom',
+        },
+      }).catch(() => undefined);
       setLocalStatus('기기에 저장했어요. 연결되면 장부에 반영돼요.');
       await store.clearFullDraft(scope, fullDraft.mutationId);
       const result = await syncFullExpenses(scope.tripId, scope.ownerUserId, fullDraft.mutationId, ({ expense }) => {
@@ -689,6 +717,7 @@ export function useQuickExpenseController() {
     completeSavedExpense,
     createReceiptPlaceCandidate,
     errors,
+    paymentMethod,
     expenseCategory,
     expenseDateInput,
     formMessage,
@@ -706,6 +735,7 @@ export function useQuickExpenseController() {
     savedSummary,
     saving,
     selectCurrency,
+    setPaymentMethod,
     selectExpenseCategory,
     selectItem,
     selectPayer,

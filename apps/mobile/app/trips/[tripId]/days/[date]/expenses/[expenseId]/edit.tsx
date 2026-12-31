@@ -40,6 +40,8 @@ function ExpenseEditor() {
     confirmDelete,
     deleting,
     errors,
+    paymentMethod,
+    setPaymentMethod,
     expenseCategory,
     formMessage,
     goBack,
@@ -197,6 +199,9 @@ function ExpenseEditor() {
             amountInput={amountInput}
             deleting={deleting}
             errors={errors}
+            paymentMethod={paymentMethod}
+            onPaymentMethodChange={setPaymentMethod}
+            allowUnspecified={!state.expense.paymentMethod}
             expenseCategory={expenseCategory}
             formMessage={formMessage}
             includeInSettlement={includeInSettlement}
