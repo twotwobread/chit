@@ -249,12 +249,7 @@ function PromotionSection({
             />
             {feedbackMessage ? <Text style={feedbackStyle}>{feedbackMessage}</Text> : null}
             {promotionState.status === 'success' ? null : (
-              <V3Button
-                label="모임으로 저장하기"
-                loading={submitting}
-                loadingLabel="저장하는 중..."
-                onPress={submit}
-              />
+              <V3Button label="모임으로 저장하기" loading={submitting} loadingLabel="저장하는 중..." onPress={submit} />
             )}
           </View>
         ) : (

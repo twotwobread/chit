@@ -98,7 +98,10 @@ test('trip detail recovery and management actions use Foundation primitives', ()
   assert.match(detailScreenSource, /<SkeletonCard[\s\S]*<ErrorState[\s\S]*<EmptyState/s);
   assert.match(detailScreenSource, /action=\{\{ label: '다시 시도'[\s\S]*variant: 'primary' \}\}/);
   // v3 trip detail: flat shared rows/buttons; owner edit/delete stay reachable as list rows.
-  assert.match(detailPartsSource, /import \{[^}]*V3Button[^}]*V3Card[^}]*V3ListRow[^}]*\} from '\.\/SecondaryScreenRows'/s);
+  assert.match(
+    detailPartsSource,
+    /import \{[^}]*V3Button[^}]*V3Card[^}]*V3ListRow[^}]*\} from '\.\/SecondaryScreenRows'/s,
+  );
   assert.match(detailPartsSource, /<V3ListRow[\s\S]*label="여행 정보 수정"/);
   assert.match(detailPartsSource, /<V3ListRow[\s\S]*label="여행 삭제"/);
 });

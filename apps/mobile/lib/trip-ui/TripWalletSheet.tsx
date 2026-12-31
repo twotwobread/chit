@@ -1,6 +1,6 @@
 import { pendingWalletWrite, submitWalletWrite } from '../trips/wallet-persistence';
 import { type WalletWrite } from '../trips/wallet-recovery';
-import { walletWriteUncertain , getTripWallet } from '../trips/wallet-api';
+import { walletWriteUncertain, getTripWallet } from '../trips/wallet-api';
 import { formatMoney } from '../trips/quick-expense';
 import { useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
