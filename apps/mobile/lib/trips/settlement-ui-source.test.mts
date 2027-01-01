@@ -49,3 +49,18 @@ test('confirmed settlement summary can be copied independently of the share prov
   assert.match(button, /Clipboard\.setStringAsync\(message\)/);
   assert.match(button, /accessibilityLiveRegion="polite"/);
 });
+
+test('transfer and personal cards fill the centered ledger and separate each heading from its rows', () => {
+  const rows = source('lib/trip-ui/SettlementConclusions.tsx').replace(/\s+/g, ' ');
+  for (const heading of ['송금 안내', '개인별 내역']) {
+    assert.ok(
+      rows.includes(`<View style={styles.section}> <V3SectionHeader title="${heading}" /> <V3Card>`),
+      `${heading} needs the available content width and header spacing`,
+    );
+  }
+  assert.match(rows, /section: \{[^}]*alignSelf: 'stretch'[^}]*gap: V3_SECTION_GAP/);
+  assert.ok(rows.includes('${row.fromName} → ${row.toName}'));
+  assert.ok(rows.includes('accessibilityLabel={`${name}, ${net}, ${basis}`}'));
+  assert.match(rows, /label=\{title\}\s+trailing=\{row\.amountLabel\}[\s\S]*?accessibilityLabel=\{description\}/);
+  assert.match(rows, /label=\{name\}\s+caption=\{basis\}\s+trailing=\{net\}/);
+});
