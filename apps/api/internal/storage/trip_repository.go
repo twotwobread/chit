@@ -4396,6 +4396,15 @@ func (s *Store) CreateExpenseReceiptDraft(ctx context.Context, record trip.Creat
 	if err != nil {
 		return trip.CreateExpenseReceiptDraftResult{}, err
 	}
+	if op := record.Operation; op != nil {
+		n, err := q.CompleteReceiptDraftOperation(ctx, db.CompleteReceiptDraftOperationParams{TripID: mustUUID(op.TripID), UserID: mustUUID(op.UserID), OperationKey: op.Key, AttemptID: mustUUID(op.AttemptID), DraftID: mustUUID(row.ID)})
+		if err != nil {
+			return trip.CreateExpenseReceiptDraftResult{}, err
+		}
+		if n != 1 {
+			return trip.CreateExpenseReceiptDraftResult{}, trip.ErrConflict
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return trip.CreateExpenseReceiptDraftResult{}, err
 	}

@@ -851,6 +851,7 @@ type ExpenseReceiptDraft struct {
 }
 
 type CreateExpenseReceiptDraftInput struct {
+	OperationKey string
 	CaptureMode  ReceiptCaptureMode
 	OCRLanguage  ReceiptOCRLanguage
 	OCRTextParts []ExpenseReceiptOCRTextPart
@@ -858,6 +859,7 @@ type CreateExpenseReceiptDraftInput struct {
 }
 
 type CreateExpenseReceiptDraftRecord struct {
+	Operation       *ReceiptDraftOperation
 	StagedUploads   bool
 	TripID          string
 	CreatedByUserID string

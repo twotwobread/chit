@@ -49,6 +49,37 @@ func (q *Queries) CancelExpenseReceiptDraft(ctx context.Context, arg CancelExpen
 	return items, nil
 }
 
+const claimReceiptDraftOperation = `-- name: ClaimReceiptDraftOperation :execrows
+INSERT INTO receipt_draft_operations (trip_id, user_id, operation_key, fingerprint, attempt_id, retry_after)
+VALUES ($1, $2, $3, $4, $5, now() + interval '15 minutes')
+ON CONFLICT (trip_id, user_id, operation_key) DO UPDATE
+SET attempt_id = excluded.attempt_id, retry_after = excluded.retry_after
+WHERE receipt_draft_operations.fingerprint = excluded.fingerprint
+  AND NOT receipt_draft_operations.completed AND receipt_draft_operations.retry_after <= now()
+`
+
+type ClaimReceiptDraftOperationParams struct {
+	TripID       pgtype.UUID
+	UserID       pgtype.UUID
+	OperationKey string
+	Fingerprint  []byte
+	AttemptID    pgtype.UUID
+}
+
+func (q *Queries) ClaimReceiptDraftOperation(ctx context.Context, arg ClaimReceiptDraftOperationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimReceiptDraftOperation,
+		arg.TripID,
+		arg.UserID,
+		arg.OperationKey,
+		arg.Fingerprint,
+		arg.AttemptID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const clearExpenseReceipt = `-- name: ClearExpenseReceipt :many
 DELETE FROM expense_receipts
 WHERE trip_id = $1::uuid
@@ -80,6 +111,33 @@ func (q *Queries) ClearExpenseReceipt(ctx context.Context, arg ClearExpenseRecei
 		return nil, err
 	}
 	return items, nil
+}
+
+const completeReceiptDraftOperation = `-- name: CompleteReceiptDraftOperation :execrows
+UPDATE receipt_draft_operations SET completed = true, draft_id = $5
+WHERE trip_id = $1 AND user_id = $2 AND operation_key = $3 AND attempt_id = $4 AND NOT completed
+`
+
+type CompleteReceiptDraftOperationParams struct {
+	TripID       pgtype.UUID
+	UserID       pgtype.UUID
+	OperationKey string
+	AttemptID    pgtype.UUID
+	DraftID      pgtype.UUID
+}
+
+func (q *Queries) CompleteReceiptDraftOperation(ctx context.Context, arg CompleteReceiptDraftOperationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, completeReceiptDraftOperation,
+		arg.TripID,
+		arg.UserID,
+		arg.OperationKey,
+		arg.AttemptID,
+		arg.DraftID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteEventExpenseByID = `-- name: DeleteEventExpenseByID :one
@@ -2707,6 +2765,30 @@ func (q *Queries) MarkExpenseReceiptDraftUsed(ctx context.Context, arg MarkExpen
 	return err
 }
 
+const readReceiptDraftOperation = `-- name: ReadReceiptDraftOperation :one
+SELECT fingerprint, completed, draft_id FROM receipt_draft_operations
+WHERE trip_id = $1 AND user_id = $2 AND operation_key = $3
+`
+
+type ReadReceiptDraftOperationParams struct {
+	TripID       pgtype.UUID
+	UserID       pgtype.UUID
+	OperationKey string
+}
+
+type ReadReceiptDraftOperationRow struct {
+	Fingerprint []byte
+	Completed   bool
+	DraftID     pgtype.UUID
+}
+
+func (q *Queries) ReadReceiptDraftOperation(ctx context.Context, arg ReadReceiptDraftOperationParams) (ReadReceiptDraftOperationRow, error) {
+	row := q.db.QueryRow(ctx, readReceiptDraftOperation, arg.TripID, arg.UserID, arg.OperationKey)
+	var i ReadReceiptDraftOperationRow
+	err := row.Scan(&i.Fingerprint, &i.Completed, &i.DraftID)
+	return i, err
+}
+
 const releaseReceiptUpload = `-- name: ReleaseReceiptUpload :execrows
 DELETE FROM storage_object_deletion_jobs
 WHERE bucket = $1 AND object_key = $2
@@ -2737,6 +2819,28 @@ WHERE id = $1::uuid
 
 func (q *Queries) RetryOrphanReceipt(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, retryOrphanReceipt, id)
+	return err
+}
+
+const retryReceiptDraftOperation = `-- name: RetryReceiptDraftOperation :exec
+UPDATE receipt_draft_operations SET retry_after = now()
+WHERE trip_id = $1 AND user_id = $2 AND operation_key = $3 AND attempt_id = $4 AND NOT completed
+`
+
+type RetryReceiptDraftOperationParams struct {
+	TripID       pgtype.UUID
+	UserID       pgtype.UUID
+	OperationKey string
+	AttemptID    pgtype.UUID
+}
+
+func (q *Queries) RetryReceiptDraftOperation(ctx context.Context, arg RetryReceiptDraftOperationParams) error {
+	_, err := q.db.Exec(ctx, retryReceiptDraftOperation,
+		arg.TripID,
+		arg.UserID,
+		arg.OperationKey,
+		arg.AttemptID,
+	)
 	return err
 }
 

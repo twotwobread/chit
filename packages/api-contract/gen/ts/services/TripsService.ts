@@ -291,6 +291,10 @@ export class TripsService {
     public static createExpenseReceiptDraft(
         tripId: string,
         formData: {
+            /**
+             * Stable key for this capture. Resubmit the same payload after a lost response or an in-progress conflict. A new capture uses a fresh key. After a failed attempt the same payload may retry.
+             */
+            operationKey?: string;
             captureMode: ReceiptCaptureMode;
             ocrLanguage: ReceiptOCRLanguage;
             /**
@@ -324,6 +328,7 @@ export class TripsService {
                 401: `Unauthorized.`,
                 403: `Forbidden.`,
                 404: `Trip not found.`,
+                409: `Operation processing, input changed, or the previous draft is no longer active.`,
                 413: `Receipt image exceeds 10 MiB.`,
                 415: `Unsupported receipt image media type.`,
                 422: `Korean receipt text could not be validated.`,

@@ -183,6 +183,11 @@ func writeExpenseReceiptError(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
+	case errors.Is(err, trip.ErrReceiptOperationPending):
+		w.Header().Set("Retry-After", "2")
+		writeError(w, http.StatusConflict, "RECEIPT_OPERATION_PENDING", "receipt processing is in progress", nil)
+	case errors.Is(err, trip.ErrConflict):
+		writeError(w, http.StatusConflict, "RECEIPT_OPERATION_CONFLICT", "receipt operation cannot be replayed", nil)
 	case errors.Is(err, trip.ErrValidation):
 		writeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "invalid receipt request", nil)
 	case errors.Is(err, trip.ErrUnauthorized):

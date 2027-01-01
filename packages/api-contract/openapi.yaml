@@ -1983,6 +1983,11 @@ paths:
                 - ocrLanguage
                 - ocrTextParts
               properties:
+                operationKey:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                  description: Stable key for this capture. Resubmit the same payload after a lost response or an in-progress conflict. A new capture uses a fresh key. After a failed attempt the same payload may retry.
                 captureMode:
                   $ref: '#/components/schemas/ReceiptCaptureMode'
                 ocrLanguage:
@@ -2014,6 +2019,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CreateExpenseReceiptDraftResponse'
+        '409':
+          description: Operation processing, input changed, or the previous draft is no longer active.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '400':
           description: Validation error or invalid extraction JSON.
           content:

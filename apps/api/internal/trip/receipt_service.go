@@ -82,6 +82,38 @@ func (s *Service) CreateExpenseReceiptDraft(ctx context.Context, userID string, 
 		return CreateExpenseReceiptDraftResult{}, err
 	}
 
+	var operation *ReceiptDraftOperation
+	if input.OperationKey != "" {
+		operations, ok := s.repo.(ReceiptDraftOperations)
+		if !ok {
+			return CreateExpenseReceiptDraftResult{}, ErrStorageUnavailable
+		}
+		if !receiptOperationKeyPattern.MatchString(input.OperationKey) {
+			return CreateExpenseReceiptDraftResult{}, ErrValidation
+		}
+		op := newReceiptDraftOperation(tripID, userID, input.OperationKey, input.CaptureMode, textParts, images)
+		previous, err := operations.ClaimReceiptDraftOperation(ctx, op)
+		if err != nil {
+			return CreateExpenseReceiptDraftResult{}, err
+		}
+		if previous != nil {
+			return *previous, nil
+		}
+		operation = &op
+		// Bound external work below the database takeover interval.
+		var cancelAttempt context.CancelFunc
+		ctx, cancelAttempt = context.WithTimeout(ctx, 10*time.Minute)
+		defer cancelAttempt()
+		defer func() {
+			if operation == nil {
+				return
+			}
+			retryCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			defer cancel()
+			// The attempt fence also protects against an ambiguous successful commit.
+			_ = operations.RetryReceiptDraftOperation(retryCtx, op)
+		}()
+	}
 	storedObjects := make([]ExpenseReceiptObject, 0, len(images))
 	for _, image := range images {
 		objectKey, err := newExpenseReceiptObjectKey(tripID, "drafts", image.Role)
@@ -125,6 +157,7 @@ func (s *Service) CreateExpenseReceiptDraft(ctx context.Context, userID string, 
 	}
 
 	result, err := repo.CreateExpenseReceiptDraft(ctx, CreateExpenseReceiptDraftRecord{
+		Operation:       operation,
 		StagedUploads:   true,
 		TripID:          tripID,
 		CreatedByUserID: userID,
@@ -137,6 +170,7 @@ func (s *Service) CreateExpenseReceiptDraft(ctx context.Context, userID string, 
 		// A committed draft consumes its staged jobs atomically. The worker owns rollback cleanup.
 		return CreateExpenseReceiptDraftResult{}, err
 	}
+	operation = nil
 	return result, nil
 }
 
