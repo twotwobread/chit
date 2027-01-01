@@ -87,8 +87,8 @@ CREATE INDEX trips_created_by_idx ON trips (created_by);
 CREATE TABLE trip_participants (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   trip_id uuid NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
-  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  role text NOT NULL,
+  user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+  role text NOT NULL CONSTRAINT trip_guest_role CHECK (user_id IS NOT NULL OR role = 'member'),
   display_name text NOT NULL,
   joined_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT trip_participants_role_check CHECK (role IN ('owner', 'member')),
@@ -97,6 +97,7 @@ CREATE TABLE trip_participants (
   CONSTRAINT trip_participants_id_trip_unique UNIQUE (id, trip_id)
 );
 
+CREATE UNIQUE INDEX trip_guest_name_idx ON trip_participants(trip_id,display_name) WHERE user_id IS NULL;
 CREATE INDEX trip_participants_user_id_idx ON trip_participants (user_id);
 CREATE INDEX trip_participants_trip_id_idx ON trip_participants (trip_id);
 
@@ -760,8 +761,8 @@ ALTER TABLE events ADD COLUMN ledger_closed_at timestamptz;
 CREATE TABLE settlement_requests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   event_id uuid NOT NULL REFERENCES events(id) ON DELETE RESTRICT,
-  sender_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  receiver_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  sender_id uuid REFERENCES users(id) ON DELETE RESTRICT,
+  receiver_id uuid REFERENCES users(id) ON DELETE RESTRICT,
   sender_name text NOT NULL,
   receiver_name text NOT NULL,
   currency text NOT NULL,

@@ -182,10 +182,14 @@ SELECT
   )::text[] AS preview_names
 FROM ordered_participants;
 
+-- name: CreateGuestParticipant :exec
+INSERT INTO trip_participants(trip_id, role, display_name) VALUES (sqlc.arg(trip_id)::uuid, 'member', sqlc.arg(display_name))
+ON CONFLICT (trip_id,display_name) WHERE user_id IS NULL DO NOTHING;
+
 -- name: ListTripParticipantsByTripID :many
 SELECT
   id::text,
-  user_id::text,
+  coalesce(user_id::text,'')::text AS user_id,
   display_name,
   role,
   joined_at
@@ -261,7 +265,7 @@ WITH target AS (
   FROM trip_participants
   WHERE trip_id = sqlc.arg(trip_id)::uuid
     AND id = sqlc.arg(participant_id)::uuid
-    AND role = 'member'
+    AND role = 'member' AND user_id IS NOT NULL
 ), refreshed_expense_payers AS (
   UPDATE expenses e
   SET payer_display_name = target.display_name,

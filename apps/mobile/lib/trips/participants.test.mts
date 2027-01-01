@@ -117,3 +117,12 @@ test('maps participant removal failures without exposing target details', () => 
 test('builds the participant list route for trip detail navigation', () => {
   assert.equal(tripParticipantsPath('trip_123'), '/trips/trip_123/participants');
 });
+
+test('keeps a guest identifiable in settlement without account management actions', () => {
+  const { rows } = buildParticipantListViewModel(
+    [participant({ participantId: 'guest', role: 'member', userId: '', displayName: 'B' })],
+    { canRemoveMembers: true },
+  );
+  assert.equal(rows[0].roleLabel, '미가입 동행');
+  assert.equal(rows[0].canRemove, false);
+});

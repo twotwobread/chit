@@ -129,7 +129,12 @@ func (s *Service) Create(ctx context.Context, userID string, input CreateInput) 
 		return CreateResult{}, ErrUnauthorized
 	}
 
+	guestNames, err := normalizeGuestNames(input.GuestNames)
+	if err != nil {
+		return CreateResult{}, err
+	}
 	return s.repo.CreateTripWithOwner(ctx, CreateRecord{
+		GuestNames:        guestNames,
 		Name:              name,
 		StartDate:         startDate,
 		EndDate:           endDate,
@@ -266,6 +271,10 @@ func (s *Service) Update(ctx context.Context, userID string, tripID string, inpu
 		return UpdateResult{}, err
 	}
 
+	merged.AddGuestNames, err = normalizeGuestNames(input.AddGuestNames)
+	if err != nil {
+		return UpdateResult{}, err
+	}
 	updatedTrip, err := s.repo.UpdateTripBasicInfo(ctx, merged)
 	if err != nil {
 		return UpdateResult{}, err
@@ -2074,7 +2083,7 @@ func mergeUpdateInput(foundTrip Trip, input UpdateInput) (UpdateRecord, error) {
 }
 
 func isEmptyUpdate(input UpdateInput) bool {
-	return input.Name == nil && input.StartDate == nil && input.EndDate == nil && input.DefaultCurrency == nil && input.DefaultTravelMode == nil && input.ConfirmOutOfRangeDayArchive == nil
+	return len(input.AddGuestNames) == 0 && input.Name == nil && input.StartDate == nil && input.EndDate == nil && input.DefaultCurrency == nil && input.DefaultTravelMode == nil && input.ConfirmOutOfRangeDayArchive == nil
 }
 
 func isEmptyScheduleItemUpdate(input UpdateScheduleItemInput) bool {
@@ -3009,4 +3018,21 @@ func AllocateEqualExpenseSplits(amountMinor int64, participants []ExpenseSplitPa
 
 func participantDisplayName(value string) string {
 	return NormalizeParticipantDisplayName(value)
+}
+
+func normalizeGuestNames(names []string) ([]string, error) {
+	if len(names) > 50 {
+		return nil, ErrValidation
+	}
+	guestNames := make([]string, 0, len(names))
+	seen := map[string]bool{}
+	for _, raw := range names {
+		name := strings.TrimSpace(raw)
+		if name == "" || len([]rune(name)) > 80 || seen[name] {
+			return nil, ErrValidation
+		}
+		seen[name] = true
+		guestNames = append(guestNames, name)
+	}
+	return guestNames, nil
 }

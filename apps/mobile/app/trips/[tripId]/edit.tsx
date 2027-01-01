@@ -57,6 +57,7 @@ export default function EditTripScreen() {
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [original, setOriginal] = useState<TripBasicInfoForm | null>(null);
   const [form, setForm] = useState<TripBasicInfoForm | null>(null);
+  const [guestNames, setGuestNames] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [meetingMembers, setMeetingMembers] = useState<MeetingMember[]>([]);
@@ -151,7 +152,9 @@ export default function EditTripScreen() {
     !areEventParticipantSelectionsEqual(originalParticipantMemberIds, participantMemberIds);
   const basicInfoChanged = form ? canSubmitTripBasicInfoUpdate({ original, current: form, submitting }) : false;
   const canSave = form
-    ? !submitting && !participantValidationError && (basicInfoChanged || participantsChanged)
+    ? !submitting &&
+      !participantValidationError &&
+      (basicInfoChanged || participantsChanged || guestNames.trim().length > 0)
     : false;
   const footerLayout = useStickyActionFooterLayout({ actionCount: 2 });
 
@@ -197,7 +200,11 @@ export default function EditTripScreen() {
       return;
     }
 
-    const request = buildUpdateTripRequest(original, form);
+    const addGuestNames = guestNames
+      .split('\n')
+      .map((name) => name.trim())
+      .filter(Boolean);
+    const request = { ...buildUpdateTripRequest(original, form), ...(addGuestNames.length && { addGuestNames }) };
     if (Object.keys(request).length === 0 && !participantsChanged) {
       setSaveError('변경된 내용이 없어요.');
       return;
@@ -306,6 +313,14 @@ export default function EditTripScreen() {
               value={form.name}
             />
 
+            <TextInputField
+              label="미가입 동행 추가"
+              placeholder="동행 이름을 한 줄에 한 명씩 입력"
+              multiline
+              disabled={submitting}
+              value={guestNames}
+              onChangeText={setGuestNames}
+            />
             <FormField disabled={submitting} label="시작일" required>
               <TripDateFieldButton
                 disabled={submitting}

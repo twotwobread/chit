@@ -86,6 +86,21 @@ func (q *Queries) CountTripParticipantsByTripID(ctx context.Context, dollar_1 pg
 	return total_count, err
 }
 
+const createGuestParticipant = `-- name: CreateGuestParticipant :exec
+INSERT INTO trip_participants(trip_id, role, display_name) VALUES ($1::uuid, 'member', $2)
+ON CONFLICT (trip_id,display_name) WHERE user_id IS NULL DO NOTHING
+`
+
+type CreateGuestParticipantParams struct {
+	TripID      pgtype.UUID
+	DisplayName string
+}
+
+func (q *Queries) CreateGuestParticipant(ctx context.Context, arg CreateGuestParticipantParams) error {
+	_, err := q.db.Exec(ctx, createGuestParticipant, arg.TripID, arg.DisplayName)
+	return err
+}
+
 const createScheduleItemAtEnd = `-- name: CreateScheduleItemAtEnd :one
 INSERT INTO schedule_items (
   trip_id,
@@ -659,7 +674,7 @@ WITH target AS (
   FROM trip_participants
   WHERE trip_id = $1::uuid
     AND id = $2::uuid
-    AND role = 'member'
+    AND role = 'member' AND user_id IS NOT NULL
 ), refreshed_expense_payers AS (
   UPDATE expenses e
   SET payer_display_name = target.display_name,
@@ -1572,7 +1587,7 @@ func (q *Queries) ListTripParticipantPreviewByTripID(ctx context.Context, dollar
 const listTripParticipantsByTripID = `-- name: ListTripParticipantsByTripID :many
 SELECT
   id::text,
-  user_id::text,
+  coalesce(user_id::text,'')::text AS user_id,
   display_name,
   role,
   joined_at

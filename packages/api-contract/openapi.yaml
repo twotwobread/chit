@@ -6618,6 +6618,14 @@ components:
         - destinations
       additionalProperties: false
       properties:
+        guestNames:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
+          description: Display names of settlement participants without accounts.
         name:
           type: string
           minLength: 1
@@ -8576,6 +8584,14 @@ components:
       additionalProperties: false
       minProperties: 1
       properties:
+        addGuestNames:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
+          description: Display names of settlement participants without accounts.
         name:
           type: string
           minLength: 1

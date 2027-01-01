@@ -163,6 +163,7 @@ export function TripCreationForm({
   const [meetingMembersError, setMeetingMembersError] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [wizardStep, setWizardStep] = useState<CreateTripWizardStep>('destinations');
+  const [guestNames, setGuestNames] = useState('');
   const [nameEdited, setNameEdited] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -415,6 +416,10 @@ export function TripCreationForm({
     try {
       const result = await createTrip({
         name: resolvedName,
+        guestNames: guestNames
+          .split('\n')
+          .map((name) => name.trim())
+          .filter(Boolean),
         startDate: form.startDate,
         endDate: form.endDate,
         defaultCurrency: form.defaultCurrency,
@@ -591,6 +596,14 @@ export function TripCreationForm({
                     setNameEdited(true);
                     setError(null);
                   }}
+                />
+                <TextInputField
+                  label="미가입 동행 이름"
+                  placeholder="정산에 참여할 동행 이름을 한 줄에 한 명씩 입력"
+                  value={guestNames}
+                  multiline
+                  disabled={submitting}
+                  onChangeText={setGuestNames}
                 />
                 {nameEdited && (
                   <SecondaryButton

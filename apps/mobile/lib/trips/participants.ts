@@ -42,8 +42,8 @@ export function toParticipantRowViewModel(
     participantId: participant.participantId,
     displayName: participant.displayName.trim() || '참여자',
     role: participant.role,
-    roleLabel: participantRoleLabel(participant.role),
-    canRemove: Boolean(options.canRemoveMembers && participant.role === 'member'),
+    roleLabel: participant.userId === '' ? '미가입 동행' : participantRoleLabel(participant.role),
+    canRemove: Boolean(options.canRemoveMembers && participant.userId !== '' && participant.role === 'member'),
   };
 }
 

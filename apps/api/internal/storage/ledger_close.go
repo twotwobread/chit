@@ -78,11 +78,16 @@ func (s *Store) EventClosure(ctx context.Context, user, event string, revision *
 	for _, currency := range calc.CurrencySummaries {
 		for _, x := range currency.SuggestedTransfers {
 			from, to := x.FromParticipant, x.ToParticipant
-			if from.ParticipantID == nil || to.ParticipantID == nil || accounts[*from.ParticipantID] == "" || accounts[*to.ParticipantID] == "" {
+			if from.ParticipantID == nil || to.ParticipantID == nil {
+				return p, trip.ErrSettlementDataInconsistent
+			}
+			sender, hasSender := accounts[*from.ParticipantID]
+			receiver, hasReceiver := accounts[*to.ParticipantID]
+			if !hasSender || !hasReceiver {
 				return p, trip.ErrSettlementDataInconsistent
 			}
 			p.Transfers = append(p.Transfers, trip.LedgerTransfer{Sender: from.DisplayName, Receiver: to.DisplayName, Currency: currency.Currency, AmountMinor: x.AmountMinor})
-			records = append(records, db.SaveSettlementRequestParams{EventID: eid, SenderID: mustUUID(accounts[*from.ParticipantID]), ReceiverID: mustUUID(accounts[*to.ParticipantID]), SenderName: from.DisplayName, ReceiverName: to.DisplayName, Currency: currency.Currency, AmountMinor: x.AmountMinor})
+			records = append(records, db.SaveSettlementRequestParams{EventID: eid, SenderID: optionalUUID(sender), ReceiverID: optionalUUID(receiver), SenderName: from.DisplayName, ReceiverName: to.DisplayName, Currency: currency.Currency, AmountMinor: x.AmountMinor})
 		}
 	}
 	p.CanClose = len(records) > 0

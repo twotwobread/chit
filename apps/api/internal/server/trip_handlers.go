@@ -74,7 +74,12 @@ func (s apiServer) CreateTrip(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var guestNames []string
+	if body.GuestNames != nil {
+		guestNames = *body.GuestNames
+	}
 	result, err := s.trips.Create(r.Context(), authContext.UserID, trip.CreateInput{
+		GuestNames:        guestNames,
 		Name:              body.Name,
 		StartDate:         dateFromOpenAPI(body.StartDate),
 		EndDate:           dateFromOpenAPI(body.EndDate),
@@ -1281,7 +1286,12 @@ func (s apiServer) UpdateTrip(w http.ResponseWriter, r *http.Request, tripId str
 		return
 	}
 
+	var guestNames []string
+	if body.AddGuestNames != nil {
+		guestNames = *body.AddGuestNames
+	}
 	result, err := s.trips.Update(r.Context(), authContext.UserID, tripId, trip.UpdateInput{
+		AddGuestNames:     guestNames,
 		Name:              body.Name,
 		StartDate:         optionalDateFromOpenAPI(body.StartDate),
 		EndDate:           optionalDateFromOpenAPI(body.EndDate),

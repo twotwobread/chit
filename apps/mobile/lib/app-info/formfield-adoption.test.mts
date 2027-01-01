@@ -38,7 +38,9 @@ test('Issue 396 representative mobile forms adopt shared FormField and TextInput
   assert.match(targetSources.editPlacePanel, /<TextInputField[\s\S]*label="메모"/);
 
   assert.equal(countOccurrences(targetSources.quickExpenseEntry, 'label="지출명"'), 2);
-  assert.equal(countOccurrences(combinedRepresentativeForms, '<TextInputField'), 10);
+  assert.match(targetSources.tripCreate, /<TextInputField[^>]*label="미가입 동행 이름"/);
+  assert.match(targetSources.tripEdit, /<TextInputField[^>]*label="미가입 동행 추가"/);
+  assert.equal(countOccurrences(combinedRepresentativeForms, '<TextInputField'), 12);
 });
 
 test('Issue 396 custom controls keep visible recovery copy through FormField', () => {

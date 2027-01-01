@@ -45,6 +45,7 @@ type Creator struct {
 }
 
 type CreateInput struct {
+	GuestNames        []string
 	Name              string
 	StartDate         string
 	EndDate           string
@@ -74,6 +75,7 @@ type CreateDestinationInput struct {
 }
 
 type UpdateInput struct {
+	AddGuestNames               []string
 	Name                        *string
 	StartDate                   *string
 	EndDate                     *string
@@ -225,6 +227,7 @@ type ReorderScheduleItemTimeUpdateInput struct {
 }
 
 type CreateRecord struct {
+	GuestNames        []string
 	Name              string
 	StartDate         time.Time
 	EndDate           time.Time
@@ -257,6 +260,7 @@ type CreateDestinationRecord struct {
 }
 
 type UpdateRecord struct {
+	AddGuestNames     []string
 	ID                string
 	Name              string
 	StartDate         time.Time
