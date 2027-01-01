@@ -8,6 +8,7 @@ import { type SupportedCurrency } from '@i-um/api-contract';
 import { ChoiceChip, FormField, InlineAction, PrimaryButton, SegmentedControl, SelectableCard, theme } from '../design';
 import { expenseCategoryValues, getExpenseCategoryMarkerMeta, type ExpenseCategory } from './expense-category-markers';
 import {
+  buildMixedPreview,
   buildQuickExpenseManualSplitSummary,
   formatMoney,
   type QuickExpenseManualSplitInput,
@@ -451,6 +452,111 @@ export function ExpenseSplitRowsSection({
   );
 }
 
+function MixedSplitHelper({
+  amountInput,
+  currency,
+  disabled,
+  participants,
+  onUpdate,
+  children,
+}: {
+  amountInput: string;
+  currency: SupportedCurrency;
+  disabled: boolean;
+  participants: ExpenseFormParticipantOption[];
+  children: React.ReactNode;
+  onUpdate: (participantId: string, amount: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [receipt, setReceipt] = useState<SupportedCurrency>(currency);
+  const [sourceInput, setSourceInput] = useState('');
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  if (!participants.length) return children;
+  const people = participants.map(({ participantId }) => ({
+    participantId,
+    amountInput: amounts[participantId] ?? '',
+  }));
+  const preview = buildMixedPreview({ amountInput, currency, sourceInput, sourceCurrency: receipt, people });
+  const inputProps = {
+    editable: !disabled,
+    keyboardType: isZeroDecimalCurrency(receipt) ? ('number-pad' as const) : ('decimal-pad' as const),
+    placeholder: '0',
+    placeholderTextColor: theme.color.textFaint,
+    style: styles.manualSplitInput,
+  };
+  return (
+    <>
+      <InlineAction
+        disabled={disabled}
+        expanded={open}
+        label={open ? '개인 금액 접기' : '개인 금액 먼저 나누기'}
+        onPress={() => setOpen(!open)}
+      />
+      {open ? (
+        <View style={styles.splitRowList}>
+          <CurrencyField
+            label="영수증 통화"
+            currency={receipt}
+            disabled={disabled}
+            onSelectCurrency={(next) => {
+              if (next !== receipt) {
+                setReceipt(next);
+                setSourceInput('');
+                setAmounts({});
+              }
+            }}
+          />
+          {receipt !== currency ? (
+            <View style={styles.manualSplitRow}>
+              <Text style={styles.splitName}>영수증 총액</Text>
+              <TextInput
+                {...inputProps}
+                accessibilityLabel={`영수증 총액 ${receipt}`}
+                value={sourceInput}
+                onChangeText={setSourceInput}
+              />
+            </View>
+          ) : null}
+          <Text style={styles.helper}>개인 금액을 뺀 나머지는 선택한 {people.length}명이 똑같이 나눠요.</Text>
+          {participants.map(({ participantId, displayName }, index) => (
+            <View key={participantId} style={styles.manualSplitRow}>
+              <View style={styles.mixedName}>
+                <Text style={styles.label}>{displayName}</Text>
+                {preview.rows ? (
+                  <Text style={styles.helper}>부담 {formatMoney(preview.rows[index].amountMinor, currency)}</Text>
+                ) : null}
+              </View>
+              <TextInput
+                {...inputProps}
+                accessibilityLabel={`${displayName} 개인 금액 ${receipt}`}
+                value={people[index].amountInput}
+                onChangeText={(value) => setAmounts((current) => ({ ...current, [participantId]: value }))}
+              />
+            </View>
+          ))}
+          {preview.rows ? (
+            <Text style={styles.label}>함께 나눌 금액 {formatMoney(preview.sharedMinor, receipt)}</Text>
+          ) : (
+            <Text style={styles.errorMessage}>{preview.error}</Text>
+          )}
+          <Text style={styles.helper}>기존 부담액을 바꿔요. 최종 부담액만 저장돼요.</Text>
+          <PrimaryButton
+            disabled={disabled || !preview.rows}
+            label="부담액에 적용"
+            onPress={() => {
+              if (!preview.rows || disabled) return;
+              for (const row of preview.rows) onUpdate(row.participantId, row.amountInput);
+              setOpen(false);
+            }}
+          />
+        </View>
+      ) : (
+        children
+      )}
+    </>
+  );
+}
+
 function ExpenseManualSplitSection({
   amountInput,
   currency,
@@ -504,31 +610,40 @@ function ExpenseManualSplitSection({
           </Pressable>
         ))}
       </View>
-      <View style={styles.splitRowList}>
-        {selectedParticipants.map((participant) => (
-          <View key={participant.participantId} style={styles.manualSplitRow}>
-            <Text style={styles.splitName}>{participant.displayName}</Text>
-            <TextInput
-              accessibilityLabel={`${participant.displayName} 부담 금액`}
-              editable={!disabled}
-              keyboardType={isZeroDecimalCurrency(currency) ? 'number-pad' : 'decimal-pad'}
-              onChangeText={(value) => onUpdateManualSplitInput(participant.participantId, value)}
-              placeholder="0"
-              placeholderTextColor={theme.color.textFaint}
-              style={styles.manualSplitInput}
-              value={inputByParticipantId.get(participant.participantId) ?? ''}
-            />
-          </View>
-        ))}
-      </View>
-      <Text style={styles.helper}>
-        입력 합계 {formatMoney(summary.splitAmountMinor, currency)} / 총액{' '}
-        {summary.totalAmountMinor === null ? '-' : formatMoney(summary.totalAmountMinor, currency)}
-      </Text>
-      {differenceLabel ? <Text style={styles.helper}>{differenceLabel}</Text> : null}
-      {errorMessage || summary.validationMessage ? (
-        <Text style={styles.errorMessage}>{errorMessage ?? summary.validationMessage}</Text>
-      ) : null}
+      <MixedSplitHelper
+        key={currency}
+        amountInput={amountInput}
+        currency={currency}
+        disabled={disabled}
+        participants={selectedParticipants}
+        onUpdate={onUpdateManualSplitInput}
+      >
+        <View style={styles.splitRowList}>
+          {selectedParticipants.map((participant) => (
+            <View key={participant.participantId} style={styles.manualSplitRow}>
+              <Text style={styles.splitName}>{participant.displayName}</Text>
+              <TextInput
+                accessibilityLabel={`${participant.displayName} 부담 금액`}
+                editable={!disabled}
+                keyboardType={isZeroDecimalCurrency(currency) ? 'number-pad' : 'decimal-pad'}
+                onChangeText={(value) => onUpdateManualSplitInput(participant.participantId, value)}
+                placeholder="0"
+                placeholderTextColor={theme.color.textFaint}
+                style={styles.manualSplitInput}
+                value={inputByParticipantId.get(participant.participantId) ?? ''}
+              />
+            </View>
+          ))}
+        </View>
+        <Text style={styles.helper}>
+          입력 합계 {formatMoney(summary.splitAmountMinor, currency)} / 총액{' '}
+          {summary.totalAmountMinor === null ? '-' : formatMoney(summary.totalAmountMinor, currency)}
+        </Text>
+        {differenceLabel ? <Text style={styles.helper}>{differenceLabel}</Text> : null}
+        {errorMessage || summary.validationMessage ? (
+          <Text style={styles.errorMessage}>{errorMessage ?? summary.validationMessage}</Text>
+        ) : null}
+      </MixedSplitHelper>
     </View>
   );
 }
@@ -621,11 +736,11 @@ const styles = StyleSheet.create({
     fontSize: theme.font.size.label,
     fontWeight: theme.font.weight.bold,
   },
+  mixedName: { flex: 1 },
   manualSplitInput: {
-    backgroundColor: theme.color.surface,
-    borderColor: theme.color.borderDefault,
+    backgroundColor: theme.color.surfaceSunken,
     borderRadius: theme.radius.md,
-    borderWidth: 1,
+    maxWidth: '55%',
     color: theme.color.textStrong,
     fontFamily: theme.font.family.regular,
     minWidth: 120,
@@ -756,10 +871,8 @@ const styles = StyleSheet.create({
     gap: theme.space[3],
   },
   splitSection: {
-    backgroundColor: theme.color.surfaceSunken,
-    borderColor: theme.color.borderSubtle,
+    backgroundColor: theme.color.surface,
     borderRadius: theme.radius.md,
-    borderWidth: 1,
     gap: theme.space[4],
     padding: theme.space[4],
   },

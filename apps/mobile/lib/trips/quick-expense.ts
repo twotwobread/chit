@@ -1,3 +1,4 @@
+import { allocateMixedSplit } from './mixed-split';
 import { currencyNames, formatMoney, isZeroDecimalCurrency } from './currencies';
 import type { Href } from 'expo-router';
 
@@ -1075,4 +1076,41 @@ function normalizeParticipantDisplayName(value: string): string {
 
 function amountError(): { ok: false; message: string } {
   return { ok: false, message: '금액을 1 이상 입력해주세요.' };
+}
+
+export function buildMixedPreview({
+  amountInput,
+  currency,
+  sourceInput,
+  sourceCurrency,
+  people,
+}: {
+  amountInput: string;
+  currency: SupportedCurrency;
+  sourceInput: string;
+  sourceCurrency: SupportedCurrency;
+  people: QuickExpenseManualSplitInput[];
+}):
+  | { rows: null; error: string }
+  | { rows: (QuickExpenseManualSplitInput & { amountMinor: number })[]; sharedMinor: number } {
+  const total = parseAmountMinor(amountInput, currency);
+  if (!total.ok) return { rows: null, error: '먼저 결제 금액을 입력해 주세요.' };
+  const source = sourceCurrency === currency ? total : parseAmountMinor(sourceInput, sourceCurrency);
+  if (!source.ok) return { rows: null, error: '영수증 총액을 확인해 주세요.' };
+  let sharedMinor = source.amountMinor;
+  const items = [];
+  for (const person of people) {
+    const value = parseManualSplitAmountInput(person.amountInput, sourceCurrency);
+    if (value.status === 'invalid') return { rows: null, error: '개인 금액을 확인해 주세요.' };
+    const personalMinor = value.status === 'valid' ? value.amountMinor : 0;
+    sharedMinor -= personalMinor;
+    if (sharedMinor < 0) return { rows: null, error: '개인 금액의 합이 영수증 총액보다 커요.' };
+    items.push({ participantId: person.participantId, personalMinor });
+  }
+  const rows = allocateMixedSplit(total.amountMinor, source.amountMinor, items);
+  if (!rows) return { rows: null, error: '참여자를 확인해 주세요.' };
+  return {
+    rows: rows.map((row) => ({ ...row, amountInput: formatAmountInput(row.amountMinor, currency) })),
+    sharedMinor,
+  };
 }
