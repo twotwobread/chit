@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { BedDouble, Check, CircleCheck, Navigation } from 'lucide-react-native';
+import { BedDouble, Check } from 'lucide-react-native';
 
+import { ChitIcon } from '../design/ChitIcon';
 import { theme } from '../design';
 import { buildNextPlaceHeadline } from '../trips/today-hero';
 import { PlaceTypeGlyph } from './PlaceTypeIcon';
@@ -81,12 +82,7 @@ export function NextPlaceHeroCard({
           onPress={onArrive}
         />
         {navigationAvailable ? (
-          <V3Button
-            icon={<Navigation color={v3ButtonColor('pale')} size={19} strokeWidth={2.2} />}
-            label="길찾기"
-            onPress={onNavigate}
-            tone="pale"
-          />
+          <V3Button icon={<ChitIcon name="route" />} label="길찾기" onPress={onNavigate} tone="pale" />
         ) : null}
         <V3TextAction
           accessibilityHint={following ? `다음 장소는 ${following}이에요.` : '마지막 방문 예정지예요.'}
@@ -104,7 +100,7 @@ export function NextPlaceHeroCard({
             caption="최근 도착"
             icon={
               <IconTile tone="mint">
-                <CircleCheck color={iconTileColor('mint')} size={V3_ICON_SIZE} strokeWidth={2} />
+                <ChitIcon name="confirmed" />
               </IconTile>
             }
             label={recent}

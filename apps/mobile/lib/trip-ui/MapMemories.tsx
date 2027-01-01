@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { DayExpenseListItem, ListTripExpensesResponse } from '@i-um/api-contract';
+import { ChitIcon } from '../design/ChitIcon';
 import { theme } from '../design';
 import { listTripExpenses, getDayExpense, getTripExpense, openExpenseReceipt } from '../trips/expense-api';
 import { groupPlaceMemories, loadMemoryDetail } from '../trips/map-memories';
@@ -143,6 +144,7 @@ function MemoryExpense({ tripId, expense }: { tripId: string; expense: DayExpens
             ) : (
               <V3Button
                 tone="pale"
+                icon={<ChitIcon name="receipt" />}
                 label={image === null ? '영수증 다시 불러오기' : '영수증 보기'}
                 loading={loading}
                 onPress={() => void showReceipt()}
