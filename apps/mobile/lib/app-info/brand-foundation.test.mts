@@ -75,7 +75,7 @@ test('brand SVG sources use the clean Ledger Memory wordmark direction', () => {
     assert.match(source, /#FF6258/i, `${assetName} should use Chit Coral`);
     assert.match(
       source,
-      /#22242A|#FFFFFF|#FFF8ED/i,
+      /#22242A|#FFFFFF|#FFF8EE/i,
       `${assetName} should use Ledger Ink, Paper White, or Receipt Cream`,
     );
     assert.doesNotMatch(
@@ -128,7 +128,7 @@ test('launcher and splash share the stacked route with two coral stops', () => {
   }
   assert.equal(launcher.match(/<path [^>]*d="([^"]+)"/)?.[1], splash.match(/<path [^>]*d="([^"]+)"/)?.[1]);
   assert.deepEqual(readPngDimensions('assets/brand/splash.png'), { width: 1024, height: 1024 });
-  assert.match(readMobileSourceText('app.config.ts'), /expo-splash-screen[\s\S]*splash.png[\s\S]*#FFF8ED/);
+  assert.match(readMobileSourceText('app.config.ts'), /expo-splash-screen[\s\S]*splash.png[\s\S]*#FFF8EE/);
 });
 
 test('shared wordmark follows the brand artwork and decorative uses stay hidden', () => {

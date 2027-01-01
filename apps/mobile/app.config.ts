@@ -41,7 +41,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const plugins: NonNullable<ExpoConfig['plugins']> = [
     'expo-router',
     'expo-secure-store',
-    ['expo-splash-screen', { image: './assets/brand/splash.png', backgroundColor: '#FFF8ED', imageWidth: 148 }],
+    ['expo-splash-screen', { image: './assets/brand/splash.png', backgroundColor: '#FFF8EE', imageWidth: 148 }],
     ['expo-build-properties', { ios: { deploymentTarget: '15.5' } }],
     'expo-notifications',
     ['expo-build-properties', { ios: { deploymentTarget: '15.5' } }],
