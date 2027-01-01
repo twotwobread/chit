@@ -11,6 +11,6 @@ export async function getTripSettlement(tripId: string): Promise<GetTripSettleme
   return runAuthenticatedRequest(() => TripsService.getTripSettlement(tripId));
 }
 
-export async function getMySettlementSummary(): Promise<GetMySettlementSummaryResponse> {
-  return runAuthenticatedRequest(() => AuthService.getMySettlementSummary());
+export async function getMySettlementSummary(meetingId?: string): Promise<GetMySettlementSummaryResponse> {
+  return runAuthenticatedRequest(() => AuthService.getMySettlementSummary(meetingId));
 }

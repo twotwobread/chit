@@ -3042,7 +3042,7 @@ func TestAcceptTripInviteCreatesAndReusesParticipant(t *testing.T) {
 		t.Fatalf("expected owner plus one member, got %d", participantCount)
 	}
 
-	memberTrips, err := store.ListTripsByParticipantUser(ctx, memberUserID)
+	memberTrips, err := store.ListTripsByParticipantUser(ctx, memberUserID, "")
 	if err != nil {
 		t.Fatalf("list member trips after accept: %v", err)
 	}

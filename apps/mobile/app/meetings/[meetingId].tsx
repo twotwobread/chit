@@ -86,7 +86,7 @@ export default function MeetingDetailScreen() {
       const [currentUser, detail, settlementSummary] = await Promise.all([
         getStoredAuthUser(),
         getMeeting(meetingId),
-        getMySettlementSummary(),
+        getMySettlementSummary(meetingId),
       ]);
       setState({
         status: 'ready',

@@ -103,13 +103,19 @@ export class AuthService {
     /**
      * Return current user's settlement summary
      * Returns trips where the authenticated current user has a non-zero per-currency settlement balance.
+     * @param meetingId Limit results to trips in this meeting where the caller is a meeting member and trip participant.
      * @returns GetMySettlementSummaryResponse Current user's non-zero settlement summaries by trip.
      * @throws ApiError
      */
-    public static getMySettlementSummary(): CancelablePromise<GetMySettlementSummaryResponse> {
+    public static getMySettlementSummary(
+        meetingId?: string,
+    ): CancelablePromise<GetMySettlementSummaryResponse> {
         return __request(OpenAPI, {
             method: 'GET',
             url: '/me/settlement-summary',
+            query: {
+                'meetingId': meetingId,
+            },
             errors: {
                 401: `Unauthorized.`,
                 409: `Settlement summary cannot be calculated.`,

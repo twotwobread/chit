@@ -1017,8 +1017,8 @@ func tripParticipantListItemsFromRows(rows []db.ListTripParticipantsByTripIDRow)
 	return participants
 }
 
-func (s *Store) ListTripsByParticipantUser(ctx context.Context, userID string) ([]trip.ListItem, error) {
-	rows, err := s.queries.ListTripsByParticipantUser(ctx, mustUUID(userID))
+func (s *Store) ListTripsByParticipantUser(ctx context.Context, userID, meetingID string) ([]trip.ListItem, error) {
+	rows, err := s.queries.ListTripsByParticipantUser(ctx, db.ListTripsByParticipantUserParams{UserID: mustUUID(userID), MeetingID: optionalUUID(meetingID)})
 	if err != nil {
 		return nil, err
 	}

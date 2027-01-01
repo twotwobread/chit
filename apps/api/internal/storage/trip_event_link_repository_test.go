@@ -67,12 +67,26 @@ func TestTripRepositoryCreatesAndDeletesLinkedTripEventContext(t *testing.T) {
 		t.Fatalf("expected created trip event context, got %#v", created.Trip.EventContext)
 	}
 
-	listed, err := store.ListTripsByParticipantUser(ctx, ownerUserID)
+	listed, err := store.ListTripsByParticipantUser(ctx, ownerUserID, "")
 	if err != nil {
 		t.Fatalf("ListTripsByParticipantUser: %v", err)
 	}
 	if len(listed) != 1 || listed[0].EventContext == nil || listed[0].EventContext.EventID != created.Trip.EventContext.EventID {
 		t.Fatalf("expected list event context for created trip, got %#v", listed)
+	}
+
+	for _, scope := range []struct {
+		userID, meetingID string
+		want              int
+	}{
+		{ownerUserID, created.Trip.EventContext.MeetingID, 1},
+		{memberUserID, created.Trip.EventContext.MeetingID, 0},
+		{ownerUserID, memberUserID, 0},
+	} {
+		list, err := store.ListTripsByParticipantUser(ctx, scope.userID, scope.meetingID)
+		if err != nil || len(list) != scope.want {
+			t.Fatalf("scoped trip list = %v, %v; want count %d", list, err, scope.want)
+		}
 	}
 
 	found, ok, err := store.GetTripByID(ctx, created.Trip.ID)

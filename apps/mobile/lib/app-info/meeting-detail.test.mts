@@ -35,6 +35,6 @@ describe('meeting detail source contract', () => {
     assert.match(detailScreen, /지난 일정/);
     assert.match(detailScreen, /멤버/);
     assert.match(detailScreen, /getMeeting/);
-    assert.match(detailScreen, /getMySettlementSummary/);
+    assert.match(detailScreen, /getMySettlementSummary\(meetingId\)/);
   });
 });

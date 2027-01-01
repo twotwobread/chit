@@ -147,15 +147,15 @@ func (s *Service) List(ctx context.Context, userID string) ([]ListItem, error) {
 		return nil, ErrUnauthorized
 	}
 
-	return s.repo.ListTripsByParticipantUser(ctx, userID)
+	return s.repo.ListTripsByParticipantUser(ctx, userID, "")
 }
 
-func (s *Service) GetMySettlementSummary(ctx context.Context, userID string) (GetMySettlementSummaryResult, error) {
+func (s *Service) GetMySettlementSummary(ctx context.Context, userID, meetingID string) (GetMySettlementSummaryResult, error) {
 	if strings.TrimSpace(userID) == "" {
 		return GetMySettlementSummaryResult{}, ErrUnauthorized
 	}
 
-	trips, err := s.repo.ListTripsByParticipantUser(ctx, userID)
+	trips, err := s.repo.ListTripsByParticipantUser(ctx, userID, meetingID)
 	if err != nil {
 		return GetMySettlementSummaryResult{}, err
 	}

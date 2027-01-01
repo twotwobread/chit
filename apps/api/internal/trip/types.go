@@ -1163,7 +1163,7 @@ type Repository interface {
 	ListTripParticipantPreviewNames(ctx context.Context, tripID string) ([]string, error)
 	GetCurrentTripParticipantID(ctx context.Context, tripID string, userID string) (string, bool, error)
 	ListTripParticipants(ctx context.Context, tripID string) ([]ParticipantListItem, error)
-	ListTripsByParticipantUser(ctx context.Context, userID string) ([]ListItem, error)
+	ListTripsByParticipantUser(ctx context.Context, userID, meetingID string) ([]ListItem, error)
 	ListActiveTripDaysByTrip(ctx context.Context, tripID string) ([]TripDay, error)
 	GetActiveTripDayByTripAndID(ctx context.Context, tripID string, tripDayID string) (TripDay, bool, error)
 	GetTripPlaceSummaryByTripAndPlace(ctx context.Context, tripID string, tripPlaceID string) (TripPlaceSummary, bool, error)

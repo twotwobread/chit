@@ -375,7 +375,7 @@ func (r *fakeRepository) ListTripParticipants(_ context.Context, tripID string) 
 	return r.listParticipants, nil
 }
 
-func (r *fakeRepository) ListTripsByParticipantUser(_ context.Context, userID string) ([]ListItem, error) {
+func (r *fakeRepository) ListTripsByParticipantUser(_ context.Context, userID, meetingID string) ([]ListItem, error) {
 	r.listedUserID = userID
 	return r.listed, nil
 }
@@ -3870,7 +3870,7 @@ func TestServiceGetMySettlementSummaryFiltersCurrentUserNonZeroBalances(t *testi
 		},
 	}
 
-	result, err := newTestService(repo).GetMySettlementSummary(context.Background(), "user-1")
+	result, err := newTestService(repo).GetMySettlementSummary(context.Background(), "user-1", "")
 	if err != nil {
 		t.Fatalf("GetMySettlementSummary returned error: %v", err)
 	}
@@ -3908,7 +3908,7 @@ func TestServiceGetMySettlementSummaryFiltersCurrentUserNonZeroBalances(t *testi
 }
 
 func TestServiceGetMySettlementSummaryRejectsBlankUser(t *testing.T) {
-	_, err := newTestService(&fakeRepository{}).GetMySettlementSummary(context.Background(), " ")
+	_, err := newTestService(&fakeRepository{}).GetMySettlementSummary(context.Background(), " ", "")
 	if !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("expected unauthorized, got %v", err)
 	}
@@ -3928,7 +3928,7 @@ func TestServiceGetMySettlementSummaryMapsInconsistentSettlement(t *testing.T) {
 		},
 	}
 
-	_, err := newTestService(repo).GetMySettlementSummary(context.Background(), "user-1")
+	_, err := newTestService(repo).GetMySettlementSummary(context.Background(), "user-1", "")
 	if !errors.Is(err, ErrSettlementSummaryUnavailable) {
 		t.Fatalf("expected settlement summary unavailable, got %v", err)
 	}

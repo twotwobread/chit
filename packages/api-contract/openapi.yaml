@@ -5105,6 +5105,13 @@ paths:
   /me/settlement-summary:
     get:
       operationId: getMySettlementSummary
+      parameters:
+        - name: meetingId
+          in: query
+          description: Limit results to trips in this meeting where the caller is a meeting member and trip participant.
+          schema:
+            type: string
+            format: uuid
       summary: Return current user's settlement summary
       description: Returns trips where the authenticated current user has a non-zero per-currency settlement balance.
       tags:
