@@ -26,7 +26,7 @@ This repository uses `.harness` as the source of truth for agent workflows, cont
 
 - Keep default context small; read task-specific rules only when needed.
 - Root `README.md` is human-facing derived guidance, not default agent context or an upstream rule source. For documentation/procedure changes, follow `.harness/rules/core/documentation.md`.
-- Development/test targets Windows + WSL2; the miniPC cluster is production-only. Its platform/HA work belongs to `ai-homelab`, not this refactor.
+- Develop and test on Windows + WSL2. For production homelab work, follow the [infrastructure handoff](.harness/rules/core/homelab-handoff.md) to the `homelab-infra` Coordinator.
 - Read `.harness/manifest.yaml` and the relevant workflow before non-trivial process work.
 - Use `.harness/workflows` for phase order.
 - Use `.harness/contracts` for phase input/output/done conditions.

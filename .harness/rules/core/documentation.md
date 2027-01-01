@@ -27,7 +27,7 @@ Flow is agent criteria + verified code/configuration -> human README. README is 
 ## Development boundary
 
 - The agreed target development/test environment is Windows with WSL2; iPhone is the initial physical test device, with Android support to follow.
-- The miniPC Kubernetes cluster is reserved for production. Its HA/platform design belongs to `ai-homelab`, outside this documentation refactor.
+- The miniPC is reserved for production. Follow the [homelab handoff](homelab-handoff.md) for platform ownership and keep host procedures in `homelab-infra`.
 - Do not use production API, database, credentials, or cluster as the implicit development/test target. Do not provision or expose production infrastructure as a side effect of documenting local development.
 - WSL/container/network/iPhone instructions remain unverified until tested on that environment. Linux shell tests are not evidence of Windows or physical-device success.
 
