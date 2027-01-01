@@ -1,3 +1,4 @@
+import { SettlementBookButton, type BookData } from '../../../../lib/trip-ui/SettlementBookButton';
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -11,12 +12,17 @@ import { ledgerSettlementColors } from '../../../../lib/design/ledger-settlement
 import { createSettlementShareAction } from '../../../../lib/trips/settlement-share';
 import { SettlementConclusions } from '../../../../lib/trip-ui/SettlementConclusions';
 import { SettlementCopyButton } from '../../../../lib/trip-ui/SettlementCopyButton';
+import { PersonalSettlementCopy } from '../../../../lib/trip-ui/PersonalSettlementCopy';
 import { ConfirmationModal } from '../../../../lib/trip-ui/ConfirmationModal';
 import { LedgerClosePanel } from '../../../../lib/trip-ui/LedgerClosePanel';
 import { V3_SCREEN_PADDING, V3Button, V3Card } from '../../../../lib/trip-ui/SecondaryScreenRows';
 import { FullExpenseRecovery } from '../../../../lib/trip-ui/FullExpenseRecovery';
 import { TripScreen, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
 import { listTripExpenses } from '../../../../lib/trips/expense-api';
+import {
+  buildPersonalSettlementCopyViewModel,
+  type PersonalSettlementCopyViewModel,
+} from '../../../../lib/trips/personal-settlement-copy';
 import { getTripSettlement } from '../../../../lib/trips/settlement-api';
 import {
   buildKakaoSettlementRequestTemplate,
@@ -45,9 +51,11 @@ type TripSettleState =
   | { status: 'loading' }
   | {
       status: 'settlement';
+      book: BookData | null;
       tripName: string;
       viewModel: SettlementTransferViewModel;
       receipt: SettlementReceiptViewModel;
+      personal: PersonalSettlementCopyViewModel;
       loadVersion: number;
     }
   | { status: 'auth' }
@@ -84,11 +92,14 @@ export default function TripSettleTabScreen() {
         getTripSettlement(tripId),
         listTripExpenses(tripId).then(flattenExpenses, () => null),
       ]);
+      const tripName = shellDetail.detail.trip.name.trim() || '여행';
       setState({
         status: 'settlement',
-        tripName: shellDetail.detail.trip.name.trim() || '여행',
+        book: expenses?.some((e) => e.includeInSettlement) ? { settlement, expenses } : null,
+        tripName,
         viewModel: buildSettlementTransferViewModel({ settlement }),
         receipt: buildSettlementReceiptViewModel({ settlement, expenses }),
+        personal: buildPersonalSettlementCopyViewModel(settlement, tripName),
         loadVersion: ++loadCount.current,
       });
     } catch (error) {
@@ -135,6 +146,8 @@ export default function TripSettleTabScreen() {
           ) : null}
           <SettlementContent
             loadVersion={state.loadVersion}
+            book={state.book}
+            personal={state.personal}
             receipt={state.receipt}
             tripId={tripId ?? ''}
             tripName={state.tripName}
@@ -151,13 +164,17 @@ function flattenExpenses(response: ListTripExpensesResponse): DayExpenseListItem
 }
 
 function SettlementContent({
+  book,
   loadVersion,
+  personal,
   receipt,
   tripId,
   tripName,
   viewModel,
 }: {
+  book: BookData | null;
   loadVersion: number;
+  personal: PersonalSettlementCopyViewModel;
   receipt: SettlementReceiptViewModel;
   tripId: string;
   tripName: string;
@@ -192,6 +209,7 @@ function SettlementContent({
         <SettlementRequestButton
           key={`share-${loadVersion}`}
           detailLink={tripSettlementDetailDeepLink(tripId)}
+          personal={personal}
           tripName={tripName}
           viewModel={viewModel}
         />
@@ -206,6 +224,7 @@ function SettlementContent({
           />
         </>
       )}
+      {book ? <SettlementBookButton key={loadVersion} data={book} /> : null}
       {receipt.sections.length > 0 ? (
         <Pressable
           accessibilityRole="button"
@@ -414,10 +433,12 @@ function DashedRule() {
 
 function SettlementRequestButton({
   detailLink,
+  personal,
   tripName,
   viewModel,
 }: {
   detailLink: string;
+  personal: PersonalSettlementCopyViewModel;
   tripName: string;
   viewModel: SettlementTransferViewModel;
 }) {
@@ -494,6 +515,7 @@ function SettlementRequestButton({
         </Text>
       </Pressable>
       <SettlementCopyButton disabled={previewDisabled} message={message} />
+      <PersonalSettlementCopy disabled={previewDisabled} viewModel={personal} />
       {shareError ? (
         <Text accessibilityLiveRegion="polite" style={styles.shareError}>
           공유 화면을 열지 못했어요. 미리보기에서 다시 공유해주세요.
