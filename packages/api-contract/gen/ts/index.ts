@@ -89,6 +89,7 @@ export type { FlightEndpointInput } from './models/FlightEndpointInput';
 export type { FlightImageContentType } from './models/FlightImageContentType';
 export type { FlightPassenger } from './models/FlightPassenger';
 export type { FlightSummary } from './models/FlightSummary';
+export type { FundEntry } from './models/FundEntry';
 export type { GeoBounds } from './models/GeoBounds';
 export type { GeoPoint } from './models/GeoPoint';
 export type { GetDayScheduleItemsResponse } from './models/GetDayScheduleItemsResponse';

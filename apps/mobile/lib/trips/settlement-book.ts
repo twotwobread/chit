@@ -1,3 +1,4 @@
+import { fundReview, type FundSnapshot } from './fund-review';
 import { unpackCalculation, reasons } from './calculation';
 import type { DayExpenseListItem, GetTripSettlementResponse, SupportedCurrency } from '@i-um/api-contract';
 import { isZeroDecimalCurrency } from './currencies';
@@ -35,7 +36,7 @@ function sheet(name: string, header: string[], rows: Row[]) {
 function requireMatch(ok: boolean) {
   if (!ok) throw new Error('Settlement details do not match');
 }
-export type FundSnapshot = Omit<import('@i-um/api-contract').WalletBalance, 'personalMinor'>;
+export type { FundSnapshot } from './fund-review';
 export function settlementBook(
   settlement: GetTripSettlementResponse,
   expenses: DayExpenseListItem[],
@@ -66,17 +67,37 @@ export function settlementBook(
           ['개인 지갑에서 이체', transfer],
           ['잔액 조정', adjust],
         ] as const) {
-          if (minor) fundRows.push(['', label, currency, value(minor, currency), '', '']);
+          if (!balance.fundEntries && minor) fundRows.push(['', label, currency, value(minor, currency), '', '']);
         }
       }
-      for (const e of debits)
-        fundRows.push([e.expenseDate, e.displayTitle, currency, '', value(e.amountMinor, currency), '']);
+      const review = fundReview(balance, expenses);
+      if (balance.fundEntries) {
+        requireMatch(review.difference === 0);
+        for (const row of review.rows) {
+          fundRows.push([
+            row.when,
+            row.label,
+            currency,
+            row.expense ? '' : value(row.minor, currency),
+            row.expense ? value(-row.minor, currency) : '',
+            '',
+          ]);
+        }
+      } else
+        for (const e of debits)
+          fundRows.push([e.expenseDate, e.displayTitle, currency, '', value(e.amountMinor, currency), '']);
       fundRows.push(['', '조회 시점 잔액', currency, '', '', value(fundMinor, currency)]);
     }
   }
   const included = expenses
     .filter((e) => e.includeInSettlement)
     .sort((a, b) => a.expenseDate.localeCompare(b.expenseDate));
+  const expenseLabels = new Map(
+    included.map((expense, i) => [
+      expense.id,
+      selected.includes(expense.id) ? expense.displayTitle : '지출 ' + (i + 1),
+    ]),
+  );
   const summary: Row[] = [],
     transfers: Row[] = [],
     details: Row[] = [];
@@ -107,6 +128,7 @@ export function settlementBook(
     const paid = new Map<string, number>(),
       share = new Map<string, number>();
     for (const e of included.filter((row) => row.currency === currency)) {
+      const expenseLabel = expenseLabels.get(e.id)!;
       requireMatch(!seen.has(e.id));
       seen.add(e.id);
       const contributions = e.payments ?? [{ participantId: e.payer.participantId, amountMinor: e.amountMinor }];
@@ -180,7 +202,7 @@ export function settlementBook(
       }
       details.push([
         e.expenseDate,
-        e.displayTitle,
+        expenseLabel,
         currency,
         payer,
         money(e.amountMinor),
@@ -193,7 +215,7 @@ export function settlementBook(
           share.set(a.participantId, (share.get(a.participantId) ?? 0) - a.amountMinor);
           details.push([
             refund.refundDate,
-            e.displayTitle + ' · ' + (selected.includes(e.id) ? a.item + ' ' : '') + '환불',
+            expenseLabel + ' · ' + (selected.includes(e.id) ? a.item + ' ' : '') + '환불',
             currency,
             person(receiver),
             money(-a.amountMinor),
@@ -236,7 +258,7 @@ export function settlementBook(
     }
     requireMatch([...nets.values()].every((amount) => amount === 0));
   }
-  requireMatch(included.length > 0 && seen.size === included.length);
+  requireMatch((included.length > 0 || fundRows.length > 0) && seen.size === included.length);
   return (
     '<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>' +
     '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles>' +
@@ -250,7 +272,9 @@ export function settlementBook(
       : '') +
     (items.length ? sheet('품목', ['결제일', '지출명', '내역', '참여자와 수량', '통화', '금액', '배분'], items) : '') +
     (proofs.length ? sheet('증빙 목록', ['결제일', '지출명', '통화', '금액', '증빙'], proofs) : '') +
-    (fundRows.length ? sheet('공금', ['결제일', '내역', '통화', '입금·조정', '공금 지출', '잔액'], fundRows) : '') +
+    (fundRows.length
+      ? sheet('공금', ['기록 시각·결제일', '내역', '통화', '입금·조정', '공금 지출', '잔액'], fundRows)
+      : '') +
     '</Workbook>'
   );
 }

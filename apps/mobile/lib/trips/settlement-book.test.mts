@@ -35,7 +35,8 @@ test('book exports actual charges and shares as numbers, no personal data or for
   ]);
   assert.match(xml, /친구 \(2\)/);
   assert.match(xml, /ss:Type="Number">0.51</);
-  assert.match(xml, /=SUM\(1\)&amp;&lt;가게&gt;/);
+  assert.doesNotMatch(xml, /SUM/);
+  assert.match(settlementBook(settlement, [expense], [expense.id]), /=SUM\(1\)&amp;&lt;가게&gt;/);
   assert.doesNotMatch(xml, /Formula|personal|hidden-|secret/);
   assert.equal(xml.match(/<Worksheet /g)?.length, 3);
 });
@@ -141,4 +142,38 @@ test('부분 환불을 수령자와 부담 대상에서 한 번씩 차감한다'
   assert.match(book, /간식 환불/);
   assert.match(book, />-0.20</);
   assert.throws(() => settlementBook(settlement, [row]));
+});
+
+test('stored timestamps, undated legacy transactions and a stale fund balance', async () => {
+  const { fundReview } = await import('./fund-review');
+  const createdAt = '2026-06-12T18:00:00Z';
+  const list = [expense, { ...expense, includeInSettlement: false, id: 'f', createdAt, walletSource: 'fund' }];
+  const fund = {
+    currency: 'USD',
+    fundMinor: 46,
+    fundEntries: [
+      { kind: 'deposit', amountMinor: 140, recordedAt: null },
+      { kind: 'transfer', amountMinor: 10, recordedAt: '2026-06-12T12:00:00Z' },
+      { kind: 'adjust', amountMinor: -3, recordedAt: '2026-06-12T20:00:00Z' },
+    ],
+  };
+  const review = fundReview(fund, list);
+  assert.equal(review.difference, 0);
+  assert.deepEqual(
+    review.rows.map((r) => r.minor),
+    [10, -101, -3, 140],
+  );
+  assert.equal(review.rows[3].when, '기록 시각 없음');
+  assert.equal(fundReview({ ...fund, fundMinor: 49 }, list).difference, -3);
+  assert.match(settlementBook(settlement, list, [], [fund]), /기록 시각 없음/);
+  assert.throws(() => settlementBook(settlement, list, [], [{ ...fund, fundMinor: 49 }]));
+});
+
+test('fund-only ledger can be reviewed and saved before settlement expenses exist', () => {
+  const fund = {
+    currency: 'USD',
+    fundMinor: 500,
+    fundEntries: [{ kind: 'deposit', amountMinor: 500, recordedAt: null }],
+  };
+  assert.match(settlementBook({ currencySummaries: [] }, [], [], [fund]), /공금 입금/);
 });
