@@ -3,7 +3,8 @@
 ## Metadata
 
 - GitHub Issue: #175
-- Status: In Progress
+- Status: Historical
+- 현재 홈 일정은 `apps/mobile/lib/home-ui/ScheduleAlbum.tsx`, 계정 화면은 `apps/mobile/lib/account-ui/AccountRows.tsx`와 `apps/mobile/lib/trip-ui/MyPageParts.tsx`를 참고한다. 아래 TripCards와 StatRow는 당시 구현 기록이다.
 - Created: 2026-06-29
 - Updated: 2026-06-29
 
