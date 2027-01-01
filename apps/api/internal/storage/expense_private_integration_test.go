@@ -1,12 +1,19 @@
 package storage
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 	"time"
 
+	"github.com/twotwobread/i-um/apps/api/internal/server"
 	"github.com/twotwobread/i-um/apps/api/internal/trip"
 )
 
@@ -99,4 +106,97 @@ func TestPrivateCalculationRoundTrip(t *testing.T) {
 	update.AmountMinor++
 	apply()
 	check(ownerUserID, false)
+}
+
+func TestPrivateCalculationHTTP(t *testing.T) {
+	databaseURL := os.Getenv("DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DATABASE_URL is required for storage integration test")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	store, err := Open(ctx, databaseURL)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	defer store.Close()
+
+	api := httptest.NewServer(server.NewRouterWithConfig(store, server.Config{AuthTokenSecret: "calculation-test-only", AllowDevOAuth: true}))
+	defer api.Close()
+	client := &http.Client{Timeout: 10 * time.Second}
+	token := ""
+	request := func(t *testing.T, method, path, contentType string, body []byte, expected int) []byte {
+		t.Helper()
+		req, err := http.NewRequestWithContext(ctx, method, api.URL+path, bytes.NewReader(body))
+		if err != nil {
+			t.Fatal("construct local request")
+		}
+		req.Header.Set("Content-Type", contentType)
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal("local HTTP transport failure")
+		}
+		defer resp.Body.Close()
+		data, err := io.ReadAll(resp.Body)
+		if err != nil || resp.StatusCode != expected {
+			t.Fatalf("%s %s: status %d, expected %d (response omitted)", method, path, resp.StatusCode, expected)
+		}
+		return data
+	}
+	loginBody := fmt.Sprintf(`{"provider":"kakao","credential":{"devSubject":"calculation-http-%d","displayName":"receipt test"}}`, time.Now().UnixNano())
+	var login struct {
+		User struct {
+			ID string `json:"id"`
+		} `json:"user"`
+		Tokens struct {
+			AccessToken string `json:"accessToken"`
+		} `json:"tokens"`
+	}
+	if err := json.Unmarshal(request(t, "POST", "/auth/oauth/login", "application/json", []byte(loginBody), 200), &login); err != nil || login.User.ID == "" || login.Tokens.AccessToken == "" {
+		t.Fatal("invalid dev login response")
+	}
+	token = login.Tokens.AccessToken
+	defer cleanupAuthDeletionFixture(t, store, []string{login.User.ID})
+	tripID := insertAuthDeletionTrip(t, ctx, store, "private calculation HTTP", login.User.ID)
+	insertAuthDeletionParticipant(t, ctx, store, tripID, login.User.ID, "owner", "tester", time.Now().UTC().Format(time.RFC3339))
+
+	var payer string
+	if err := store.pool.QueryRow(ctx, "SELECT id::text FROM trip_participants WHERE trip_id=$1", tripID).Scan(&payer); err != nil {
+		t.Fatal(err)
+	}
+	const snapshot = `{"version":1,"fx":{"currency":"TWD","amount":"3419","won":"165583","basis":"charge"}}`
+	body, err := json.Marshal(map[string]any{"title": "test", "expenseDate": "2026-07-11", "tripDayId": nil, "scheduleItemId": nil, "tripPlaceId": nil, "memo": nil, "payerParticipantId": payer, "amountMinor": 165583, "currency": "KRW", "splitPolicy": "equal", "participantIds": []string{payer}, "calculation": snapshot})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/trips/" + tripID + "/expenses"
+	var created struct {
+		Expense struct {
+			ID          string
+			Calculation string
+		}
+	}
+	if err := json.Unmarshal(request(t, "POST", path, "application/json", body, 201), &created); err != nil || created.Expense.Calculation != snapshot {
+		t.Fatal("create calculation")
+	}
+	var detail struct {
+		Expense struct {
+			Calculation        string
+			CanEditCalculation bool
+		}
+	}
+	if err := json.Unmarshal(request(t, "GET", path+"/"+created.Expense.ID, "application/json", nil, 200), &detail); err != nil || detail.Expense.Calculation != snapshot || !detail.Expense.CanEditCalculation {
+		t.Fatal("detail calculation")
+	}
+	var list struct {
+		TripExpenses []struct{ Calculation string }
+	}
+	if err := json.Unmarshal(request(t, "GET", path, "application/json", nil, 200), &list); err != nil || len(list.TripExpenses) != 1 || list.TripExpenses[0].Calculation != snapshot {
+		t.Fatal("trip list calculation")
+	}
 }

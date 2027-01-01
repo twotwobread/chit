@@ -144,8 +144,8 @@ export function ReceiptInbox({
       />
       {open ? (
         <>
-          <V3Label>촬영 후 24시간 안에 이 기기에서 확인해 주세요. 지출로 저장하면 장부에 반영돼요.</V3Label>
-          <V3Button tone="pale" label="촬영하고 나중에 정리" disabled={locked} onPress={() => showScanner(true)} />
+          <V3Label>사진만 담으면 이 기기에 보관돼요. 분석을 마친 영수증은 24시간 안에 지출로 저장해 주세요.</V3Label>
+          <V3Button tone="pale" label="촬영하고 바로 분석" disabled={locked} onPress={() => showScanner(true)} />
           <V3Button
             tone="pale"
             label="사진만 담기"
