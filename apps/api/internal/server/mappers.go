@@ -455,13 +455,6 @@ func createGoogleDayLodgingPlaceResponseToOpenAPI(result place.CreateGoogleDayLo
 	}
 }
 
-func createManualScheduleItemResponseToOpenAPI(result trip.CreateManualScheduleItemResult) openapi.CreateManualScheduleItemResponse {
-	return openapi.CreateManualScheduleItemResponse{
-		Day:          tripDayToOpenAPI(result.Day),
-		ScheduleItem: dayScheduleItemToOpenAPI(result.Item),
-	}
-}
-
 func getExpenseResponseToOpenAPI(result trip.GetExpenseResult) openapi.GetExpenseResponse {
 	return openapi.GetExpenseResponse{Expense: expenseToOpenAPI(result.Expense)}
 }

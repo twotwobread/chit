@@ -2252,13 +2252,6 @@ func normalizeOptionalText(value string, maxLength int) (*string, error) {
 	return &trimmed, nil
 }
 
-func scheduleItemType(item ScheduleItem) string {
-	if item.ItemType == "" {
-		return ScheduleItemTypePlace
-	}
-	return item.ItemType
-}
-
 func normalizeOptionalScheduleItemTime(value string) (*string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
@@ -2308,13 +2301,6 @@ func applyDayLodgingPlaces(days []TripDay, lodgingPlaces []DayLodgingPlace) {
 			days[index].LodgingPlace = &place
 		}
 	}
-}
-
-func optionalTripPlaceSummary(place TripPlaceSummary, ok bool) *TripPlaceSummary {
-	if !ok {
-		return nil
-	}
-	return &place
 }
 
 func dayOrderInRange(startDateText string, endDateText string, selectedDate time.Time) (int, error) {
