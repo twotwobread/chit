@@ -11,7 +11,12 @@ import type {
   TripDay,
 } from '@i-um/api-contract';
 
-import { buildExpenseEvidence, excludedExpenseKind, type SettlementEvidence } from './settlement-evidence';
+import {
+  netExpenseAmount,
+  buildExpenseEvidence,
+  excludedExpenseKind,
+  type SettlementEvidence,
+} from './settlement-evidence';
 
 import type { DayChip } from '../trip-ui/DayChips';
 
@@ -199,7 +204,7 @@ function formatExpenseSummaryLabel(expenses: DayExpenseListItem[], expenseCount:
 function formatExpenseTotalLabel(expenses: DayExpenseListItem[]): string {
   const totalsByCurrency = new Map<SupportedCurrency, number>();
   for (const expense of expenses) {
-    totalsByCurrency.set(expense.currency, (totalsByCurrency.get(expense.currency) ?? 0) + expense.amountMinor);
+    totalsByCurrency.set(expense.currency, (totalsByCurrency.get(expense.currency) ?? 0) + netExpenseAmount(expense));
   }
 
   return [...totalsByCurrency].map(([currency, amountMinor]) => formatMoney(amountMinor, currency)).join(' · ');
@@ -366,8 +371,8 @@ export function buildSettlementTotalSpendViewModel({
       const categorySummary = getOrCreateTotalSpendCategorySummary(currencySummary.categories, categoryKey);
 
       currencySummary.expenseCount += 1;
-      currencySummary.totalMinor += expense.amountMinor;
-      categorySummary.amountMinor += expense.amountMinor;
+      currencySummary.totalMinor += netExpenseAmount(expense);
+      categorySummary.amountMinor += netExpenseAmount(expense);
     }
   }
 
@@ -669,7 +674,7 @@ function settlementDetailExpenseRow(
   return {
     ...evidence,
     contextLabel,
-    amountMinor: expense.amountMinor,
+    amountMinor: netExpenseAmount(expense),
     currency: expense.currency,
     payerLabel: `${evidence.payerName} 결제`,
     splitRows: evidence.shareRows,

@@ -17,6 +17,7 @@ import type { CreateTripExpenseResponse } from '../models/CreateTripExpenseRespo
 import type { CreateTripInviteResponse } from '../models/CreateTripInviteResponse';
 import type { CreateTripRequest } from '../models/CreateTripRequest';
 import type { CreateTripResponse } from '../models/CreateTripResponse';
+import type { ExpenseRefund } from '../models/ExpenseRefund';
 import type { GetDayScheduleItemsResponse } from '../models/GetDayScheduleItemsResponse';
 import type { GetExpenseResponse } from '../models/GetExpenseResponse';
 import type { GetTripDetailResponse } from '../models/GetTripDetailResponse';
@@ -568,6 +569,51 @@ export class TripsService {
                 404: `Trip, expense, or receipt not found.`,
                 500: `Unexpected server error.`,
                 503: `Receipt object storage unavailable.`,
+            },
+        });
+    }
+    /**
+     * @param tripId
+     * @param expenseId
+     * @returns ExpenseRefund Refunds recorded against this expense.
+     * @throws ApiError
+     */
+    public static listExpenseRefunds(
+        tripId: string,
+        expenseId: string,
+    ): CancelablePromise<Array<ExpenseRefund>> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/trips/{tripId}/expenses/{expenseId}/refunds',
+            path: {
+                'tripId': tripId,
+                'expenseId': expenseId,
+            },
+        });
+    }
+    /**
+     * @param tripId
+     * @param expenseId
+     * @param requestBody
+     * @returns any Refund recorded or identical operation already applied.
+     * @throws ApiError
+     */
+    public static recordExpenseRefund(
+        tripId: string,
+        expenseId: string,
+        requestBody: ExpenseRefund,
+    ): CancelablePromise<any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/trips/{tripId}/expenses/{expenseId}/refunds',
+            path: {
+                'tripId': tripId,
+                'expenseId': expenseId,
+            },
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                409: `Ledger closed or operation key reused for a different refund.`,
             },
         });
     }

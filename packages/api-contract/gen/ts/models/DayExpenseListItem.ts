@@ -11,11 +11,13 @@ import type { ExpenseParticipantDisplay } from './ExpenseParticipantDisplay';
 import type { ExpensePaymentPart } from './ExpensePaymentPart';
 import type { ExpensePlaceDisplay } from './ExpensePlaceDisplay';
 import type { ExpenseReceiptSummary } from './ExpenseReceiptSummary';
+import type { ExpenseRefund } from './ExpenseRefund';
 import type { ExpenseSplitPolicy } from './ExpenseSplitPolicy';
 import type { PaymentMethod } from './PaymentMethod';
 import type { SupportedCurrency } from './SupportedCurrency';
 import type { WalletSource } from './WalletSource';
 export type DayExpenseListItem = {
+    refunds?: Array<ExpenseRefund>;
     /**
      * Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
      */

@@ -1414,6 +1414,11 @@ func (s *Store) ListDayExpensesByTripDay(ctx context.Context, tripID string, tri
 	if err != nil {
 		return nil, err
 	}
+	refunds, err := refundsByExpense(ctx, s.queries, expenseIDs)
+	if err != nil {
+		return nil, err
+	}
+	applyExpenseRefunds(expenses, refunds)
 	applyDayPaymentParts(expenses, parts)
 	applyDayExpenseCalculations(expenses, calculations)
 	return expenses, nil
@@ -1514,9 +1519,15 @@ func (s *Store) ListTripExpenses(ctx context.Context, tripID string, searchQuery
 	if err != nil {
 		return trip.ListTripExpensesResult{}, err
 	}
+	refunds, err := refundsByExpense(ctx, s.queries, expenseIDs)
+	if err != nil {
+		return trip.ListTripExpensesResult{}, err
+	}
+	applyExpenseRefunds(result.TripExpenses, refunds)
 	applyDayPaymentParts(result.TripExpenses, parts)
 	applyDayExpenseCalculations(result.TripExpenses, calculations)
 	for i := range result.Days {
+		applyExpenseRefunds(result.Days[i].Expenses, refunds)
 		applyDayPaymentParts(result.Days[i].Expenses, parts)
 		applyDayExpenseCalculations(result.Days[i].Expenses, calculations)
 	}
@@ -1561,6 +1572,12 @@ func (s *Store) GetTripSettlementInput(ctx context.Context, tripID string) (trip
 	for _, row := range settlementRows {
 		expenseIndex, ok := expenseIndexByID[row.ExpenseID]
 		if !ok {
+			var refunds []trip.SettlementRefund
+			if row.Refunds != "" {
+				if err := json.Unmarshal([]byte(row.Refunds), &refunds); err != nil {
+					return trip.SettlementInput{}, err
+				}
+			}
 			var payments []trip.SettlementPaymentInput
 			if row.PaymentParts != "" {
 				if err := json.Unmarshal([]byte(row.PaymentParts), &payments); err != nil {
@@ -1568,6 +1585,7 @@ func (s *Store) GetTripSettlementInput(ctx context.Context, tripID string) (trip
 				}
 			}
 			expenses = append(expenses, trip.SettlementExpenseInput{
+				Refunds:              refunds,
 				Payments:             payments,
 				ExpenseID:            row.ExpenseID,
 				Currency:             row.Currency,
@@ -1804,6 +1822,12 @@ func (s *Store) GetTripSettlementInputs(ctx context.Context, tripIDs []string) (
 		expenseKey := row.TripID + ":" + row.ExpenseID
 		expenseIndex, ok := expenseIndexByKey[expenseKey]
 		if !ok {
+			var refunds []trip.SettlementRefund
+			if row.Refunds != "" {
+				if err := json.Unmarshal([]byte(row.Refunds), &refunds); err != nil {
+					return nil, err
+				}
+			}
 			var payments []trip.SettlementPaymentInput
 			if row.PaymentParts != "" {
 				if err := json.Unmarshal([]byte(row.PaymentParts), &payments); err != nil {
@@ -1811,6 +1835,7 @@ func (s *Store) GetTripSettlementInputs(ctx context.Context, tripIDs []string) (
 				}
 			}
 			input.Expenses = append(input.Expenses, trip.SettlementExpenseInput{
+				Refunds:              refunds,
 				Payments:             payments,
 				ExpenseID:            row.ExpenseID,
 				Currency:             row.Currency,

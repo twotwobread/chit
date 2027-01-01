@@ -139,6 +139,11 @@ func writeDayExpenseListError(w http.ResponseWriter, err error) {
 }
 
 func writeDayExpenseMutationError(w http.ResponseWriter, err error) {
+	var state interface{ SQLState() string }
+	if errors.As(err, &state) && state.SQLState() == "P0498" {
+		writeError(w, http.StatusConflict, "EXPENSE_HAS_REFUNDS", "환불이 연결된 원결제는 보존해야 해요.", nil)
+		return
+	}
 	if writeClosedLedger(w, err) {
 		return
 	}

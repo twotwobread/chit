@@ -533,7 +533,23 @@ func dayExpenseListItemToOpenAPI(expense trip.DayExpenseListItem) openapi.DayExp
 			AmountMinor: split.AmountMinor,
 		})
 	}
+	var refunds *[]openapi.ExpenseRefund
+	if len(expense.Refunds) > 0 {
+		rows := make([]openapi.ExpenseRefund, 0, len(expense.Refunds))
+		for _, r := range expense.Refunds {
+			row := openapi.ExpenseRefund{OperationId: r.OperationID, RefundDate: r.RefundDate, ReceiverParticipantId: r.Receiver}
+			for _, a := range r.Allocations {
+				row.Allocations = append(row.Allocations, openapi.RefundAllocation{ParticipantId: a.ParticipantID, Item: a.Item, ItemIndex: a.ItemIndex, AmountMinor: a.AmountMinor})
+			}
+			if c := r.Conversion; c != nil {
+				row.Conversion = &openapi.RefundConversion{Currency: openapi.SupportedCurrency(c.Currency), AmountMinor: c.AmountMinor, Basis: c.Basis}
+			}
+			rows = append(rows, row)
+		}
+		refunds = &rows
+	}
 	return openapi.DayExpenseListItem{
+		Refunds:             refunds,
 		Id:                  expense.ID,
 		AnchorType:          openapi.ExpenseAnchorType(expense.AnchorType),
 		TripDayId:           expense.TripDayID,

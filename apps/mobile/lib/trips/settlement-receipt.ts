@@ -14,7 +14,12 @@ import {
   buildSettlementDetailTransferRows,
 } from './settlement';
 
-import { buildExpenseEvidence, excludedExpenseKind, type SettlementEvidence } from './settlement-evidence';
+import {
+  netExpenseAmount,
+  buildExpenseEvidence,
+  excludedExpenseKind,
+  type SettlementEvidence,
+} from './settlement-evidence';
 
 // Receipt-style settlement view built only from the server settlement response and
 // the stored expense splits. It never recomputes balances/transfers and never sums
@@ -167,7 +172,7 @@ function buildCurrencySection(
               id: expense.id,
               title: expenseTitle(expense),
               dateLabel: shortDate(expense.expenseDate),
-              amountLabel: formatMoney(expense.amountMinor, expense.currency),
+              amountLabel: formatMoney(netExpenseAmount(expense), expense.currency),
               payerName: expensePayerName(expense),
               kindLabel: excludedExpenseKind(expense),
               settledAmountLabel: formatMoney(0, expense.currency),
@@ -192,7 +197,7 @@ function receiptRow(expense: DayExpenseListItem): SettlementReceiptRowViewModel 
 }
 
 function sumAmounts(expenses: DayExpenseListItem[]): number {
-  return expenses.reduce((total, expense) => total + expense.amountMinor, 0);
+  return expenses.reduce((total, expense) => total + netExpenseAmount(expense), 0);
 }
 
 function compareExpenses(left: DayExpenseListItem, right: DayExpenseListItem): number {

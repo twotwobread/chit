@@ -19,7 +19,7 @@ var inviteFallbackTemplate = template.Must(template.New("invite-fallback").Parse
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>이음 초대 링크</title>
+  <title>칫 Chit 초대 링크</title>
   <style>
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f8f5ef; color: #1f2a24; }
     main { max-width: 520px; margin: 0 auto; padding: 48px 20px; }
@@ -39,7 +39,7 @@ var inviteFallbackTemplate = template.Must(template.New("invite-fallback").Parse
 <body>
   <main>
     <section>
-      <h1>이음 앱에서 초대 링크를 열어주세요.</h1>
+      <h1>칫 Chit 앱에서 초대 링크를 열어주세요.</h1>
       <p>앱이 없다면 먼저 설치한 뒤, 이 초대 링크를 다시 열어주세요.</p>
       <a class="secondary" href="{{.AppOpenURL}}">앱에서 열기</a>
       {{if .ShowIOS}}<a class="primary" href="{{.AppStoreURL}}">App Store에서 설치하기</a>{{end}}
