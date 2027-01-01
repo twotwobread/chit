@@ -465,7 +465,7 @@ Generated artifact가 current source와 drift되거나, regenerated artifact가 
 GitHub Actions의 **API image**를 `develop`에서 수동 실행합니다. `commit`에 현재 `develop`의 전체 SHA를 입력합니다. 해당 커밋의 push CI가 성공해야 진행됩니다.
 
 - 기본 실행은 Git에 기록된 `apps/api`로 Linux amd64 이미지를 빌드합니다. 임시 PostgreSQL 16에 Goose 마이그레이션을 적용한 다음 API의 `/health`와 `/ready`가 모두 200인지 확인합니다.
-- 비공개 발행을 승인한 경우에만 `publish`를 선택합니다. 소유자는 첫 실행 전에 동일한 이름의 공개 패키지가 없는지 확인합니다. 기존 패키지가 있다면 저장소에 쓰기 권한이 있어야 합니다. 공개 상태가 감지되거나 실행 중 develop이 바뀌면 발행을 중단합니다. 첫 발행 후에도 비공개 상태를 확인해야 인계 정보를 출력합니다.
+- 비공개 발행을 승인한 경우에만 `publish`를 선택합니다. 소유자가 패키지 설정에서 Private 상태와 해당 저장소의 Actions 쓰기 권한을 먼저 확인해야 합니다. 패키지가 없거나 비공개 상태를 확인할 수 없으면 발행을 중단합니다. 발행 직전에 develop 커밋을 다시 대조하고 발행 후에도 비공개 상태를 확인합니다.
 - 성공한 실행의 요약에서 커밋과 `ghcr.io/twotwobread/chit-api@sha256:…`를 대조해 배포 담당자에게 전달합니다. 홈랩은 읽기 전용 자격으로 가져옵니다. 발행만으로 배포 저장소나 클러스터가 변경되지는 않습니다.
 
 ## Staging / Internal Deployment

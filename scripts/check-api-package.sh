@@ -16,14 +16,6 @@ case "$status" in
     fi
     echo 'Confirmed private GHCR package.'
     ;;
-  404)
-    # New GHCR packages default to private. Missing visibility after push is fatal.
-    if [[ $phase == after ]]; then
-      echo '::error::GHCR package not visible after push.'
-      exit 1
-    fi
-    echo 'No visible package yet. Initial publication requires GHCR creation permission.'
-    ;;
   *)
     echo "::error::Package lookup failed (HTTP $status, $phase push). Check package Actions access for twotwobread/chit."
     exit 1
