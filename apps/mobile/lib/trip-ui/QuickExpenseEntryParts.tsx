@@ -1,3 +1,4 @@
+import { ReceiptInbox } from './ReceiptInbox';
 import { WonCost } from './WonCost';
 import { PaymentMethodPicker } from './PaymentMethodPicker';
 import { usesTripExpenseEndpoint } from '../trips/expense-place';
@@ -727,6 +728,13 @@ export function QuickExpenseForm({
     return (
       <>
         {renderEntryChoice()}
+        <ReceiptInbox
+          key={tripId}
+          tripId={tripId}
+          disabled={formDisabled || receiptBusy}
+          onReview={handleReceiptDraftCreated}
+          onDirectInput={handleDirectInput}
+        />
         <ReceiptCaptureScanner
           onClose={() => setScannerVisible(false)}
           onDirectInput={handleDirectInput}

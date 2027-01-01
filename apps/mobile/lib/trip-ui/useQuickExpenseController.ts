@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { receiptInbox } from '../trips/receipt-inbox';
 import { loadQuickExpensePreset, saveQuickExpensePreset } from '../trips/quick-expense-preset';
 import { usesTripExpenseEndpoint } from '../trips/expense-place';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -161,6 +163,13 @@ export function useQuickExpenseController() {
     if (scope && fullDraft && !submitted.current) {
       void store
         .saveFullDraft(scope, fullDraft)
+        .then(async () => {
+          if (fullDraft.receiptDraft) {
+            await receiptInbox(AsyncStorage, scope.ownerUserId, scope.tripId)
+              .remove(fullDraft.receiptDraft.id)
+              .catch(() => setReceiptMessage('영수증 보관함을 정리하지 못했어요. 중복 여부를 확인해 주세요.'));
+          }
+        })
         .catch(() => setFormMessage('임시 저장에 실패했어요. 기기 저장 공간을 확인해주세요.'));
     }
   }, [scope, fullDraft]);
