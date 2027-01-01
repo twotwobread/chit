@@ -14,6 +14,8 @@ The initial iOS smoke is intentionally small and stable:
 
 Real Apple/Kakao OAuth, API fixtures, Android emulator coverage, and broad navigation regression flows are out of scope for this first harness.
 
+For the GitHub-hosted run and evidence download, see the [iOS Simulator instructions](../README.md#ios-simulator). The remaining commands are for a local Mac.
+
 ## Prerequisites
 
 Install local tools:
@@ -179,6 +181,5 @@ Good next slices:
 - Dev-mode login smoke with `EXPO_PUBLIC_AUTH_DEV_MODE=true` and local API fixtures.
 - Trip creation smoke after stable auth fixture setup.
 - Android emulator smoke with a separate Maestro flow.
-- CI-friendly local macOS runner if a macOS CI budget is available.
 
 Keep future flows small and write each as a separate Maestro YAML file under `.maestro/`.

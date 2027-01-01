@@ -18,7 +18,7 @@ permissions:
 jobs:
   smoke:
     if: github.event.repository.private == false
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 25
     env:
       EXPO_PUBLIC_API_BASE_URL: http://localhost:8080
@@ -59,7 +59,7 @@ jobs:
           echo "UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" "$RUNNER_TEMP"/expo/*.app
-          xcrun simctl list devices booted | tee evidence/device.txt
+          xcrun simctl list devices booted | grep -E '^-- iOS|Booted' | tee evidence/device.txt
           pnpm --filter @i-um/mobile exec expo start --go --localhost --no-dev > evidence/metro.log 2>&1 &
           curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://localhost:8081/status | grep packager-status:running
           xcrun simctl openurl "$udid" exp://127.0.0.1:8081
@@ -68,7 +68,8 @@ jobs:
         timeout-minutes: 8
         shell: bash
         run: |
-          maestro --device "$UDID" test -e APP_ID=host.exp.Exponent --test-output-dir evidence             --format junit --output evidence/results.xml .maestro/ios-smoke.yaml 2>&1 | tee evidence/maestro.log
+          maestro --device "$UDID" test -e APP_ID=host.exp.Exponent --test-output-dir evidence \
+            --format junit --output evidence/results.xml .maestro/ios-smoke.yaml 2>&1 | tee evidence/maestro.log
       - name: Capture final screen
         if: always() && env.UDID != ''
         run: xcrun simctl io "$UDID" screenshot evidence/final.png
@@ -82,6 +83,10 @@ jobs:
             echo "### iOS Simulator · Expo Go 54"
             echo "검증 커밋 \`$GITHUB_SHA\` · 실행 $GITHUB_RUN_ID / $GITHUB_RUN_ATTEMPT"
             echo
+            if [[ -s evidence/device.txt ]]; then
+              grep -B1 'Booted' evidence/device.txt
+              echo
+            fi
             echo "비로그인 진입 후 로그인 화면에서 ‘칫 Chit’과 ‘로그인하면 바로 이어가요’를 확인합니다."
             echo
             case "$RESULT" in
@@ -90,8 +95,17 @@ jobs:
               *) echo "**NOT RUN** · 검증을 마치지 못했습니다. 실행 로그를 확인하세요." ;;
             esac
             echo
+            if [[ -s evidence/final.png ]]; then
+              echo "마지막 화면은 final.png에서 확인할 수 있습니다."
+            else
+              echo "마지막 화면을 확보하지 못했습니다."
+            fi
+            echo
             echo "실제 로그인, API 연동, 네이티브 배포 빌드는 검증 범위에서 제외합니다."
           } | tee evidence/report.md >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$RESULT" == success ]]; then
+            test -s evidence/final.png && test -s evidence/results.xml && test -s evidence/maestro.log || exit 1
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         id: evidence

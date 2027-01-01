@@ -8,7 +8,7 @@
 
 개발·테스트 환경은 **Windows + WSL2**, 초기 앱 확인 기기는 **iPhone**을 기준으로 정리하고 있습니다. 미니PC는 운영 전용입니다. Chit에서 앱 코드와 DB 마이그레이션을 관리하고, 서버 설치·권한·백업·클러스터 운영은 `homelab-infra` 담당자에게 요청합니다. 운영 릴리스는 `homelab-apps`에서 별도로 검토합니다. 로컬 테스트에 운영 API·DB·자격 증명을 사용하지 않습니다.
 
-**로컬 백엔드는 실제 Windows/WSL2에서 DB·MinIO·migration·API health/ready와 종료 후 데이터 보존을 확인했습니다.** iPhone 개발 빌드·Metro·기기 네트워크는 아직 검증하지 않았으며 후속 PR3에서 다룹니다. 전체 README 통합은 PR4 예정이고, iOS Simulator 절차는 Mac이 있는 경우에만 해당합니다.
+**로컬 백엔드는 실제 Windows/WSL2에서 DB·MinIO·migration·API health/ready와 종료 후 데이터 보존을 확인했습니다.** iPhone 개발 빌드·Metro·기기 네트워크는 아직 검증하지 않았으며 후속 PR3에서 다룹니다. 전체 README 통합은 PR4 예정이고, 로컬 iOS Simulator 실행에는 Mac이 필요합니다. GitHub Actions에서 로그인 화면을 확인하는 방법은 [iOS Simulator](#ios-simulator)를 참고하세요.
 
 ## Monorepo Overview
 
@@ -420,6 +420,16 @@ Apple login은 iOS에서 `expo-apple-authentication`을 사용합니다. Kakao l
 - 이 변경의 Android/iOS 실기기·네이티브 빌드 검증은 아직 수행하지 않았습니다. 실제 키 설정·API 활성화·EAS 동기화·배포는 별도 승인/사용자 작업입니다.
 
 ### iOS Simulator
+
+**GitHub Actions에서 화면 확인**
+
+공개 저장소에서 [iOS Simulator smoke](https://github.com/twotwobread/chit/actions/workflows/ios-smoke.yml)를 열고 Run workflow에서 검증할 브랜치를 선택합니다. 기본 브랜치에 워크플로가 반영된 뒤 사용할 수 있습니다. develop 대상 PR에서 모바일, API 계약, 잠금 파일, Maestro 흐름 또는 이 워크플로가 바뀌면 자동으로 실행됩니다.
+
+실행 Summary에서 커밋과 판정을 확인하고 GitHub에 로그인해 증적 ZIP을 내려받으세요. 보관 기간은 7일입니다. `report.md`에 판정이 있고, Maestro 실행 시 `maestro.log`와 `results.xml`, 화면 캡처가 남습니다. 준비 단계에서 실패하면 실행 로그에서 첫 실패 단계를 확인하세요. 취소된 작업에서는 파일이 남지 않을 수 있습니다.
+
+표준 macOS 러너에서 Expo Go로 비로그인 상태의 로그인 화면 문구를 확인합니다. 실제 OAuth, 백엔드, 네이티브 배포 빌드와 실기기 동작은 별도로 검증합니다. 실행 로그와 증적은 공개될 수 있으니 실제 사용자 데이터와 비밀값을 넣지 마세요.
+
+**로컬 Mac에서 API 연결**
 
 ```bash
 EXPO_PUBLIC_API_BASE_URL=http://localhost:8080 pnpm dev:mobile
