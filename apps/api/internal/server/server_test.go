@@ -2538,6 +2538,9 @@ func TestInviteFallbackPageLinksToStore(t *testing.T) {
 		t.Fatalf("expected status %d, got %d", http.StatusOK, recorder.Code)
 	}
 	body := recorder.Body.String()
+	if !strings.Contains(body, "<title>칫 Chit 초대 링크</title>") || !strings.Contains(body, "<h1>칫 Chit 앱에서 초대 링크를 열어주세요.</h1>") {
+		t.Fatal("fallback title and heading must identify the app as 칫 Chit")
+	}
 	if !strings.Contains(body, "https://apps.apple.com/app/test") || strings.Contains(body, "https://play.google.com/store/apps/details?id=test") {
 		t.Fatalf("expected iOS store-only fallback body, got %s", body)
 	}
