@@ -983,6 +983,17 @@ func (q *Queries) GetTripExpenseScheduleItem(ctx context.Context, arg GetTripExp
 	return i, err
 }
 
+const holdOrphanReceipt = `-- name: HoldOrphanReceipt :exec
+UPDATE storage_object_deletion_jobs
+SET status = 'failed', updated_at = now(), last_error = 'immutable receipt generation unavailable'
+WHERE id = $1::uuid
+`
+
+func (q *Queries) HoldOrphanReceipt(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, holdOrphanReceipt, id)
+	return err
+}
+
 const insertEventExpense = `-- name: InsertEventExpense :one
 INSERT INTO expenses (
   trip_id,

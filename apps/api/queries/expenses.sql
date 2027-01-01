@@ -1215,3 +1215,8 @@ UPDATE storage_object_deletion_jobs
 SET attempts = attempts + 1, next_attempt_at = now() + interval '1 minute' * LEAST(60, attempts + 1),
     updated_at = now(), last_error = 'receipt deletion failed'
 WHERE id = sqlc.arg(id)::uuid;
+
+-- name: HoldOrphanReceipt :exec
+UPDATE storage_object_deletion_jobs
+SET status = 'failed', updated_at = now(), last_error = 'immutable receipt generation unavailable'
+WHERE id = sqlc.arg(id)::uuid;

@@ -78,10 +78,11 @@ func (s *GCSExpenseReceiptObjectStore) DeleteObject(ctx context.Context, object 
 	if s == nil || s.client == nil || strings.TrimSpace(object.Bucket) == "" || strings.TrimSpace(object.ObjectKey) == "" {
 		return ErrStorageUnavailable
 	}
-	handle := s.client.Bucket(object.Bucket).Object(object.ObjectKey)
-	if generation, err := strconv.ParseInt(strings.TrimSpace(object.Generation), 10, 64); err == nil && generation > 0 {
-		handle = handle.Generation(generation)
+	generation, err := strconv.ParseInt(strings.TrimSpace(object.Generation), 10, 64)
+	if err != nil || generation <= 0 {
+		return ErrReceiptGenerationUnavailable
 	}
+	handle := s.client.Bucket(object.Bucket).Object(object.ObjectKey).Generation(generation)
 	if err := handle.Delete(ctx); err != nil && err != storage.ErrObjectNotExist {
 		return err
 	}

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"cloud.google.com/go/storage"
 )
 
 func TestServiceCreateExpenseReceiptDraftUsesClientKoreanOCRAndDoesNotSaveExpense(t *testing.T) {
@@ -379,5 +381,30 @@ func TestDraftInterruptedBeforeSave(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestUnversionedOrphanReceiptStaysQueued(t *testing.T) {
+	for _, generation := range []string{"", " ", "null"} {
+		store := &fakeExpenseReceiptObjectStore{}
+		repo := &receiptFakeRepository{}
+		obj := ExpenseReceiptObject{ObjectKey: "same-key", Generation: generation, ByteSize: 16}
+		if err := repo.StageReceiptUpload(context.Background(), obj); err != nil {
+			t.Fatal(err)
+		}
+		cleanupUncommittedUploads(context.Background(), repo, store, []ExpenseReceiptObject{obj})
+		if len(store.deletedObjects) != 0 || len(repo.pending) != 1 {
+			t.Fatalf("generation %q deleted=%d pending=%d", generation, len(store.deletedObjects), len(repo.pending))
+		}
+	}
+}
+
+func TestGCSReceiptDeleteRejectsMissingOrMalformedGeneration(t *testing.T) {
+	store := &GCSExpenseReceiptObjectStore{client: &storage.Client{}}
+	for _, gen := range []string{"", "null", "0", "-1", "invalid", "9223372036854775808"} {
+		err := store.DeleteObject(context.Background(), ExpenseReceiptObject{Bucket: "bucket", ObjectKey: "key", Generation: gen})
+		if !errors.Is(err, ErrReceiptGenerationUnavailable) {
+			t.Fatalf("generation %q: %v", gen, err)
+		}
 	}
 }

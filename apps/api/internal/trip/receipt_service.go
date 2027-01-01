@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -487,15 +488,26 @@ func normalizeReceiptProviderError(err error) error {
 	}
 }
 
+var ErrReceiptGenerationUnavailable = errors.New("immutable receipt generation unavailable")
+
+// Unversioned keys and S3's mutable null version can now point to a replacement.
+func DeleteOrphanReceipt(ctx context.Context, store ExpenseReceiptObjectStore, object ExpenseReceiptObject) error {
+	generation := strings.TrimSpace(object.Generation)
+	if generation == "" || generation == "null" {
+		return ErrReceiptGenerationUnavailable
+	}
+	return store.DeleteObject(ctx, object)
+}
+
 // Only use before handing the draft to the repository. A failed database
 // call may have committed and must not trigger detached deletion.
 func cleanupUncommittedUploads(ctx context.Context, repo ExpenseReceiptDraftRepository, store ExpenseReceiptObjectStore, objects []ExpenseReceiptObject) {
 	for _, object := range objects {
 		// Bound each object separately so a stalled delete cannot starve the second photo.
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-		err := store.DeleteObject(cleanup, object)
-		if err != nil && cleanup.Err() == nil {
-			err = store.DeleteObject(cleanup, object)
+		err := DeleteOrphanReceipt(cleanup, store, object)
+		if err != nil && !errors.Is(err, ErrReceiptGenerationUnavailable) && cleanup.Err() == nil {
+			err = DeleteOrphanReceipt(cleanup, store, object)
 		}
 		if err == nil {
 			err = repo.ReleaseReceiptUpload(cleanup, object)

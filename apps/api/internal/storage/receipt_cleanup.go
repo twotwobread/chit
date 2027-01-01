@@ -66,10 +66,12 @@ func (s *Store) ProcessReceiptCleanup(ctx context.Context, bucket string, store 
 	}
 	if !referenced {
 		cleanup, cancel := context.WithTimeout(ctx, 3*time.Second)
-		err = store.DeleteObject(cleanup, trip.ExpenseReceiptObject{Bucket: bucket, ObjectKey: job.ObjectKey, Generation: job.ObjectGeneration.String})
+		err = trip.DeleteOrphanReceipt(cleanup, store, trip.ExpenseReceiptObject{Bucket: bucket, ObjectKey: job.ObjectKey, Generation: job.ObjectGeneration.String})
 		cancel()
 	}
-	if err != nil {
+	if errors.Is(err, trip.ErrReceiptGenerationUnavailable) {
+		err = q.HoldOrphanReceipt(ctx, job.ID)
+	} else if err != nil {
 		err = q.RetryOrphanReceipt(ctx, job.ID)
 	} else {
 		err = q.MarkStorageObjectDeletionJobSucceeded(ctx, job.ID)

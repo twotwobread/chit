@@ -97,3 +97,41 @@ func TestReceiptOrphanRestartAndUncertainCommit(t *testing.T) {
 		}
 	}
 }
+
+func TestUnversionedOrphanHeld(t *testing.T) {
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	ctx := context.Background()
+	store, err := Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	bucket := "f507-" + uuid.NewString()
+	defer store.pool.Exec(ctx, "DELETE FROM storage_object_deletion_jobs WHERE bucket=$1", bucket)
+	for _, generation := range []string{"", "null"} {
+		obj := trip.ExpenseReceiptObject{Bucket: bucket, ObjectKey: "expense-receipts/trips/" + uuid.NewString() + "/drafts/single/key", Generation: generation}
+		if err := store.StageReceiptUpload(ctx, obj); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := store.pool.Exec(ctx, "UPDATE storage_object_deletion_jobs SET next_attempt_at=now() WHERE bucket=$1", bucket); err != nil {
+		t.Fatal(err)
+	}
+	objects := &recoveringReceiptStore{}
+	for i := 0; i < 3; i++ {
+		worked, err := store.ProcessReceiptCleanup(ctx, bucket, objects)
+		if err != nil || worked != (i < 2) {
+			t.Fatalf("iteration %d: worked=%v err=%v", i, worked, err)
+		}
+	}
+	var held int
+	if err := store.pool.QueryRow(ctx, "SELECT count(*) FROM storage_object_deletion_jobs WHERE bucket=$1 AND status='failed' AND last_error='immutable receipt generation unavailable'", bucket).Scan(&held); err != nil {
+		t.Fatal(err)
+	}
+	if len(objects.calls) != 0 || held != 2 {
+		t.Fatalf("delete calls=%d held=%d", len(objects.calls), held)
+	}
+}
