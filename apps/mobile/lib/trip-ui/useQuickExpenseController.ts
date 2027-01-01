@@ -1,3 +1,4 @@
+import { type PaymentDraft, parsePayments, restorePayments } from '../trips/expense-payments';
 import { packCalculation, unpackCalculation, type Calculation } from '../trips/calculation';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { receiptInbox } from '../trips/receipt-inbox';
@@ -97,6 +98,7 @@ export function useQuickExpenseController() {
   const [splitPolicy, setSplitPolicy] = useState<QuickExpenseSplitPolicy>('equal');
   const [manualSplitInputs, setManualSplitInputs] = useState<QuickExpenseManualSplitInput[]>([]);
   const [includeInSettlement, setIncludeInSettlement] = useState(true);
+  const [paymentRows, setPaymentRows] = useState<PaymentDraft[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>();
   const [expenseCategory, setExpenseCategory] = useState<ExpenseCategory>('etc');
   const [errors, setErrors] = useState<QuickExpenseFormErrors>({});
@@ -136,6 +138,7 @@ export function useQuickExpenseController() {
             splitPolicy,
             manualSplitInputs,
             includeInSettlement,
+            paymentRows,
             paymentMethod,
             expenseCategory,
             selectedTripPlaceId,
@@ -156,6 +159,7 @@ export function useQuickExpenseController() {
       splitPolicy,
       manualSplitInputs,
       includeInSettlement,
+      paymentRows,
       paymentMethod,
       expenseCategory,
       selectedTripPlaceId,
@@ -194,6 +198,7 @@ export function useQuickExpenseController() {
     setManualSplitInputs(draft.manualSplitInputs);
     setIncludeInSettlement(draft.includeInSettlement);
     setPaymentMethod(draft.paymentMethod);
+    setPaymentRows(draft.paymentRows ?? []);
     setExpenseCategory(draft.expenseCategory);
     setSelectedTripPlaceId(draft.selectedTripPlaceId);
     setReceiptDraft(draft.receiptDraft);
@@ -326,6 +331,7 @@ export function useQuickExpenseController() {
           context: { ...context, currency },
           mutationId: recovery.id,
           paymentMethod: request.paymentMethod,
+          paymentRows: restorePayments(request.payments, currency),
           expenseKind: request.expenseKind,
           originalReceiptId: request.receiptDraftId,
           receiptDraft: null,
@@ -460,6 +466,7 @@ export function useQuickExpenseController() {
 
   const selectPayer = (participantId: string) => {
     setPayerParticipantId(participantId);
+    setPaymentRows((rows) => rows.map((r, i) => (i === 0 ? { ...r, participantId, walletSource: undefined } : r)));
     setErrors((current) => ({ ...current, payer: undefined }));
     setFormMessage(null);
   };
@@ -612,7 +619,7 @@ export function useQuickExpenseController() {
     const common = {
       amountInput,
       currency: state.currency,
-      paymentMethod,
+      paymentMethod: paymentRows.length ? undefined : paymentMethod,
       expenseCategory,
       scheduleItemId: selectedItemId,
       tripPlaceId: selectedTripPlaceId,
@@ -630,6 +637,14 @@ export function useQuickExpenseController() {
       : buildCreateQuickExpenseRequest({ ...common, clientMutationId: fullDraft.mutationId });
     if (!validation.ok) {
       setErrors(validation.errors);
+      return;
+    }
+    let payments;
+    try {
+      payments = parsePayments(paymentRows, state.currency, validation.request.amountMinor);
+      if (payments && fullDraft.expenseKind === 'public_fund') throw new Error('fund');
+    } catch {
+      setFormMessage('개인 결제분의 합계가 지출 금액과 일치하는지 확인해 주세요.');
       return;
     }
     let savedCalculation;
@@ -656,6 +671,7 @@ export function useQuickExpenseController() {
         expectedFailedVersion: recoveryVersion.current,
         request: {
           ...validation.request,
+          ...(payments && { payments, requestId: fullDraft.mutationId }),
           ...(savedCalculation && { calculation: savedCalculation }),
           ...(fullDraft.expenseKind && { expenseKind: fullDraft.expenseKind }),
         },
@@ -763,6 +779,13 @@ export function useQuickExpenseController() {
     savedSummary,
     saving,
     selectCurrency,
+    paymentRows,
+    ownerUserId: scope?.ownerUserId,
+    allowMixed: originalFields.current.expenseKind !== 'public_fund',
+    changePaymentRows: (rows: PaymentDraft[]) => {
+      setPaymentRows(rows);
+      if (rows.length) setPayerParticipantId(rows[0].participantId);
+    },
     setPaymentMethod,
     selectTripPlace: (id: string | null) => {
       setSelectedTripPlaceId(id);

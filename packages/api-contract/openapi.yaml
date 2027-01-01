@@ -5551,6 +5551,18 @@ components:
         - shopping
         - sights
         - transport
+    ExpensePaymentPart:
+      type: object
+      additionalProperties: false
+      required: [participantId, paymentMethod, amountMinor]
+      properties:
+        participantId: {type: string}
+        displayName: {type: string, readOnly: true, description: Payer name for saved contributions.}
+        paymentMethod: {$ref: '#/components/schemas/PaymentMethod'}
+        amountMinor: {type: integer, format: int64, minimum: 1}
+        walletSource:
+          $ref: '#/components/schemas/WalletSource'
+          description: Only the authenticated payer's personal cash wallet can be linked in a mixed payment.
     WalletSource:
       type: string
       enum: [personal, fund]
@@ -7147,6 +7159,12 @@ components:
         - receipt
         - createdAt
       properties:
+        payments:
+          type: array
+          minItems: 2
+          maxItems: 64
+          items: {$ref: '#/components/schemas/ExpensePaymentPart'}
+          description: Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
         paymentMethod:
           $ref: '#/components/schemas/PaymentMethod'
         walletSource:
@@ -7474,6 +7492,12 @@ components:
         - tripPlaceId
         - splitPolicy
       properties:
+        payments:
+          type: array
+          minItems: 0
+          maxItems: 64
+          items: {$ref: '#/components/schemas/ExpensePaymentPart'}
+          description: Ordered personal contributions in the expense currency. The first participant matches the primary payer. Omission keeps existing contributions. An empty array restores a single payer and removes the linked part debits. For multiple payments the total must equal amountMinor.
         paymentMethod:
           $ref: '#/components/schemas/PaymentMethod'
         amountMinor:
@@ -7554,6 +7578,12 @@ components:
         - splitPolicy
         - memo
       properties:
+        payments:
+          type: array
+          minItems: 2
+          maxItems: 64
+          items: {$ref: '#/components/schemas/ExpensePaymentPart'}
+          description: Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
         paymentMethod:
           $ref: '#/components/schemas/PaymentMethod'
         walletSource:
@@ -7645,6 +7675,12 @@ components:
         - payerParticipantId
         - splitPolicy
       properties:
+        payments:
+          type: array
+          minItems: 2
+          maxItems: 64
+          items: {$ref: '#/components/schemas/ExpensePaymentPart'}
+          description: Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
         paymentMethod:
           $ref: '#/components/schemas/PaymentMethod'
         walletSource:
@@ -7746,6 +7782,12 @@ components:
         - receipt
         - createdAt
       properties:
+        payments:
+          type: array
+          minItems: 2
+          maxItems: 64
+          items: {$ref: '#/components/schemas/ExpensePaymentPart'}
+          description: Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
         paymentMethod:
           $ref: '#/components/schemas/PaymentMethod'
         walletSource:

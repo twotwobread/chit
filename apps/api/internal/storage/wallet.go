@@ -82,6 +82,15 @@ func checkWalletEdit(ctx context.Context, tx pgx.Tx, id, expense, payer string, 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
+	if err == nil && owner != trip.ExpenseActor(ctx) {
+		var mixed bool
+		if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM expense_payment_parts WHERE expense_id=$1)`, expense).Scan(&mixed); err != nil {
+			return err
+		}
+		if mixed {
+			return trip.ErrForbidden
+		}
+	}
 	if err != nil || source == nil {
 		return err
 	}

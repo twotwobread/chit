@@ -66,7 +66,7 @@ jobs:
       - name: Apply schema migrations
         run: go run github.com/pressly/goose/v3/cmd/goose@v3.24.1 -dir migrations postgres "$DATABASE_URL" up
       - name: Check permissions, concurrent closure and mutation barriers
-        run: go test ./internal/storage -run 'TestCreatorClosesOutingLedger|TestTripLedgerCloseSerializesWithExpenseWrite' -count=1 -v
+        run: go test ./internal/storage -run 'TestCreatorClosesOutingLedger|TestTripLedgerCloseSerializesWithExpenseWrite|TestMixedExpensePaymentsRoundTrip' -count=1 -v
 
   terraform:
     name: Terraform validation

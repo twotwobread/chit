@@ -2275,6 +2275,16 @@ SELECT
   e.id::text AS expense_id,
   e.currency,
   e.amount_minor AS expense_amount_minor,
+  COALESCE((
+    SELECT jsonb_agg(jsonb_build_object(
+      'ParticipantID', part.participant_snapshot_id,
+      'DisplayName', COALESCE(person.display_name, part.display_name),
+      'ParticipantLive', person.id IS NOT NULL,
+      'AmountMinor', part.amount_minor) ORDER BY part.part_order)::text
+    FROM expense_payment_parts part
+    LEFT JOIN trip_participants person ON person.id = part.participant_id
+    WHERE part.expense_id = e.id
+  ), '')::text AS payment_parts,
   COALESCE(payer.id::text, '')::text AS payer_participant_id,
   COALESCE(payer.display_name, e.payer_display_name, '여행자')::text AS payer_display_name,
   (payer.id IS NOT NULL)::boolean AS payer_participant_live,
@@ -2302,6 +2312,7 @@ type ListSettlementRowsByTripRow struct {
 	ExpenseID                   string
 	Currency                    string
 	ExpenseAmountMinor          int64
+	PaymentParts                string
 	PayerParticipantID          string
 	PayerDisplayName            string
 	PayerParticipantLive        bool
@@ -2325,6 +2336,7 @@ func (q *Queries) ListSettlementRowsByTrip(ctx context.Context, tripID pgtype.UU
 			&i.ExpenseID,
 			&i.Currency,
 			&i.ExpenseAmountMinor,
+			&i.PaymentParts,
 			&i.PayerParticipantID,
 			&i.PayerDisplayName,
 			&i.PayerParticipantLive,
@@ -2350,6 +2362,16 @@ SELECT
   e.id::text AS expense_id,
   e.currency,
   e.amount_minor AS expense_amount_minor,
+  COALESCE((
+    SELECT jsonb_agg(jsonb_build_object(
+      'ParticipantID', part.participant_snapshot_id,
+      'DisplayName', COALESCE(person.display_name, part.display_name),
+      'ParticipantLive', person.id IS NOT NULL,
+      'AmountMinor', part.amount_minor) ORDER BY part.part_order)::text
+    FROM expense_payment_parts part
+    LEFT JOIN trip_participants person ON person.id = part.participant_id
+    WHERE part.expense_id = e.id
+  ), '')::text AS payment_parts,
   COALESCE(payer.id::text, '')::text AS payer_participant_id,
   COALESCE(payer.display_name, e.payer_display_name, '여행자')::text AS payer_display_name,
   (payer.id IS NOT NULL)::boolean AS payer_participant_live,
@@ -2378,6 +2400,7 @@ type ListSettlementRowsByTripsRow struct {
 	ExpenseID                   string
 	Currency                    string
 	ExpenseAmountMinor          int64
+	PaymentParts                string
 	PayerParticipantID          string
 	PayerDisplayName            string
 	PayerParticipantLive        bool
@@ -2402,6 +2425,7 @@ func (q *Queries) ListSettlementRowsByTrips(ctx context.Context, tripIds []pgtyp
 			&i.ExpenseID,
 			&i.Currency,
 			&i.ExpenseAmountMinor,
+			&i.PaymentParts,
 			&i.PayerParticipantID,
 			&i.PayerDisplayName,
 			&i.PayerParticipantLive,
@@ -2876,17 +2900,17 @@ SET
   amount_minor = $8,
   currency = COALESCE($9, currency),
   expense_category = COALESCE($10, expense_category),
-  payment_method = COALESCE($11, payment_method),
-  expense_kind = COALESCE($12, expense_kind),
-  split_policy = $13,
-  payer_participant_id = $14::uuid,
-  payer_display_name = $15,
-  memo = $16,
-  include_in_settlement = COALESCE($17, include_in_settlement),
+  payment_method = CASE WHEN $11::boolean THEN NULL ELSE COALESCE($12::text, payment_method) END,
+  expense_kind = COALESCE($13, expense_kind),
+  split_policy = $14,
+  payer_participant_id = $15::uuid,
+  payer_display_name = $16,
+  memo = $17,
+  include_in_settlement = COALESCE($18, include_in_settlement),
   updated_at = now()
-WHERE trip_id = $18::uuid
-  AND trip_day_id = $19::uuid
-  AND id = $20::uuid
+WHERE trip_id = $19::uuid
+  AND trip_day_id = $20::uuid
+  AND id = $21::uuid
   AND anchor_type IN ('trip_day', 'schedule_item')
 RETURNING
   id::text,
@@ -2930,6 +2954,7 @@ type UpdateExpenseParams struct {
 	AmountMinor         int64
 	Currency            pgtype.Text
 	ExpenseCategory     pgtype.Text
+	MixedPayment        bool
 	PaymentMethod       pgtype.Text
 	ExpenseKind         pgtype.Text
 	SplitPolicy         string
@@ -2985,6 +3010,7 @@ func (q *Queries) UpdateExpense(ctx context.Context, arg UpdateExpenseParams) (U
 		arg.AmountMinor,
 		arg.Currency,
 		arg.ExpenseCategory,
+		arg.MixedPayment,
 		arg.PaymentMethod,
 		arg.ExpenseKind,
 		arg.SplitPolicy,
@@ -3041,16 +3067,16 @@ SET
   amount_minor = $6,
   currency = COALESCE($7, currency),
   expense_category = COALESCE($8, expense_category),
-  payment_method = COALESCE($9, payment_method),
-  expense_kind = COALESCE($10, expense_kind),
-  split_policy = $11,
-  payer_participant_id = $12::uuid,
-  payer_display_name = $13,
-  memo = $14,
-  include_in_settlement = COALESCE($15, include_in_settlement),
+  payment_method = CASE WHEN $9::boolean THEN NULL ELSE COALESCE($10::text, payment_method) END,
+  expense_kind = COALESCE($11, expense_kind),
+  split_policy = $12,
+  payer_participant_id = $13::uuid,
+  payer_display_name = $14,
+  memo = $15,
+  include_in_settlement = COALESCE($16, include_in_settlement),
   updated_at = now()
-WHERE trip_id = $16::uuid
-  AND id = $17::uuid
+WHERE trip_id = $17::uuid
+  AND id = $18::uuid
   AND anchor_type = 'trip'
   AND trip_day_id IS NULL
   AND schedule_item_id IS NULL
@@ -3094,6 +3120,7 @@ type UpdateTripExpenseParams struct {
 	AmountMinor         int64
 	Currency            pgtype.Text
 	ExpenseCategory     pgtype.Text
+	MixedPayment        bool
 	PaymentMethod       pgtype.Text
 	ExpenseKind         pgtype.Text
 	SplitPolicy         string
@@ -3146,6 +3173,7 @@ func (q *Queries) UpdateTripExpense(ctx context.Context, arg UpdateTripExpensePa
 		arg.AmountMinor,
 		arg.Currency,
 		arg.ExpenseCategory,
+		arg.MixedPayment,
 		arg.PaymentMethod,
 		arg.ExpenseKind,
 		arg.SplitPolicy,

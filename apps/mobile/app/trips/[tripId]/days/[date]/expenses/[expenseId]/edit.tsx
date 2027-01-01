@@ -1,3 +1,4 @@
+import { ExpensePaymentParts } from '../../../../../../../lib/trip-ui/ExpensePaymentParts';
 import { useCallback, useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
@@ -44,6 +45,10 @@ function ExpenseEditor() {
     confirmDelete,
     deleting,
     errors,
+    paymentRows,
+    changePaymentRows,
+    ownerUserId,
+    payerParticipantId,
     paymentMethod,
     setPaymentMethod,
     expenseCategory,
@@ -216,6 +221,24 @@ function ExpenseEditor() {
             amountInput={amountInput}
             deleting={deleting}
             errors={errors}
+            mixedPayments={paymentRows.length > 0}
+            paymentParts={
+              paymentRows.length > 0 ||
+              (state.expense.canEditCalculation &&
+                !state.expense.walletSource &&
+                state.expense.expenseKind !== 'public_fund') ? (
+                <ExpensePaymentParts
+                  rows={paymentRows}
+                  onChange={changePaymentRows}
+                  primary={payerParticipantId}
+                  ownerUserId={ownerUserId}
+                  singleMethod={paymentMethod}
+                  disabled={saving || deleting || !state.expense.canEditCalculation}
+                  participants={state.participants}
+                  persisted={!!state.expense.payments?.length}
+                />
+              ) : null
+            }
             paymentMethod={paymentMethod}
             onPaymentMethodChange={setPaymentMethod}
             walletLinked={!!state.expense.walletSource}

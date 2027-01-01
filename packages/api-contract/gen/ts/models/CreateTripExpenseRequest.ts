@@ -5,12 +5,17 @@
 import type { ExpenseCalculationInput } from './ExpenseCalculationInput';
 import type { ExpenseCategory } from './ExpenseCategory';
 import type { ExpenseKind } from './ExpenseKind';
+import type { ExpensePaymentPart } from './ExpensePaymentPart';
 import type { ExpenseSplitPolicy } from './ExpenseSplitPolicy';
 import type { ManualExpenseSplitInput } from './ManualExpenseSplitInput';
 import type { PaymentMethod } from './PaymentMethod';
 import type { SupportedCurrency } from './SupportedCurrency';
 import type { WalletSource } from './WalletSource';
 export type CreateTripExpenseRequest = {
+    /**
+     * Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
+     */
+    payments?: Array<ExpensePaymentPart>;
     paymentMethod?: PaymentMethod;
     walletSource?: WalletSource;
     /**

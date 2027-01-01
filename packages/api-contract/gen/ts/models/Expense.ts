@@ -7,6 +7,7 @@ import type { ExpenseCalculation } from './ExpenseCalculation';
 import type { ExpenseCategory } from './ExpenseCategory';
 import type { ExpenseKind } from './ExpenseKind';
 import type { ExpenseParticipantDisplay } from './ExpenseParticipantDisplay';
+import type { ExpensePaymentPart } from './ExpensePaymentPart';
 import type { ExpensePlaceDisplay } from './ExpensePlaceDisplay';
 import type { ExpenseReceiptSummary } from './ExpenseReceiptSummary';
 import type { ExpenseSplit } from './ExpenseSplit';
@@ -15,6 +16,10 @@ import type { PaymentMethod } from './PaymentMethod';
 import type { SupportedCurrency } from './SupportedCurrency';
 import type { WalletSource } from './WalletSource';
 export type Expense = {
+    /**
+     * Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
+     */
+    payments?: Array<ExpensePaymentPart>;
     paymentMethod?: PaymentMethod;
     walletSource?: WalletSource;
     id: string;

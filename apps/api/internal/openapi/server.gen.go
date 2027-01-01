@@ -611,6 +611,9 @@ type CreateQuickExpenseRequest struct {
 	PayerParticipantId string         `json:"payerParticipantId"`
 	PaymentMethod      *PaymentMethod `json:"paymentMethod,omitempty"`
 
+	// Payments Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
+	Payments *[]ExpensePaymentPart `json:"payments,omitempty"`
+
 	// ReceiptDraftId Optional reviewed receipt draft to promote as the saved expense receipt. Must belong to the same trip and authenticated user.
 	ReceiptDraftId *string `json:"receiptDraftId"`
 
@@ -668,6 +671,9 @@ type CreateTripExpenseRequest struct {
 	ParticipantIds     *[]string      `json:"participantIds,omitempty"`
 	PayerParticipantId string         `json:"payerParticipantId"`
 	PaymentMethod      *PaymentMethod `json:"paymentMethod,omitempty"`
+
+	// Payments Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
+	Payments *[]ExpensePaymentPart `json:"payments,omitempty"`
 
 	// ReceiptDraftId Optional reviewed receipt draft to promote as the saved expense receipt. Must belong to the same trip and authenticated user.
 	ReceiptDraftId *string `json:"receiptDraftId"`
@@ -772,9 +778,12 @@ type DayExpenseListItem struct {
 	IncludeInSettlement bool                      `json:"includeInSettlement"`
 	Payer               ExpenseParticipantDisplay `json:"payer"`
 	PaymentMethod       *PaymentMethod            `json:"paymentMethod,omitempty"`
-	Place               *ExpensePlaceDisplay      `json:"place"`
-	Receipt             ExpenseReceiptSummary     `json:"receipt"`
-	ScheduleItemId      *string                   `json:"scheduleItemId"`
+
+	// Payments Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
+	Payments       *[]ExpensePaymentPart `json:"payments,omitempty"`
+	Place          *ExpensePlaceDisplay  `json:"place"`
+	Receipt        ExpenseReceiptSummary `json:"receipt"`
+	ScheduleItemId *string               `json:"scheduleItemId"`
 
 	// SplitPolicy Persisted split policy for current quick expenses.
 	SplitPolicy  ExpenseSplitPolicy        `json:"splitPolicy"`
@@ -920,8 +929,11 @@ type Expense struct {
 	Memo                *string                   `json:"memo"`
 	Payer               ExpenseParticipantDisplay `json:"payer"`
 	PaymentMethod       *PaymentMethod            `json:"paymentMethod,omitempty"`
-	Place               *ExpensePlaceDisplay      `json:"place"`
-	Receipt             ExpenseReceiptSummary     `json:"receipt"`
+
+	// Payments Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
+	Payments *[]ExpensePaymentPart `json:"payments,omitempty"`
+	Place    *ExpensePlaceDisplay  `json:"place"`
+	Receipt  ExpenseReceiptSummary `json:"receipt"`
 
 	// ScheduleItemId Source schedule item. Present for schedule-item expenses; may become null if later detached to trip-level.
 	ScheduleItemId *string `json:"scheduleItemId"`
@@ -962,6 +974,17 @@ type ExpenseParticipantDisplay struct {
 
 	// Source Display value source for diagnostics and tests. Do not render this as user-visible copy.
 	Source ExpenseDisplaySource `json:"source"`
+}
+
+// ExpensePaymentPart defines model for ExpensePaymentPart.
+type ExpensePaymentPart struct {
+	AmountMinor int64 `json:"amountMinor"`
+
+	// DisplayName Payer name for saved contributions.
+	DisplayName   *string       `json:"displayName,omitempty"`
+	ParticipantId string        `json:"participantId"`
+	PaymentMethod PaymentMethod `json:"paymentMethod"`
+	WalletSource  *WalletSource `json:"walletSource,omitempty"`
 }
 
 // ExpensePlaceDisplay defines model for ExpensePlaceDisplay.
@@ -2062,6 +2085,9 @@ type UpdateExpenseRequest struct {
 	// PayerParticipantId Required current trip participant who paid the expense.
 	PayerParticipantId string         `json:"payerParticipantId"`
 	PaymentMethod      *PaymentMethod `json:"paymentMethod,omitempty"`
+
+	// Payments Ordered personal contributions in the expense currency. The first participant matches the primary payer. Omission keeps existing contributions. An empty array restores a single payer and removes the linked part debits. For multiple payments the total must equal amountMinor.
+	Payments *[]ExpensePaymentPart `json:"payments,omitempty"`
 
 	// ScheduleItemId Same-day schedule item to link, or null to use tripPlaceId or clear the schedule link. When present, its place is authoritative.
 	ScheduleItemId *string `json:"scheduleItemId"`
