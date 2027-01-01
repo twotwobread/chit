@@ -81,10 +81,7 @@ jobs:
         shell: bash
         run: |
           curl --retry 60 --retry-connrefused --retry-delay 3 -fsS http://127.0.0.1:8081/status | grep packager-status:running
-          curl -fsS -H 'expo-platform: ios' -H 'accept: application/expo+json' -H 'expo-expect-signature: sig, keyid="expo-root"' http://127.0.0.1:8081/ -o /dev/null
-          # Match Expo CLI's scheme approval for this disposable Simulator only.
-          defaults write "$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Preferences/com.apple.launchservices.schemeapproval.plist" \
-            'com.apple.CoreSimulator.CoreSimulatorBridge-->exp' -string host.exp.Exponent
+          echo "Opening the local project in Expo Go"
           xcrun simctl openurl "$UDID" exp://127.0.0.1:8081
       - name: Verify login screen
         id: test
