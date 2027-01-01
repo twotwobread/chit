@@ -35,7 +35,11 @@ func (s *Store) WalletBalances(ctx context.Context, user, id string) ([]trip.Wal
 	}
 	out := make([]trip.WalletBalance, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, trip.WalletBalance{FundDepositMinor: r.FundDepositMinor, FundTransferMinor: r.FundTransferMinor, FundAdjustmentMinor: r.FundAdjustmentMinor, Currency: r.Currency, PersonalMinor: r.PersonalMinor, FundMinor: r.FundMinor})
+		var entries []trip.FundEntry
+		if err := json.Unmarshal(r.FundEntries, &entries); err != nil {
+			return nil, err
+		}
+		out = append(out, trip.WalletBalance{FundEntries: entries, FundDepositMinor: r.FundDepositMinor, FundTransferMinor: r.FundTransferMinor, FundAdjustmentMinor: r.FundAdjustmentMinor, Currency: r.Currency, PersonalMinor: r.PersonalMinor, FundMinor: r.FundMinor})
 	}
 	return out, tx.Commit(ctx)
 }

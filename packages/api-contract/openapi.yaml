@@ -5701,12 +5701,20 @@ components:
     PaymentMethod:
       type: string
       enum: [cash, card, pay]
+    FundEntry:
+      type: object
+      required: [kind, amountMinor, recordedAt]
+      properties:
+        kind: {type: string, enum: [deposit, transfer, adjust]}
+        amountMinor: {type: integer, format: int64}
+        recordedAt: {type: string, format: date-time, nullable: true}
     WalletBalance:
       type: object
       required: [currency, personalMinor, fundMinor]
       properties:
         currency: {$ref: '#/components/schemas/SupportedCurrency'}
         personalMinor: {type: integer, format: int64}
+        fundEntries: {type: array, items: {$ref: '#/components/schemas/FundEntry'}}
         fundDepositMinor: {type: integer, format: int64}
         fundTransferMinor: {type: integer, format: int64}
         fundAdjustmentMinor: {type: integer, format: int64}

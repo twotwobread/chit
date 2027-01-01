@@ -3,6 +3,7 @@ package trip
 import (
 	"context"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -14,13 +15,19 @@ type WalletTransaction struct {
 	AmountMinor  int64
 }
 
+type FundEntry struct {
+	Kind        string     `json:"kind"`
+	AmountMinor int64      `json:"amountMinor"`
+	RecordedAt  *time.Time `json:"recordedAt"`
+}
 type WalletBalance struct {
-	FundAdjustmentMinor int64  `json:"fundAdjustmentMinor"`
-	FundTransferMinor   int64  `json:"fundTransferMinor"`
-	FundDepositMinor    int64  `json:"fundDepositMinor"`
-	Currency            string `json:"currency"`
-	PersonalMinor       int64  `json:"personalMinor"`
-	FundMinor           int64  `json:"fundMinor"`
+	FundEntries         []FundEntry `json:"fundEntries"`
+	FundAdjustmentMinor int64       `json:"fundAdjustmentMinor"`
+	FundTransferMinor   int64       `json:"fundTransferMinor"`
+	FundDepositMinor    int64       `json:"fundDepositMinor"`
+	Currency            string      `json:"currency"`
+	PersonalMinor       int64       `json:"personalMinor"`
+	FundMinor           int64       `json:"fundMinor"`
 }
 
 type walletRepository interface {
