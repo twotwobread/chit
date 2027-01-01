@@ -14,10 +14,32 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/twotwobread/i-um/apps/api/internal/auth"
+	"github.com/twotwobread/i-um/apps/api/internal/db"
 	"github.com/twotwobread/i-um/apps/api/internal/server"
 	"github.com/twotwobread/i-um/apps/api/internal/trip"
 )
+
+// Pause the dedicated reader after it has read its rows but before PostgreSQL commits.
+type pauseSubmissionCommit struct {
+	ready   chan struct{}
+	release chan struct{}
+}
+
+func (p pauseSubmissionCommit) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	if data.SQL == "commit" {
+		close(p.ready)
+		select {
+		case <-p.release:
+		case <-ctx.Done():
+		}
+	}
+	return ctx
+}
+
+func (pauseSubmissionCommit) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
 func TestPrivateExpenseSubmissionReview(t *testing.T) {
 	url := os.Getenv("DATABASE_URL")
@@ -107,6 +129,53 @@ func TestPrivateExpenseSubmissionReview(t *testing.T) {
 	if err := send(in); err != nil {
 		t.Fatal(err)
 	}
+	t.Run("overlapping submission reads", func(t *testing.T) {
+		pause := pauseSubmissionCommit{make(chan struct{}), make(chan struct{})}
+		config := s.pool.Config()
+		config.ConnConfig.Tracer = pause
+		pool, err := pgxpool.NewWithConfig(ctx, config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer pool.Close()
+		reader := &Store{pool: pool, queries: db.New(pool)}
+		done := make(chan error, 1)
+		go func() {
+			_, err := reader.ExpenseSubmissions(ctx, trip.SubmissionAction{TripID: tid, ExpenseID: eid, User: b})
+			done <- err
+		}()
+		select {
+		case <-pause.ready:
+		case err := <-done:
+			t.Fatalf("first read exited before commit: %v", err)
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+		defer func() {
+			close(pause.release)
+			if err := <-done; err != nil {
+				t.Errorf("first read commit: %v", err)
+			}
+		}()
+		for _, id := range []string{"", in.ID} {
+			readCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			r, err := svc.ExpenseSubmissions(readCtx, trip.SubmissionAction{TripID: tid, ExpenseID: eid, User: a, ID: id})
+			cancel()
+			if err != nil {
+				t.Fatalf("second read while first commit is pending (id=%q): %v", id, err)
+			}
+			if id == "" {
+				if r.List.Version != in.Version || len(r.List.Submissions) != 1 || r.List.Submissions[0].ID != in.ID {
+					t.Fatal("unexpected concurrent list", r.List)
+				}
+			} else if !bytes.Equal(r.Evidence, in.Evidence) {
+				t.Fatal("unexpected concurrent evidence")
+			}
+		}
+	})
+	if _, err := run(uuid.NewString(), "", nil, false); !errors.Is(err, trip.ErrNotFound) {
+		t.Fatalf("nonmember list: %v", err)
+	}
 	if len(list(c).Submissions) != 0 || len(list(b).Submissions) != 1 {
 		t.Fatal("visibility or duplicate")
 	}
@@ -134,8 +203,19 @@ func TestPrivateExpenseSubmissionReview(t *testing.T) {
 		t.Fatalf("identical pending reply duplicated: %v", err)
 	}
 	next.Reason = "수량을 다시 확인했어요"
-	if err := send(next); err != nil {
-		t.Fatal(err)
+	// Two edits based on the same previous proposal must produce one successor.
+	other := next
+	other.ID = uuid.NewString()
+	other.Reason = "한 번 더 확인했어요"
+	submitted := make(chan error, 1)
+	go func() { submitted <- send(other) }()
+	firstErr, otherErr := send(next), <-submitted
+	switch {
+	case firstErr == nil && errors.Is(otherErr, trip.ErrConflict):
+	case otherErr == nil && errors.Is(firstErr, trip.ErrConflict):
+		next = other
+	default:
+		t.Fatalf("concurrent replacements: %v, %v", firstErr, otherErr)
 	}
 	save := func(user, reply, burden string) error {
 		_, err := svc.UpdateTripExpense(ctx, user, tid, eid, trip.UpdateExpenseInput{ApproveSubmissionID: &reply, AmountMinor: 12000, Title: stringPtr("차"), PayerParticipantID: pa, SplitPolicy: "manual", ManualSplits: []trip.ManualExpenseSplitInput{{ParticipantID: burden, AmountMinor: 12000}}})
