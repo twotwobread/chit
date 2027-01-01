@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Image, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {
   TripsService,
@@ -15,6 +15,7 @@ import { isApiStatus } from '../auth/errors';
 import { Card, InlineAction, SecondaryButton, TextInputField, theme } from '../design';
 import { buildSubmissionApproval, previewSubmission } from '../trips/submission-preview';
 import { formatMoney } from '../trips/currencies';
+import { replyReloadNotice } from '../trips/reply-reload-notice';
 import { walletRequestId } from '../trips/wallet-ledger';
 
 const labels = { pending: '검토 대기', approved: '승인 완료', rejected: '거절', superseded: '새 답장으로 교체' };
@@ -28,7 +29,21 @@ type Props = {
   reload: () => Promise<void>;
   disabled: boolean;
 };
-export function ExpenseSubmissions({
+function useReplyDraft() {
+  const [reason, setReason] = useState('');
+  const [items, setItems] = useState('');
+  const [photo, setPhoto] = useState<string>();
+  const [conflictAmount, setConflictAmount] = useState<Pick<Expense, 'amountMinor' | 'currency'>>();
+  return { reason, setReason, items, setItems, photo, setPhoto, conflictAmount, setConflictAmount };
+}
+
+export function ExpenseSubmissions({ content }: { content?: Props }) {
+  const draft = useReplyDraft();
+  return content ? <SubmissionPanel {...content} draft={draft} /> : null;
+}
+
+function SubmissionPanel({
+  draft,
   expense,
   list,
   participants,
@@ -37,17 +52,24 @@ export function ExpenseSubmissions({
   onApprove,
   reload,
   disabled,
-}: Props) {
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState('');
-  const [items, setItems] = useState('');
-  const [photo, setPhoto] = useState<string>();
+}: Props & { draft: ReturnType<typeof useReplyDraft> }) {
+  const { reason, setReason, items, setItems, photo, setPhoto } = draft;
+  const [open, setOpen] = useState(Boolean(reason || items || photo));
+  const [needsReload, setNeedsReload] = useState(false);
   const [viewing, setViewing] = useState<{ id: string; data: string }>();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef<ExpenseSubmissionInput | undefined>(undefined);
   const writing = useRef(false);
   const owner = expense.canEditCalculation;
+  const notice =
+    open && list && !owner && !needsReload && draft.conflictAmount
+      ? replyReloadNotice(draft.conflictAmount, expense)
+      : undefined;
+  useEffect(() => {
+    if (notice) AccessibilityInfo.announceForAccessibility(notice);
+  }, [notice]);
+
   async function act(fn: () => Promise<void>) {
     if (writing.current || disabled) return;
     writing.current = true;
@@ -79,7 +101,7 @@ export function ExpenseSubmissions({
     pending.current = undefined;
   }
   async function submit() {
-    if (!list) return;
+    if (!list || needsReload) return;
     if (!pending.current) {
       const rows = items.trim()
         ? items
@@ -104,7 +126,21 @@ export function ExpenseSubmissions({
       };
     }
     const body = pending.current;
-    await runAuthenticatedRequest(() => TripsService.submitExpenseReply(expense.tripId, expense.id, body));
+    try {
+      await runAuthenticatedRequest(() => TripsService.submitExpenseReply(expense.tripId, expense.id, body));
+    } catch (error) {
+      if (isApiStatus(error, 409)) {
+        pending.current = undefined;
+        setNeedsReload(true);
+        draft.setConflictAmount({ amountMinor: expense.amountMinor, currency: expense.currency });
+      }
+      throw error;
+    }
+    pending.current = undefined;
+    draft.setConflictAmount(undefined);
+    setReason('');
+    setItems('');
+    setPhoto(undefined);
     await reload();
   }
   const locked = disabled || busy;
@@ -122,6 +158,9 @@ export function ExpenseSubmissions({
           {!list && <Text>답장을 불러오지 못했어요.</Text>}
           {list && !owner && (
             <>
+              <Text>
+                {expense.displayTitle} · {formatMoney(expense.amountMinor, expense.currency)}
+              </Text>
               <Text>지출 작성자만 검토해요. 승인 전에는 부담액이 그대로예요.</Text>
               <TextInputField
                 label="내 품목과 수량"
@@ -168,7 +207,8 @@ export function ExpenseSubmissions({
                   }}
                 />
               )}
-              <SecondaryButton label="답장 제출" disabled={locked} onPress={() => void act(submit)} />
+              {notice && <Text>{notice}</Text>}
+              <SecondaryButton label="답장 제출" disabled={locked || needsReload} onPress={() => void act(submit)} />
             </>
           )}
           {owner && list?.submissions.length === 0 && <Text>아직 제출된 답장이 없어요.</Text>}

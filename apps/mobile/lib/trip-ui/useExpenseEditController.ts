@@ -500,6 +500,7 @@ export function useExpenseEditController() {
     }
   }
   return {
+    expenseId,
     replyList,
     review,
     loadReply,
