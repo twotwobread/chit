@@ -23,7 +23,7 @@
 
 - 공식 브랜드명: `chit.` 또는 문맥상 `칫 Chit`.
 - 앱 내 짧은 표기: `chit.` wordmark 또는 `칫`.
-- 앱 아이콘과 시작 화면에는 두 줄 심볼을, 홈·로그인·마이페이지에는 가로형 워드마크를 쓴다.
+- 앱 아이콘과 시작 화면에는 두 줄 심볼을, 홈·로그인에는 가로형 워드마크를 쓴다.
 - Receipt, ticket, stamp 모티프는 completion/share/report/invite/memory 같은 시그니처 순간에만 제한적으로 사용한다.
 
 ## Visual priorities
@@ -91,7 +91,7 @@
 |---|---|---|
 | 앱 아이콘 | Ledger Ink 바탕 위에 Receipt Cream으로 `ch`와 `it.`을 두 줄로 쓴다. 두 줄의 좌우 끝을 맞추고 모서리 마스크는 OS에 맡긴다. | `assets/brand/chit-app-icon.svg` |
 | 시작 화면 | Receipt Cream 배경에 잉크색 두 줄 심볼을 중앙에 놓는다. 별도의 문구나 대기 시간을 추가하지 않는다. | `assets/brand/logo-mark.svg`, `assets/brand/splash.png` |
-| 홈·로그인·마이페이지 | 밝은 화면에서 가로형 `BrandStamp`를 쓴다. 너비는 작은 상태 안내 54, 홈·마이페이지 70, 로그인 92다. | `lib/design/components/brand.tsx`, `assets/brand/logo-wordmark.svg` |
+| 홈·로그인 | 밝은 화면에서 가로형 `BrandStamp`를 쓴다. 너비는 작은 상태 안내 54, 홈 70, 로그인 92다. | `lib/design/components/brand.tsx`, `assets/brand/logo-wordmark.svg` |
 | 어두운 배경 | 크림색 글자와 코랄색 두 점을 유지한다. | `assets/brand/logo-wordmark-dark.svg` |
 
 **로고 사용 기준**
