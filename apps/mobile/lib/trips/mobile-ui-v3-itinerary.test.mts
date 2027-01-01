@@ -119,12 +119,12 @@ describe('v3 itinerary surfaces', () => {
   it('shows the day heading with trip info link and no count or reorder button', () => {
     assert.match(tab, /formatKoreanDateLabel\(state\.selectedDay\.date\)/);
     assert.match(tab, /여행 정보 ›/);
-    assert.match(tab, /찜한 장소 보기/);
+    assert.match(tab, /가고 싶은 곳 보기/);
     assert.doesNotMatch(content, /장소 \{timelineItems\.length\}곳/);
     assert.doesNotMatch(content, /label=\{reorderAction\.label\}/);
     assert.match(content, /isToday \? '오늘의 일정'/);
     assert.match(tab, /<ItineraryDayHeader/);
-    assert.match(tab, /<V3Button[\s\S]*icon=\{<Heart[\s\S]*label="찜한 장소 보기"[\s\S]*tone="plain"/);
+    assert.match(tab, /<V3Button[\s\S]*icon=\{<Heart[\s\S]*label="가고 싶은 곳 보기"[\s\S]*tone="plain"/);
   });
 
   it('matches mock 01 layout: dark day tag, 18dp gutters, dashed path, single lodging/travel card', () => {

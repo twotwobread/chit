@@ -78,7 +78,7 @@ export function tripPlaceBookmarkToGoogleSearchRow(bookmark: TripPlaceBookmark):
     typeHint: selectedPlace.typeHint,
     latitude: routablePlace.latitude,
     longitude: routablePlace.longitude,
-    metadataLabels: [selectedPlace.typeHint, '찜한 장소'],
+    metadataLabels: [selectedPlace.typeHint, '가고 싶은 곳'],
   };
 }
 

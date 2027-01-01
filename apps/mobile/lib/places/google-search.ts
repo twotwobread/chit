@@ -360,8 +360,8 @@ export function buildGooglePlaceSearchSheetTabs(
   return [
     {
       id: 'bookmarks',
-      label: '찜한 장소',
-      accessibilityLabel: `찜한 장소 탭 ${selectedTab === 'bookmarks' ? '선택됨' : '선택'}`,
+      label: '가고 싶은 곳',
+      accessibilityLabel: `가고 싶은 곳 탭 ${selectedTab === 'bookmarks' ? '선택됨' : '선택'}`,
       selected: selectedTab === 'bookmarks',
     },
     {
@@ -392,7 +392,7 @@ export function resolveGooglePlaceSearchSheetTab(
 export function buildGooglePlaceSearchSheetBookmarkListState(
   bookmarkResults: GooglePlaceSearchRowViewModel[],
 ): GooglePlaceSearchBookmarkListState {
-  return buildGooglePlaceSearchCandidateListState(bookmarkResults, '찜한 장소');
+  return buildGooglePlaceSearchCandidateListState(bookmarkResults, '가고 싶은 곳');
 }
 
 export function buildGooglePlaceSearchSheetLodgingListState(
@@ -537,7 +537,7 @@ export function buildGooglePlaceSearchResultActionView({
   const isAlreadyBookmarked = mode === 'bookmark' && !canBookmarkGooglePlaceSearchResult(result, bookmarkResults);
   const isSelectedForBatch = mode === 'scheduleAdd' && selectedBatchPlaceIds.includes(result.id);
   const label = isAlreadyBookmarked
-    ? '이미 찜한 장소입니다.'
+    ? '이미 저장한 곳이에요.'
     : isSelectedForBatch
       ? '선택됨'
       : mode === 'scheduleSelect'

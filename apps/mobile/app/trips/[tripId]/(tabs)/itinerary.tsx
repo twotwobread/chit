@@ -140,9 +140,9 @@ export default function TripItineraryTabScreen() {
         footerContent={
           tripId ? (
             <V3Button
-              accessibilityLabel="찜한 장소 보기"
+              accessibilityLabel="가고 싶은 곳 보기"
               icon={<Heart color={v3ButtonColor('plain')} size={19} strokeWidth={2.2} />}
-              label="찜한 장소 보기"
+              label="가고 싶은 곳 보기"
               onPress={() => router.push(`/trips/${tripId}/bookmarks`)}
               style={styles.bookmarks}
               tone="plain"

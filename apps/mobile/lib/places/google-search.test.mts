@@ -106,8 +106,8 @@ describe('google place search helpers', () => {
     assert.deepEqual(buildGooglePlaceSearchSheetTabs('bookmarks'), [
       {
         id: 'bookmarks',
-        label: '찜한 장소',
-        accessibilityLabel: '찜한 장소 탭 선택됨',
+        label: '가고 싶은 곳',
+        accessibilityLabel: '가고 싶은 곳 탭 선택됨',
         selected: true,
       },
       {
@@ -135,7 +135,7 @@ describe('google place search helpers', () => {
 
     assert.deepEqual(buildGooglePlaceSearchSheetBookmarkListState([]), {
       status: 'empty',
-      title: '찜한 장소',
+      title: '가고 싶은 곳',
       helper: null,
       results: [],
     });
@@ -147,7 +147,7 @@ describe('google place search helpers', () => {
     });
     assert.deepEqual(buildGooglePlaceSearchSheetBookmarkListState([bookmarkResult]), {
       status: 'results',
-      title: '찜한 장소',
+      title: '가고 싶은 곳',
       helper: null,
       results: [bookmarkResult],
     });
@@ -422,7 +422,7 @@ describe('google place search helpers', () => {
         mode: 'bookmark',
         result,
       }).primaryAction,
-      { disabled: true, isLoading: false, label: '이미 찜한 장소입니다.', loadingLabel: '저장 중...' },
+      { disabled: true, isLoading: false, label: '이미 저장한 곳이에요.', loadingLabel: '저장 중...' },
     );
 
     assert.equal(canBookmarkGooglePlaceSearchResult(result, []), true);

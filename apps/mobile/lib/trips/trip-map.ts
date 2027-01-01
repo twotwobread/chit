@@ -94,8 +94,8 @@ export type TripMapBookmarkRefreshFailure = {
   layer: TripMapBookmarkLayerViewModel;
 };
 
-const tripMapBookmarkRefreshFailureMessage = '찜한 장소를 새로고침하지 못했어요. 이전 목록을 유지했어요.';
-const tripMapBookmarkInitialFailureMessage = '찜한 장소를 불러오지 못했어요. 잠시 후 다시 시도해주세요.';
+const tripMapBookmarkRefreshFailureMessage = '가고 싶은 곳을 새로고침하지 못했어요. 이전 목록을 유지했어요.';
+const tripMapBookmarkInitialFailureMessage = '가고 싶은 곳을 불러오지 못했어요. 잠시 후 다시 시도해주세요.';
 
 export function buildTripMapBookmarkLayerViewModel(
   allBookmarkResults: GooglePlaceSearchRowViewModel[],

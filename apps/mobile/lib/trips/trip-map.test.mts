@@ -273,7 +273,7 @@ test('keeps stale bookmark data and feedback when bookmark refresh fails', () =>
   assert.deepEqual(fallback.layer.bookmarkMarkerResults, [bookmarkResult]);
   assert.deepEqual(fallback.feedback, {
     kind: 'error',
-    message: '찜한 장소를 새로고침하지 못했어요. 이전 목록을 유지했어요.',
+    message: '가고 싶은 곳을 새로고침하지 못했어요. 이전 목록을 유지했어요.',
   });
 });
 

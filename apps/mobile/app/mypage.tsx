@@ -18,6 +18,7 @@ import {
 } from '../lib/trip-ui/SecondaryScreenRows';
 import { styles } from '../lib/trip-ui/MyPageStyles';
 import { useMyPageController } from '../lib/trip-ui/useMyPageController';
+import { WishlistNotes } from '../lib/trip-ui/WishlistNotes';
 
 export default function MyPageScreen() {
   const insets = useSafeAreaInsets();
@@ -65,6 +66,7 @@ export default function MyPageScreen() {
                 />
               </V3Card>
               <MyTripsSection state={tripState} onRetry={loadTrips} />
+              <WishlistNotes mode="manage" />
               <V3SectionHeader title="설정" />
               <V3Card>
                 <V3ListRow
