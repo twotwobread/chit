@@ -1,3 +1,4 @@
+import { WonCost } from './WonCost';
 import { PaymentMethodPicker } from './PaymentMethodPicker';
 import { usesTripExpenseEndpoint } from '../trips/expense-place';
 import { ExpenseCurrencyPickerSheet } from './ExpenseCurrencyPickerSheet';
@@ -296,6 +297,22 @@ export function QuickExpenseForm({
   const receiptPlaceCandidateWarnings = receiptDraft?.extraction.placeCandidateWarnings ?? [];
   const showReceiptPlaceCandidate = Boolean(receiptPlaceCandidateName && receiptPlaceCandidateAddress);
   const formDisabled = saving || Boolean(viewModel.emptyMessage);
+  const [original, setOriginal] = useState<{ amount: string; currency: SupportedCurrency; won: string } | null>(null);
+  const wonCalculator =
+    splitPolicy === 'equal' && !receiptDraft ? (
+      <WonCost
+        tripId={tripId}
+        currency={viewModel.currency}
+        amount={amountInput}
+        disabled={formDisabled}
+        onApply={(won) => {
+          setOriginal({ currency: viewModel.currency, amount: amountInput, won });
+          onSelectCurrency('KRW');
+          onUpdateAmount(won);
+        }}
+      />
+    ) : null;
+
   const detailedTitle = titleInput.trim() || viewModel.selectedItem?.placeName || '지출명을 확인해주세요';
   const detailedAmount = detailedExpenseAmountLabel(amountInput, viewModel.currency);
   const detailedPayer = selectedPayerOptions.find((option) => option.selected)?.displayName ?? '결제자 선택 필요';
@@ -388,7 +405,10 @@ export function QuickExpenseForm({
             accessibilityLabel="금액"
             editable={!formDisabled}
             keyboardType={isZeroDecimalCurrency(viewModel.currency) ? 'number-pad' : 'decimal-pad'}
-            onChangeText={onUpdateAmount}
+            onChangeText={(value) => {
+              setOriginal(null);
+              onUpdateAmount(value);
+            }}
             placeholder={isZeroDecimalCurrency(viewModel.currency) ? '18500' : '12.34'}
             placeholderTextColor={theme.color.textFaint}
             style={styles.amountInput}
@@ -398,6 +418,7 @@ export function QuickExpenseForm({
         </View>
       </FormField>
 
+      {wonCalculator}
       <ExpenseCurrencySelector
         currency={viewModel.currency}
         disabled={formDisabled}
@@ -498,7 +519,10 @@ export function QuickExpenseForm({
               accessibilityLabel="금액"
               editable={!formDisabled}
               keyboardType={isZeroDecimalCurrency(viewModel.currency) ? 'number-pad' : 'decimal-pad'}
-              onChangeText={onUpdateAmount}
+              onChangeText={(value) => {
+                setOriginal(null);
+                onUpdateAmount(value);
+              }}
               placeholder={isZeroDecimalCurrency(viewModel.currency) ? '18500' : '12.34'}
               placeholderTextColor={theme.color.textFaint}
               style={styles.amountInput}
@@ -507,6 +531,7 @@ export function QuickExpenseForm({
             <Text style={styles.currencyLabel}>{viewModel.currencyLabel}</Text>
           </View>
         </FormField>
+        {wonCalculator}
       </DetailedExpenseReviewGroup>
 
       <DetailedExpenseReviewGroup helper="기본은 전체 1/N과 최종 정산 포함이에요." title="정산">
@@ -718,6 +743,7 @@ export function QuickExpenseForm({
       {renderManualForm()}
 
       <ExpensePaymentSplitSheet
+        original={viewModel.currency === 'KRW' && original?.won === amountInput ? original : undefined}
         amountInput={amountInput}
         currency={viewModel.currency}
         disabled={saving || Boolean(viewModel.emptyMessage)}

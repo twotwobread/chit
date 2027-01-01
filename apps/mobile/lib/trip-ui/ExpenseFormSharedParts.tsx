@@ -1,3 +1,4 @@
+import { ItemShares } from './ItemShares';
 import { CurrencyField } from './ExpenseCurrencyPickerSheet';
 import { isZeroDecimalCurrency } from '../trips/currencies';
 import { useState } from 'react';
@@ -266,6 +267,7 @@ export function ExpenseFormScheduleSelector({
 }
 
 export function ExpensePaymentSplitSheet({
+  original,
   amountInput,
   currency,
   disabled,
@@ -284,6 +286,7 @@ export function ExpensePaymentSplitSheet({
   splitPreviewRows,
   visible,
 }: {
+  original?: { currency: SupportedCurrency; amount: string };
   amountInput: string;
   currency: SupportedCurrency;
   disabled: boolean;
@@ -371,6 +374,7 @@ export function ExpensePaymentSplitSheet({
           </>
         ) : (
           <ExpenseManualSplitSection
+            original={original}
             amountInput={amountInput}
             currency={currency}
             disabled={disabled}
@@ -453,6 +457,7 @@ export function ExpenseSplitRowsSection({
 }
 
 function MixedSplitHelper({
+  original,
   amountInput,
   currency,
   disabled,
@@ -460,6 +465,7 @@ function MixedSplitHelper({
   onUpdate,
   children,
 }: {
+  original?: { currency: SupportedCurrency; amount: string };
   amountInput: string;
   currency: SupportedCurrency;
   disabled: boolean;
@@ -468,15 +474,16 @@ function MixedSplitHelper({
   onUpdate: (participantId: string, amount: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [receipt, setReceipt] = useState<SupportedCurrency>(currency);
-  const [sourceInput, setSourceInput] = useState('');
+  const [adjusted, setAdjusted] = useState(false);
+  const [receipt, setReceipt] = useState<SupportedCurrency>(original?.currency ?? currency);
+  const [sourceInput, setSourceInput] = useState(original?.amount ?? '');
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   if (!participants.length) return children;
   const people = participants.map(({ participantId }) => ({
     participantId,
     amountInput: amounts[participantId] ?? '',
   }));
-  const preview = buildMixedPreview({ amountInput, currency, sourceInput, sourceCurrency: receipt, people });
+  const preview = buildMixedPreview({ amountInput, currency, sourceInput, sourceCurrency: receipt, adjusted, people });
   const inputProps = {
     editable: !disabled,
     keyboardType: isZeroDecimalCurrency(receipt) ? ('number-pad' as const) : ('decimal-pad' as const),
@@ -501,14 +508,26 @@ function MixedSplitHelper({
             onSelectCurrency={(next) => {
               if (next !== receipt) {
                 setReceipt(next);
+                setAdjusted(false);
                 setSourceInput('');
                 setAmounts({});
               }
             }}
           />
-          {receipt !== currency ? (
+          {receipt === currency ? (
+            <InlineAction
+              disabled={disabled}
+              label={adjusted ? '실결제액 그대로 나누기' : '할인·세금·팁·환불 반영'}
+              selected={adjusted}
+              onPress={() => setAdjusted(!adjusted)}
+            />
+          ) : null}
+          {adjusted ? (
+            <Text style={styles.helper}>조정 전 총액과 개인 금액을 입력하면 실결제액에 맞춰 비례 배분해요.</Text>
+          ) : null}
+          {receipt !== currency || adjusted ? (
             <View style={styles.manualSplitRow}>
-              <Text style={styles.splitName}>영수증 총액</Text>
+              <Text style={styles.splitName}>{adjusted ? '조정 전 총액' : '영수증 총액'}</Text>
               <TextInput
                 {...inputProps}
                 accessibilityLabel={`영수증 총액 ${receipt}`}
@@ -517,6 +536,14 @@ function MixedSplitHelper({
               />
             </View>
           ) : null}
+          <ItemShares
+            key={receipt}
+            currency={receipt}
+            participants={participants}
+            disabled={disabled}
+            sourceInput={receipt === currency && !adjusted ? amountInput : sourceInput}
+            onApply={setAmounts}
+          />
           <Text style={styles.helper}>개인 금액을 뺀 나머지는 선택한 {people.length}명이 똑같이 나눠요.</Text>
           {participants.map(({ participantId, displayName }, index) => (
             <View key={participantId} style={styles.manualSplitRow}>
@@ -558,6 +585,7 @@ function MixedSplitHelper({
 }
 
 function ExpenseManualSplitSection({
+  original,
   amountInput,
   currency,
   disabled,
@@ -567,6 +595,7 @@ function ExpenseManualSplitSection({
   onUpdateManualSplitInput,
   participants,
 }: {
+  original?: { currency: SupportedCurrency; amount: string };
   amountInput: string;
   currency: SupportedCurrency;
   disabled: boolean;
@@ -611,6 +640,7 @@ function ExpenseManualSplitSection({
         ))}
       </View>
       <MixedSplitHelper
+        original={original}
         key={currency}
         amountInput={amountInput}
         currency={currency}

@@ -1083,19 +1083,21 @@ export function buildMixedPreview({
   currency,
   sourceInput,
   sourceCurrency,
+  adjusted = false,
   people,
 }: {
   amountInput: string;
   currency: SupportedCurrency;
   sourceInput: string;
   sourceCurrency: SupportedCurrency;
+  adjusted?: boolean;
   people: QuickExpenseManualSplitInput[];
 }):
   | { rows: null; error: string }
   | { rows: (QuickExpenseManualSplitInput & { amountMinor: number })[]; sharedMinor: number } {
   const total = parseAmountMinor(amountInput, currency);
   if (!total.ok) return { rows: null, error: '먼저 결제 금액을 입력해 주세요.' };
-  const source = sourceCurrency === currency ? total : parseAmountMinor(sourceInput, sourceCurrency);
+  const source = sourceCurrency === currency && !adjusted ? total : parseAmountMinor(sourceInput, sourceCurrency);
   if (!source.ok) return { rows: null, error: '영수증 총액을 확인해 주세요.' };
   let sharedMinor = source.amountMinor;
   const items = [];

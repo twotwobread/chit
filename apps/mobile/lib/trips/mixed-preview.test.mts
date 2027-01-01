@@ -70,3 +70,27 @@ test('create and edit send the same final shares without receipt inputs or extra
     assert.equal(value.request.amountMinor, 165583);
   }
 });
+
+test('discounts, surcharges and a net partial refund scale the original same-currency shares only on request', () => {
+  for (const [paid, expected] of [
+    ['900', ['360', '540']],
+    ['1100', ['440', '660']],
+    ['500', ['200', '300']],
+  ] as const) {
+    const result = buildMixedPreview({
+      currency: 'KRW',
+      sourceCurrency: 'KRW',
+      sourceInput: '1000',
+      amountInput: paid,
+      adjusted: true,
+      people: [
+        { participantId: 'a', amountInput: '400' },
+        { participantId: 'b', amountInput: '600' },
+      ],
+    });
+    assert.deepEqual(
+      result.rows?.map((row) => row.amountInput),
+      expected,
+    );
+  }
+});
