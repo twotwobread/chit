@@ -1,0 +1,19 @@
+name: Build and probe API
+description: Build tracked Linux amd64 sources and test the container on a migrated database
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v5
+      with:
+        go-version: '1.22.5'
+        cache: false
+    - name: Build tracked API sources
+      shell: bash
+      run: |
+        git archive HEAD:apps/api | docker build --platform linux/amd64 \
+          --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+          --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+          -t "$IMAGE:$GITHUB_SHA" -
+    - name: Smoke test health and readiness
+      shell: bash
+      run: bash scripts/smoke-api-image.sh "$IMAGE:$GITHUB_SHA"

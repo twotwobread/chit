@@ -1,0 +1,69 @@
+name: API image
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full SHA of the current develop commit with successful push CI
+        required: true
+        type: string
+      publish:
+        description: Publish privately to GHCR after smoke checks
+        type: boolean
+        default: false
+
+permissions: {}
+concurrency: chit-api-image
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/develop' && github.repository == 'twotwobread/chit'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require successful develop push CI for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          test "$COMMIT" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=develop&head_sha=$GITHUB_SHA&per_page=1" |
+            jq -e --arg sha "$GITHUB_SHA" '.workflow_runs[0] | .head_sha == $sha and .conclusion == "success"'
+
+  smoke:
+    if: inputs.publish == false
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      IMAGE: ghcr.io/twotwobread/chit-api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/api-image
+
+  publish:
+    if: inputs.publish
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/twotwobread/chit-api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/api-image
+      - name: Publish and record private digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/publish-api-image.sh
