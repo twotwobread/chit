@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 
-import { theme } from '../design';
+import { theme, InlineAction } from '../design';
 import { ledgerSettlementColors } from '../design/ledger-settlement-colors';
 import { findPersonalSettlementCopy, type PersonalSettlementCopyViewModel } from '../trips/personal-settlement-copy';
 import { V3Button, V3Card } from './SecondaryScreenRows';
@@ -24,22 +24,25 @@ export function PersonalSettlementCopy({
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [copied, setCopied] = useState<{ message: string; ok: boolean } | null>(null);
+  const [detailed, setDetailed] = useState(false);
   const selected = disabled ? null : findPersonalSettlementCopy(viewModel, selectedId);
+  const preview = detailed && selected?.detailMessage ? selected.detailMessage : selected?.message;
   // Feedback only applies to the text currently previewed; any change makes it stale.
-  const feedback = copied && selected && copied.message === selected.message ? copied : null;
+  const feedback = copied && selected && copied.message === preview ? copied : null;
   const copyDisabled = disabled || !selected;
 
   if (viewModel.participants.length === 0) return null;
 
   const select = (participantId: string) => {
     if (disabled) return;
+    setDetailed(false);
     setCopied(null);
     setSelectedId((current) => (current === participantId ? null : participantId));
   };
 
   const copy = async () => {
-    if (copyDisabled || !selected) return;
-    const message = selected.message;
+    if (copyDisabled || !preview) return;
+    const message = preview;
     try {
       setCopied({ message, ok: await Clipboard.setStringAsync(message) });
     } catch {
@@ -75,10 +78,19 @@ export function PersonalSettlementCopy({
           );
         })}
       </View>
+      {selected?.detailMessage ? (
+        <InlineAction
+          label={detailed ? '계산 근거 빼기' : '본인 부담액과 결제액 포함'}
+          onPress={() => {
+            setCopied(null);
+            setDetailed(!detailed);
+          }}
+        />
+      ) : null}
       {selected ? (
         <V3Card style={styles.preview}>
-          <Text accessibilityLabel={`복사될 내용: ${selected.message}`} selectable style={styles.previewText}>
-            {selected.message}
+          <Text accessibilityLabel={`복사될 내용: ${preview}`} selectable style={styles.previewText}>
+            {preview}
           </Text>
         </V3Card>
       ) : null}

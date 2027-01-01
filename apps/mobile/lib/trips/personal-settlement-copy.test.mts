@@ -189,3 +189,17 @@ test('does not generate a partial private instruction for unresolved historical 
   ]);
   assert.deepEqual(buildPersonalSettlementCopyViewModel(settlement, '여행').participants, []);
 });
+test('개인별 산출 근거는 통화별 본인 부담과 선결제만 선택적으로 제시한다', () => {
+  const data = structuredClone(krw);
+  const group = data.currencySummaries[0];
+  group.balances.forEach((row, i) => {
+    row.paidMinor = [60000, 10000, 20000][i];
+    row.shareMinor = 30000;
+  });
+  const copy = () => findPersonalSettlementCopy(buildPersonalSettlementCopyViewModel(data, '여행'), 'p-b');
+  assert.doesNotMatch(copy()!.message, /부담액/);
+  assert.match(copy()!.detailMessage!, /부담액 30,000원 · 결제액 10,000원/);
+  assert.doesNotMatch(copy()!.detailMessage!, /60,000원|하늘|p-a|trip-secret/);
+  group.balances[1].paidMinor++;
+  assert.equal(copy()!.detailMessage, undefined);
+});

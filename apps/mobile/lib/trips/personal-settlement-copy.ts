@@ -9,6 +9,7 @@ export type PersonalSettlementCopy = {
   label: string;
   /** Exact text that is previewed and copied. */
   message: string;
+  detailMessage?: string;
 };
 
 export type PersonalSettlementCopyViewModel = {
@@ -73,7 +74,17 @@ export function buildPersonalSettlementCopyViewModel(
       );
     }
     lines.push(sending.length > 0 ? '확인 후 송금 부탁드려요.' : '송금을 받으면 확인해 주세요.');
-    return [{ participantId, label, message: lines.join('\n') }];
+    const basis = personalBasis(settlement, participantId);
+    return [
+      {
+        participantId,
+        label,
+        ...(basis.length
+          ? { detailMessage: [...lines.slice(0, -1), '계산 근거', ...basis, lines[lines.length - 1]].join('\n') }
+          : {}),
+        message: lines.join('\n'),
+      },
+    ];
   });
   return { participants };
 }
@@ -102,4 +113,31 @@ function disambiguate(names: Map<string, string>): Map<string, string> {
     labels.set(id, `${name} (${ordinal})`);
   }
   return labels;
+}
+
+function personalBasis(settlement: GetTripSettlementResponse, id: string): string[] {
+  const result: string[] = [];
+  for (const { currency, balances, suggestedTransfers } of settlement.currencySummaries) {
+    const related = suggestedTransfers.filter(
+      (t) => t.fromParticipant.participantId === id || t.toParticipant.participantId === id,
+    );
+    if (!related.length) continue;
+    const own = balances.filter((b) => b.participant.participantId === id);
+    if (own.length !== 1) return [];
+    const { paidMinor, shareMinor, netMinor } = own[0];
+    const incoming = related.reduce(
+      (sum, t) => sum + (t.toParticipant.participantId === id ? 1 : -1) * t.amountMinor,
+      0,
+    );
+    if (
+      ![paidMinor, shareMinor, netMinor].every(Number.isSafeInteger) ||
+      paidMinor < 0 ||
+      shareMinor < 0 ||
+      paidMinor - shareMinor !== netMinor ||
+      incoming !== netMinor
+    )
+      return [];
+    result.push(`· 부담액 ${formatMoney(shareMinor, currency)} · 결제액 ${formatMoney(paidMinor, currency)}`);
+  }
+  return result;
 }
