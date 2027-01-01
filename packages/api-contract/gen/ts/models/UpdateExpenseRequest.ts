@@ -11,6 +11,10 @@ import type { PaymentMethod } from './PaymentMethod';
 import type { SupportedCurrency } from './SupportedCurrency';
 export type UpdateExpenseRequest = {
     /**
+     * Pending reply reviewed by the expense author.
+     */
+    approveSubmissionId?: string;
+    /**
      * Ordered personal contributions in the expense currency. The first participant matches the primary payer. Omission keeps existing contributions. An empty array restores a single payer and removes the linked part debits. For multiple payments the total must equal amountMinor.
      */
     payments?: Array<ExpensePaymentPart>;

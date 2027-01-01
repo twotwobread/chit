@@ -169,6 +169,7 @@ type CreateEventExpenseInput struct {
 type UpdateEventExpenseInput = CreateEventExpenseInput
 
 type UpdateExpenseInput struct {
+	ApproveSubmissionID *string
 	Payments            []ExpensePaymentPart `json:"payments,omitempty"`
 	PaymentMethod       *string
 	AmountMinor         int64
@@ -434,6 +435,7 @@ type EventExpenseRecord struct {
 }
 
 type UpdateExpenseRecord struct {
+	ApproveSubmissionID *string
 	Payments            []ExpensePaymentPart `json:"payments,omitempty"`
 	PaymentMethod       *string
 	TripID              string

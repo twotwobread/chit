@@ -18,6 +18,8 @@ import type { CreateTripInviteResponse } from '../models/CreateTripInviteRespons
 import type { CreateTripRequest } from '../models/CreateTripRequest';
 import type { CreateTripResponse } from '../models/CreateTripResponse';
 import type { ExpenseRefund } from '../models/ExpenseRefund';
+import type { ExpenseSubmissionInput } from '../models/ExpenseSubmissionInput';
+import type { ExpenseSubmissionList } from '../models/ExpenseSubmissionList';
 import type { GetDayScheduleItemsResponse } from '../models/GetDayScheduleItemsResponse';
 import type { GetExpenseResponse } from '../models/GetExpenseResponse';
 import type { GetTripDetailResponse } from '../models/GetTripDetailResponse';
@@ -44,6 +46,7 @@ import type { RestoreScheduleItemResponse } from '../models/RestoreScheduleItemR
 import type { RoutePreviewResponse } from '../models/RoutePreviewResponse';
 import type { SetDayLodgingPlaceRequest } from '../models/SetDayLodgingPlaceRequest';
 import type { SetDayLodgingPlaceResponse } from '../models/SetDayLodgingPlaceResponse';
+import type { SubmissionEvidence } from '../models/SubmissionEvidence';
 import type { UpdateExpenseRequest } from '../models/UpdateExpenseRequest';
 import type { UpdateExpenseResponse } from '../models/UpdateExpenseResponse';
 import type { UpdateScheduleItemRequest } from '../models/UpdateScheduleItemRequest';
@@ -569,6 +572,104 @@ export class TripsService {
                 404: `Trip, expense, or receipt not found.`,
                 500: `Unexpected server error.`,
                 503: `Receipt object storage unavailable.`,
+            },
+        });
+    }
+    /**
+     * @param tripId
+     * @param expenseId
+     * @returns ExpenseSubmissionList Success.
+     * @throws ApiError
+     */
+    public static listExpenseSubmissions(
+        tripId: string,
+        expenseId: string,
+    ): CancelablePromise<ExpenseSubmissionList> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/trips/{tripId}/expenses/{expenseId}/submissions',
+            path: {
+                'tripId': tripId,
+                'expenseId': expenseId,
+            },
+            errors: {
+                409: `Expense or submission changed.`,
+            },
+        });
+    }
+    /**
+     * @param tripId
+     * @param expenseId
+     * @param requestBody
+     * @returns any Success.
+     * @throws ApiError
+     */
+    public static submitExpenseReply(
+        tripId: string,
+        expenseId: string,
+        requestBody: ExpenseSubmissionInput,
+    ): CancelablePromise<any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/trips/{tripId}/expenses/{expenseId}/submissions',
+            path: {
+                'tripId': tripId,
+                'expenseId': expenseId,
+            },
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                409: `Expense or submission changed.`,
+            },
+        });
+    }
+    /**
+     * @param tripId
+     * @param expenseId
+     * @param submissionId
+     * @returns SubmissionEvidence Success.
+     * @throws ApiError
+     */
+    public static getSubmissionEvidence(
+        tripId: string,
+        expenseId: string,
+        submissionId: string,
+    ): CancelablePromise<SubmissionEvidence> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/trips/{tripId}/expenses/{expenseId}/submissions/{submissionId}',
+            path: {
+                'tripId': tripId,
+                'expenseId': expenseId,
+                'submissionId': submissionId,
+            },
+            errors: {
+                409: `Expense or submission changed.`,
+            },
+        });
+    }
+    /**
+     * @param tripId
+     * @param expenseId
+     * @param submissionId
+     * @returns any Success.
+     * @throws ApiError
+     */
+    public static rejectExpenseSubmission(
+        tripId: string,
+        expenseId: string,
+        submissionId: string,
+    ): CancelablePromise<any> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/trips/{tripId}/expenses/{expenseId}/submissions/{submissionId}',
+            path: {
+                'tripId': tripId,
+                'expenseId': expenseId,
+                'submissionId': submissionId,
+            },
+            errors: {
+                409: `Expense or submission changed.`,
             },
         });
     }

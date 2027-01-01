@@ -103,6 +103,7 @@ type Expense struct {
 	UpdatedAt               pgtype.Timestamptz
 	PaymentMethod           pgtype.Text
 	WalletSource            pgtype.Text
+	SubmissionVersion       int64
 }
 
 type ExpenseCalculation struct {
@@ -175,6 +176,20 @@ type ExpenseSplit struct {
 	AmountMinor            int64
 	SplitOrder             int32
 	CreatedAt              pgtype.Timestamptz
+}
+
+type ExpenseSubmission struct {
+	ExpenseID     pgtype.UUID
+	ID            pgtype.UUID
+	ParticipantID pgtype.UUID
+	BaseVersion   int64
+	Items         []byte
+	Reason        string
+	Evidence      []byte
+	PreviousID    pgtype.UUID
+	Status        string
+	SubmittedAt   pgtype.Timestamptz
+	ReviewedAt    pgtype.Timestamptz
 }
 
 type Flight struct {

@@ -82,6 +82,9 @@ export type { ExpenseReceiptSummary } from './models/ExpenseReceiptSummary';
 export type { ExpenseRefund } from './models/ExpenseRefund';
 export type { ExpenseSplit } from './models/ExpenseSplit';
 export type { ExpenseSplitPolicy } from './models/ExpenseSplitPolicy';
+export type { ExpenseSubmission } from './models/ExpenseSubmission';
+export type { ExpenseSubmissionInput } from './models/ExpenseSubmissionInput';
+export type { ExpenseSubmissionList } from './models/ExpenseSubmissionList';
 export type { FlightBoardingPassSummary } from './models/FlightBoardingPassSummary';
 export type { FlightDetail } from './models/FlightDetail';
 export type { FlightEndpoint } from './models/FlightEndpoint';
@@ -188,6 +191,8 @@ export type { SettlementCurrencySummary } from './models/SettlementCurrencySumma
 export type { SettlementParticipantSnapshot } from './models/SettlementParticipantSnapshot';
 export type { SettlementParticipantStatus } from './models/SettlementParticipantStatus';
 export type { SettlementTransfer } from './models/SettlementTransfer';
+export type { SubmissionEvidence } from './models/SubmissionEvidence';
+export type { SubmissionItem } from './models/SubmissionItem';
 export type { SupportedCurrency } from './models/SupportedCurrency';
 export type { Trip } from './models/Trip';
 export type { TripDay } from './models/TripDay';

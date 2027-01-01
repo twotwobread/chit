@@ -679,6 +679,7 @@ func (s apiServer) UpdateTripExpense(w http.ResponseWriter, r *http.Request, tri
 		return
 	}
 	result, err := s.trips.UpdateTripExpense(r.Context(), authContext.UserID, tripId, expenseId, trip.UpdateExpenseInput{
+		ApproveSubmissionID: body.ApproveSubmissionId,
 		AmountMinor:         body.AmountMinor,
 		Currency:            optionalCurrencyFromOpenAPI(body.Currency),
 		ExpenseCategory:     optionalExpenseCategoryFromOpenAPI(body.ExpenseCategory),
@@ -750,6 +751,7 @@ func (s apiServer) UpdateExpense(w http.ResponseWriter, r *http.Request, tripId 
 		return
 	}
 	result, err := s.trips.UpdateExpense(r.Context(), authContext.UserID, tripId, tripDayId, expenseId, trip.UpdateExpenseInput{
+		ApproveSubmissionID: body.ApproveSubmissionId,
 		AmountMinor:         body.AmountMinor,
 		Currency:            optionalCurrencyFromOpenAPI(body.Currency),
 		ExpenseCategory:     optionalExpenseCategoryFromOpenAPI(body.ExpenseCategory),
