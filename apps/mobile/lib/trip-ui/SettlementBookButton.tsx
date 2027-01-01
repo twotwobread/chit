@@ -90,8 +90,9 @@ export function SettlementBookButton({ data }: { data: BookData }) {
         .filter((e) => e.includeInSettlement)
         .map((e) => {
           const { fx, mixed } = unpackCalculation(e.calculation, e) ?? {};
-          if (!fx && !mixed && !e.receipt?.exists) return null;
+          if (!fx && !mixed && !e.refunds?.length && !e.receipt?.exists) return null;
           const details = [
+            e.refunds?.length && `환불 ${e.refunds.length}건`,
             fx && [fx.amount, fx.currency, reasons[fx.basis]].join(' '),
             mixed &&
               '개인별 금액' + (mixed.items.length ? ' · ' + mixed.items.map((i) => i.name || '품목').join(', ') : ''),

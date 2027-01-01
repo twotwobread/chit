@@ -1017,6 +1017,7 @@ type DayExpenseSplitListItem struct {
 }
 
 type DayExpenseListItem struct {
+	Refunds             []ExpenseRefund
 	Payments            []ExpensePaymentPart `json:"payments,omitempty"`
 	PaymentMethod       *string
 	WalletSource        *string
@@ -1148,7 +1149,13 @@ type SettlementPaymentInput struct {
 	AmountMinor     int64
 }
 
+type SettlementRefund struct {
+	Refund ExpenseRefund
+	Names  map[string]string
+}
+
 type SettlementExpenseInput struct {
+	Refunds               []SettlementRefund
 	Payments              []SettlementPaymentInput
 	ExpenseID             string
 	Currency              string

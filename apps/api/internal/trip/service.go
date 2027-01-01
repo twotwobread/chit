@@ -2645,6 +2645,22 @@ func BuildTripSettlement(tripID string, defaultCurrency string, input Settlement
 		if expense.Payments != nil && remainingBurden != 0 {
 			return GetTripSettlementResult{}, ErrSettlementDataInconsistent
 		}
+		remaining := expense.AmountMinor
+		for _, record := range expense.Refunds {
+			receiver := record.Refund.Receiver
+			receiverKey, receiverRow := settlementRowForSnapshot(&receiver, record.Names[receiver], true, participantByID)
+			for _, a := range record.Refund.Allocations {
+				if a.AmountMinor <= 0 || a.AmountMinor > remaining {
+					return GetTripSettlementResult{}, ErrSettlementDataInconsistent
+				}
+				remaining -= a.AmountMinor
+				targetKey, targetRow := settlementRowForSnapshot(&a.ParticipantID, record.Names[a.ParticipantID], true, participantByID)
+				summary.addPaid(receiverKey, receiverRow, -a.AmountMinor)
+				summary.addShare(targetKey, targetRow, -a.AmountMinor)
+				summary.totalPaidMinor -= a.AmountMinor
+				summary.totalShareMinor -= a.AmountMinor
+			}
+		}
 	}
 
 	currencies := make([]string, 0, len(summariesByCurrency))

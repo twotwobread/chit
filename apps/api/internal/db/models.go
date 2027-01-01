@@ -157,6 +157,15 @@ type ExpenseReceiptDraft struct {
 	UpdatedAt       pgtype.Timestamptz
 }
 
+type ExpenseRefund struct {
+	ExpenseID        pgtype.UUID
+	OperationID      pgtype.UUID
+	CreatedBy        pgtype.UUID
+	RecordedAt       pgtype.Timestamptz
+	Payload          []byte
+	ParticipantNames []byte
+}
+
 type ExpenseSplit struct {
 	ID                     pgtype.UUID
 	ExpenseID              pgtype.UUID

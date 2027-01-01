@@ -186,6 +186,21 @@ export function settlementBook(
         money(e.amountMinor),
         ...ids.map((id) => money(amounts.get(id) ?? 0)),
       ]);
+      for (const refund of e.refunds ?? []) {
+        for (const a of refund.allocations) {
+          const receiver = refund.receiverParticipantId;
+          paid.set(receiver, (paid.get(receiver) ?? 0) - a.amountMinor);
+          share.set(a.participantId, (share.get(a.participantId) ?? 0) - a.amountMinor);
+          details.push([
+            refund.refundDate,
+            e.displayTitle + ' · ' + (selected.includes(e.id) ? a.item + ' ' : '') + '환불',
+            currency,
+            person(receiver),
+            money(-a.amountMinor),
+            ...ids.map((id) => money(id === a.participantId ? -a.amountMinor : 0)),
+          ]);
+        }
+      }
     }
     const nets = new Map<string, number>();
     requireMatch(

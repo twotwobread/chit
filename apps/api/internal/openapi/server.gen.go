@@ -786,6 +786,7 @@ type DayExpenseListItem struct {
 	Payments       *[]ExpensePaymentPart `json:"payments,omitempty"`
 	Place          *ExpensePlaceDisplay  `json:"place"`
 	Receipt        ExpenseReceiptSummary `json:"receipt"`
+	Refunds        *[]ExpenseRefund      `json:"refunds,omitempty"`
 	ScheduleItemId *string               `json:"scheduleItemId"`
 
 	// SplitPolicy Persisted split policy for current quick expenses.
@@ -1060,6 +1061,17 @@ type ExpenseReceiptSummary struct {
 	ContentType *ReceiptImageContentType `json:"contentType"`
 	Exists      bool                     `json:"exists"`
 	UploadedAt  *time.Time               `json:"uploadedAt"`
+}
+
+// ExpenseRefund defines model for ExpenseRefund.
+type ExpenseRefund struct {
+	Allocations []RefundAllocation `json:"allocations"`
+	Conversion  *RefundConversion  `json:"conversion,omitempty"`
+
+	// OperationId Stable client-generated operation UUID.
+	OperationId           string `json:"operationId"`
+	ReceiverParticipantId string `json:"receiverParticipantId"`
+	RefundDate            string `json:"refundDate"`
 }
 
 // ExpenseSplit defines model for ExpenseSplit.
@@ -1678,6 +1690,23 @@ type ReceiptOCRLanguage string
 // RefreshTokenRequest defines model for RefreshTokenRequest.
 type RefreshTokenRequest struct {
 	RefreshToken string `json:"refreshToken"`
+}
+
+// RefundAllocation defines model for RefundAllocation.
+type RefundAllocation struct {
+	AmountMinor int64  `json:"amountMinor"`
+	Item        string `json:"item"`
+
+	// ItemIndex Original saved item position when selected by its author.
+	ItemIndex     *int   `json:"itemIndex,omitempty"`
+	ParticipantId string `json:"participantId"`
+}
+
+// RefundConversion defines model for RefundConversion.
+type RefundConversion struct {
+	AmountMinor int64             `json:"amountMinor"`
+	Basis       string            `json:"basis"`
+	Currency    SupportedCurrency `json:"currency"`
 }
 
 // RegisterPushTokenRequest defines model for RegisterPushTokenRequest.
@@ -2414,6 +2443,9 @@ type CreateTripExpenseJSONRequestBody = CreateTripExpenseRequest
 // UpdateTripExpenseJSONRequestBody defines body for UpdateTripExpense for application/json ContentType.
 type UpdateTripExpenseJSONRequestBody = UpdateExpenseRequest
 
+// RecordExpenseRefundJSONRequestBody defines body for RecordExpenseRefund for application/json ContentType.
+type RecordExpenseRefundJSONRequestBody = ExpenseRefund
+
 // CreateTripFlightJSONRequestBody defines body for CreateTripFlight for application/json ContentType.
 type CreateTripFlightJSONRequestBody = CreateTripFlightRequest
 
@@ -2674,6 +2706,12 @@ type ServerInterface interface {
 	// Create a short-lived URL for an expense receipt
 	// (POST /trips/{tripId}/expenses/{expenseId}/receipt/open-url)
 	OpenExpenseReceipt(w http.ResponseWriter, r *http.Request, tripId string, expenseId string)
+
+	// (GET /trips/{tripId}/expenses/{expenseId}/refunds)
+	ListExpenseRefunds(w http.ResponseWriter, r *http.Request, tripId string, expenseId string)
+
+	// (POST /trips/{tripId}/expenses/{expenseId}/refunds)
+	RecordExpenseRefund(w http.ResponseWriter, r *http.Request, tripId string, expenseId string)
 	// List trip flights
 	// (GET /trips/{tripId}/flights)
 	ListTripFlights(w http.ResponseWriter, r *http.Request, tripId string)
@@ -3199,6 +3237,16 @@ func (_ Unimplemented) UploadExpenseReceipt(w http.ResponseWriter, r *http.Reque
 // Create a short-lived URL for an expense receipt
 // (POST /trips/{tripId}/expenses/{expenseId}/receipt/open-url)
 func (_ Unimplemented) OpenExpenseReceipt(w http.ResponseWriter, r *http.Request, tripId string, expenseId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /trips/{tripId}/expenses/{expenseId}/refunds)
+func (_ Unimplemented) ListExpenseRefunds(w http.ResponseWriter, r *http.Request, tripId string, expenseId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /trips/{tripId}/expenses/{expenseId}/refunds)
+func (_ Unimplemented) RecordExpenseRefund(w http.ResponseWriter, r *http.Request, tripId string, expenseId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -6031,6 +6079,86 @@ func (siw *ServerInterfaceWrapper) OpenExpenseReceipt(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListExpenseRefunds operation middleware
+func (siw *ServerInterfaceWrapper) ListExpenseRefunds(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "expenseId" -------------
+	var expenseId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "expenseId", chi.URLParam(r, "expenseId"), &expenseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "expenseId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExpenseRefunds(w, r, tripId, expenseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordExpenseRefund operation middleware
+func (siw *ServerInterfaceWrapper) RecordExpenseRefund(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "expenseId" -------------
+	var expenseId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "expenseId", chi.URLParam(r, "expenseId"), &expenseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "expenseId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordExpenseRefund(w, r, tripId, expenseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTripFlights operation middleware
 func (siw *ServerInterfaceWrapper) ListTripFlights(w http.ResponseWriter, r *http.Request) {
 
@@ -7196,6 +7324,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/trips/{tripId}/expenses/{expenseId}/receipt/open-url", wrapper.OpenExpenseReceipt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/trips/{tripId}/expenses/{expenseId}/refunds", wrapper.ListExpenseRefunds)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/trips/{tripId}/expenses/{expenseId}/refunds", wrapper.RecordExpenseRefund)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/trips/{tripId}/flights", wrapper.ListTripFlights)
