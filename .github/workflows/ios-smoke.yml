@@ -1,0 +1,113 @@
+name: iOS Simulator smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/ios-smoke]
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/api-contract/**'
+      - 'pnpm-lock.yaml'
+      - '.maestro/**'
+      - '.github/workflows/ios-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      EXPO_PUBLIC_API_BASE_URL: http://localhost:8080
+      EXPO_PUBLIC_AUTH_DEV_MODE: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install dependencies and verified Simulator tools
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.14.0/maestro.zip -o maestro.zip
+          echo '8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  maestro.zip' | shasum -a 256 -c -
+          unzip -q maestro.zip
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+          curl -fsSL --retry 3 https://github.com/expo/expo-go-releases/releases/download/Expo-Go-54.0.7/Expo-Go-54.0.7.tar.gz -o expo.tar.gz
+          echo 'b290828bdacd87a5bbbcfd193fdea6c446601cfe2bdd3a1cdcf604468f6ac416  expo.tar.gz' | shasum -a 256 -c -
+          mkdir expo
+          tar xzf expo.tar.gz -C expo
+      - name: Boot iPhone and open Chit
+        run: |
+          mkdir evidence
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
+          udid=$(node -e 'const devices = Object.values(require(process.env.RUNNER_TEMP + "/devices.json").devices).flat()
+            const phones = devices.filter(d => d.name.startsWith("iPhone "))
+            console.log((phones.find(d => d.name === "iPhone 16") || phones[0]).udid)')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$RUNNER_TEMP"/expo/*.app
+          xcrun simctl list devices booted | tee evidence/device.txt
+          pnpm --filter @i-um/mobile exec expo start --go --localhost --no-dev > evidence/metro.log 2>&1 &
+          curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://localhost:8081/status | grep packager-status:running
+          xcrun simctl openurl "$udid" exp://127.0.0.1:8081
+      - name: Verify login screen
+        id: test
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          maestro --device "$UDID" test -e APP_ID=host.exp.Exponent --test-output-dir evidence             --format junit --output evidence/results.xml .maestro/ios-smoke.yaml 2>&1 | tee evidence/maestro.log
+      - name: Capture final screen
+        if: always() && env.UDID != ''
+        run: xcrun simctl io "$UDID" screenshot evidence/final.png
+      - name: Record result
+        if: always()
+        env:
+          RESULT: ${{ steps.test.outcome }}
+        run: |
+          mkdir -p evidence
+          {
+            echo "### iOS Simulator · Expo Go 54"
+            echo "검증 커밋 \`$GITHUB_SHA\` · 실행 $GITHUB_RUN_ID / $GITHUB_RUN_ATTEMPT"
+            echo
+            echo "비로그인 진입 후 로그인 화면에서 ‘칫 Chit’과 ‘로그인하면 바로 이어가요’를 확인합니다."
+            echo
+            case "$RESULT" in
+              success) echo "**PASS** · 두 문구를 확인했습니다." ;;
+              failure) echo "**FAIL** · Maestro 실행 또는 화면 확인에 실패했습니다. maestro.log를 확인하세요." ;;
+              *) echo "**NOT RUN** · 검증을 마치지 못했습니다. 실행 로그를 확인하세요." ;;
+            esac
+            echo
+            echo "실제 로그인, API 연동, 네이티브 배포 빌드는 검증 범위에서 제외합니다."
+          } | tee evidence/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        id: evidence
+        with:
+          name: ios-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/
+          retention-days: 7
+          if-no-files-found: error
+      - if: always()
+        env:
+          URL: ${{ steps.evidence.outputs.artifact-url }}
+        run: |
+          echo "[실행 로그]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT)" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$URL" ]]; then
+            echo "[증적 다운로드 · 7일]($URL)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "증적 업로드 실패" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
