@@ -2549,6 +2549,58 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /trips/{tripId}/expenses/{expenseId}/submissions:
+    parameters:
+      - {name: tripId, in: path, required: true, schema: {type: string}}
+      - {name: expenseId, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: listExpenseSubmissions
+      tags: [Trips]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseSubmissionList'}
+        '409': {description: Expense or submission changed.}
+    post:
+      operationId: submitExpenseReply
+      tags: [Trips]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpenseSubmissionInput'}
+      responses:
+        '200':
+          description: Success.
+        '409': {description: Expense or submission changed.}
+  /trips/{tripId}/expenses/{expenseId}/submissions/{submissionId}:
+    parameters:
+      - {name: tripId, in: path, required: true, schema: {type: string}}
+      - {name: expenseId, in: path, required: true, schema: {type: string}}
+      - {name: submissionId, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: getSubmissionEvidence
+      tags: [Trips]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SubmissionEvidence'}
+        '409': {description: Expense or submission changed.}
+    delete:
+      operationId: rejectExpenseSubmission
+      tags: [Trips]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Success.
+        '409': {description: Expense or submission changed.}
   /trips/{tripId}/expenses/{expenseId}/refunds:
     parameters:
       - {name: tripId, in: path, required: true, schema: {type: string}}
@@ -5547,6 +5599,44 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    SubmissionItem:
+      type: object
+      required: [name, quantity]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        quantity: {type: integer, minimum: 0, maximum: 1000000}
+    ExpenseSubmissionInput:
+      type: object
+      required: [id, version, items, reason]
+      properties:
+        id: {type: string}
+        previousId: {type: string}
+        version: {type: integer, format: int64}
+        items: {type: array, maxItems: 64, items: {$ref: '#/components/schemas/SubmissionItem'}}
+        reason: {type: string, maxLength: 1000}
+        evidence: {type: string, description: Base64 JPEG of at most 1 MiB.}
+    ExpenseSubmission:
+      type: object
+      required: [id, participantId, version, items, reason, status, hasEvidence]
+      properties:
+        id: {type: string}
+        participantId: {type: string}
+        version: {type: integer, format: int64}
+        items: {type: array, items: {$ref: '#/components/schemas/SubmissionItem'}}
+        reason: {type: string}
+        status: {type: string, enum: [pending, approved, rejected, superseded]}
+        hasEvidence: {type: boolean}
+    ExpenseSubmissionList:
+      type: object
+      required: [version, submissions]
+      properties:
+        version: {type: integer, format: int64}
+        submissions: {type: array, items: {$ref: '#/components/schemas/ExpenseSubmission'}}
+    SubmissionEvidence:
+      type: object
+      required: [evidence]
+      properties:
+        evidence: {type: string}
     ExpenseRefund:
       type: object
       required: [operationId, refundDate, receiverParticipantId, allocations]
@@ -7650,6 +7740,7 @@ components:
         - tripPlaceId
         - splitPolicy
       properties:
+        approveSubmissionId: {type: string, description: Pending reply reviewed by the expense author.}
         payments:
           type: array
           minItems: 0

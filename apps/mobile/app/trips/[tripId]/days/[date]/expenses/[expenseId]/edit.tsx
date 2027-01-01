@@ -1,3 +1,4 @@
+import { ExpenseSubmissions } from '../../../../../../../lib/trip-ui/ExpenseSubmissions';
 import { ExpenseRefunds } from '../../../../../../../lib/trip-ui/ExpenseRefunds';
 import { ExpensePaymentParts } from '../../../../../../../lib/trip-ui/ExpensePaymentParts';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -39,6 +40,10 @@ export default function ExpenseEditScreen() {
 
 function ExpenseEditor() {
   const {
+    replyList,
+    review,
+    loadReply,
+    approveReply,
     amountInput,
     tripId,
     selectedTripPlaceId,
@@ -210,6 +215,19 @@ function ExpenseEditor() {
           </Card>
         ) : null}
 
+        {!hasRefund && state.status === 'success' && (
+          <ExpenseSubmissions
+            key={state.expense.id}
+            expense={state.expense}
+            list={replyList}
+            participants={state.participants}
+            review={review}
+            onReview={loadReply}
+            onApprove={approveReply}
+            reload={load}
+            disabled={saving || deleting}
+          />
+        )}
         {state.status === 'success' && (
           <ExpenseRefunds
             onRecorded={setRefundedId}
@@ -295,7 +313,7 @@ function ExpenseEditor() {
         <StickyActionFooter actionCount={1} layout={footerLayout}>
           <PrimaryButton
             disabled={submitState.disabled}
-            label={viewModel.saveLabel}
+            label={review ? '부담액 저장하고 답장 승인' : viewModel.saveLabel}
             loading={saving}
             loadingLabel="저장 중..."
             onPress={() => void submitSave()}

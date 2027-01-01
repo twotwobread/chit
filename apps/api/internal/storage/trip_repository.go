@@ -1950,6 +1950,14 @@ func (s *Store) UpdateExpense(ctx context.Context, record trip.UpdateExpenseReco
 	} else if err != nil {
 		return trip.Expense{}, err
 	}
+	if record.ApproveSubmissionID != nil {
+		if beforeRow.WalletOwner != trip.ExpenseActor(ctx) {
+			return trip.Expense{}, trip.ErrForbidden
+		}
+		if err := reviewSubmission(ctx, qtx, record.ExpenseID, trip.ExpenseActor(ctx), *record.ApproveSubmissionID, "approved"); err != nil {
+			return trip.Expense{}, err
+		}
+	}
 	if err := checkExpenseCalculationReplacement(ctx, beforeRow.WalletOwner, record.Calculation); err != nil {
 		return trip.Expense{}, err
 	}
@@ -2126,6 +2134,14 @@ func (s *Store) UpdateTripExpense(ctx context.Context, record trip.UpdateExpense
 		return trip.Expense{}, trip.ErrNotFound
 	} else if err != nil {
 		return trip.Expense{}, err
+	}
+	if record.ApproveSubmissionID != nil {
+		if beforeRow.WalletOwner != trip.ExpenseActor(ctx) {
+			return trip.Expense{}, trip.ErrForbidden
+		}
+		if err := reviewSubmission(ctx, qtx, record.ExpenseID, trip.ExpenseActor(ctx), *record.ApproveSubmissionID, "approved"); err != nil {
+			return trip.Expense{}, err
+		}
 	}
 	if err := checkExpenseCalculationReplacement(ctx, beforeRow.WalletOwner, record.Calculation); err != nil {
 		return trip.Expense{}, err

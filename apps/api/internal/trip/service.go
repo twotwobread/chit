@@ -852,6 +852,7 @@ func (s *Service) UpdateTripExpense(ctx context.Context, userID string, tripID s
 	}
 
 	expense, err := s.repo.UpdateTripExpense(ctx, UpdateExpenseRecord{
+		ApproveSubmissionID: input.ApproveSubmissionID,
 		TripID:              tripID,
 		ExpenseID:           expenseID,
 		AmountMinor:         input.AmountMinor,
@@ -963,6 +964,7 @@ func (s *Service) UpdateExpense(ctx context.Context, userID string, tripID strin
 	}
 
 	expense, err := s.repo.UpdateExpense(ctx, UpdateExpenseRecord{
+		ApproveSubmissionID: input.ApproveSubmissionID,
 		TripID:              strings.TrimSpace(tripID),
 		TripDayID:           strings.TrimSpace(tripDayID),
 		ExpenseID:           expenseID,

@@ -123,6 +123,14 @@ const (
 	Manual ExpenseSplitPolicy = "manual"
 )
 
+// Defines values for ExpenseSubmissionStatus.
+const (
+	ExpenseSubmissionStatusApproved   ExpenseSubmissionStatus = "approved"
+	ExpenseSubmissionStatusPending    ExpenseSubmissionStatus = "pending"
+	ExpenseSubmissionStatusRejected   ExpenseSubmissionStatus = "rejected"
+	ExpenseSubmissionStatusSuperseded ExpenseSubmissionStatus = "superseded"
+)
+
 // Defines values for FlightImageContentType.
 const (
 	FlightImageContentTypeImagejpeg FlightImageContentType = "image/jpeg"
@@ -190,9 +198,9 @@ const (
 
 // Defines values for PersonalSettlementRequestStatus.
 const (
-	Confirmed PersonalSettlementRequestStatus = "confirmed"
-	Pending   PersonalSettlementRequestStatus = "pending"
-	Sent      PersonalSettlementRequestStatus = "sent"
+	PersonalSettlementRequestStatusConfirmed PersonalSettlementRequestStatus = "confirmed"
+	PersonalSettlementRequestStatusPending   PersonalSettlementRequestStatus = "pending"
+	PersonalSettlementRequestStatusSent      PersonalSettlementRequestStatus = "sent"
 )
 
 // Defines values for PushPlatform.
@@ -1090,6 +1098,37 @@ type ExpenseSplit struct {
 // ExpenseSplitPolicy Persisted split policy for current quick expenses.
 type ExpenseSplitPolicy string
 
+// ExpenseSubmission defines model for ExpenseSubmission.
+type ExpenseSubmission struct {
+	HasEvidence   bool                    `json:"hasEvidence"`
+	Id            string                  `json:"id"`
+	Items         []SubmissionItem        `json:"items"`
+	ParticipantId string                  `json:"participantId"`
+	Reason        string                  `json:"reason"`
+	Status        ExpenseSubmissionStatus `json:"status"`
+	Version       int64                   `json:"version"`
+}
+
+// ExpenseSubmissionStatus defines model for ExpenseSubmission.Status.
+type ExpenseSubmissionStatus string
+
+// ExpenseSubmissionInput defines model for ExpenseSubmissionInput.
+type ExpenseSubmissionInput struct {
+	// Evidence Base64 JPEG of at most 1 MiB.
+	Evidence   *string          `json:"evidence,omitempty"`
+	Id         string           `json:"id"`
+	Items      []SubmissionItem `json:"items"`
+	PreviousId *string          `json:"previousId,omitempty"`
+	Reason     string           `json:"reason"`
+	Version    int64            `json:"version"`
+}
+
+// ExpenseSubmissionList defines model for ExpenseSubmissionList.
+type ExpenseSubmissionList struct {
+	Submissions []ExpenseSubmission `json:"submissions"`
+	Version     int64               `json:"version"`
+}
+
 // FlightBoardingPassSummary defines model for FlightBoardingPassSummary.
 type FlightBoardingPassSummary struct {
 	ByteSize    *int                    `json:"byteSize"`
@@ -1925,6 +1964,17 @@ type SettlementTransfer struct {
 	ToParticipant   SettlementParticipantSnapshot `json:"toParticipant"`
 }
 
+// SubmissionEvidence defines model for SubmissionEvidence.
+type SubmissionEvidence struct {
+	Evidence string `json:"evidence"`
+}
+
+// SubmissionItem defines model for SubmissionItem.
+type SubmissionItem struct {
+	Name     string `json:"name"`
+	Quantity int    `json:"quantity"`
+}
+
 // SupportedCurrency defines model for SupportedCurrency.
 type SupportedCurrency string
 
@@ -2119,6 +2169,9 @@ type UpdateEventExpenseResponse struct {
 // UpdateExpenseRequest defines model for UpdateExpenseRequest.
 type UpdateExpenseRequest struct {
 	AmountMinor int64 `json:"amountMinor"`
+
+	// ApproveSubmissionId Pending reply reviewed by the expense author.
+	ApproveSubmissionId *string `json:"approveSubmissionId,omitempty"`
 
 	// Calculation Optional private calculation input, stored as opaque text and never used for settlement arithmetic. Only the original author may send it; other users get 403. A non-blank value replaces the stored calculation and a blank string clears it. When omitted, the stored calculation is kept on edits that leave amountMinor, currency, and splits unchanged (for example title-only edits) and cleared when any of them change.
 	Calculation     *string            `json:"calculation,omitempty"`
@@ -2464,6 +2517,9 @@ type UpdateTripExpenseJSONRequestBody = UpdateExpenseRequest
 // RecordExpenseRefundJSONRequestBody defines body for RecordExpenseRefund for application/json ContentType.
 type RecordExpenseRefundJSONRequestBody = ExpenseRefund
 
+// SubmitExpenseReplyJSONRequestBody defines body for SubmitExpenseReply for application/json ContentType.
+type SubmitExpenseReplyJSONRequestBody = ExpenseSubmissionInput
+
 // CreateTripFlightJSONRequestBody defines body for CreateTripFlight for application/json ContentType.
 type CreateTripFlightJSONRequestBody = CreateTripFlightRequest
 
@@ -2730,6 +2786,18 @@ type ServerInterface interface {
 
 	// (POST /trips/{tripId}/expenses/{expenseId}/refunds)
 	RecordExpenseRefund(w http.ResponseWriter, r *http.Request, tripId string, expenseId string)
+
+	// (GET /trips/{tripId}/expenses/{expenseId}/submissions)
+	ListExpenseSubmissions(w http.ResponseWriter, r *http.Request, tripId string, expenseId string)
+
+	// (POST /trips/{tripId}/expenses/{expenseId}/submissions)
+	SubmitExpenseReply(w http.ResponseWriter, r *http.Request, tripId string, expenseId string)
+
+	// (DELETE /trips/{tripId}/expenses/{expenseId}/submissions/{submissionId})
+	RejectExpenseSubmission(w http.ResponseWriter, r *http.Request, tripId string, expenseId string, submissionId string)
+
+	// (GET /trips/{tripId}/expenses/{expenseId}/submissions/{submissionId})
+	GetSubmissionEvidence(w http.ResponseWriter, r *http.Request, tripId string, expenseId string, submissionId string)
 	// List trip flights
 	// (GET /trips/{tripId}/flights)
 	ListTripFlights(w http.ResponseWriter, r *http.Request, tripId string)
@@ -3265,6 +3333,26 @@ func (_ Unimplemented) ListExpenseRefunds(w http.ResponseWriter, r *http.Request
 
 // (POST /trips/{tripId}/expenses/{expenseId}/refunds)
 func (_ Unimplemented) RecordExpenseRefund(w http.ResponseWriter, r *http.Request, tripId string, expenseId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /trips/{tripId}/expenses/{expenseId}/submissions)
+func (_ Unimplemented) ListExpenseSubmissions(w http.ResponseWriter, r *http.Request, tripId string, expenseId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /trips/{tripId}/expenses/{expenseId}/submissions)
+func (_ Unimplemented) SubmitExpenseReply(w http.ResponseWriter, r *http.Request, tripId string, expenseId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /trips/{tripId}/expenses/{expenseId}/submissions/{submissionId})
+func (_ Unimplemented) RejectExpenseSubmission(w http.ResponseWriter, r *http.Request, tripId string, expenseId string, submissionId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /trips/{tripId}/expenses/{expenseId}/submissions/{submissionId})
+func (_ Unimplemented) GetSubmissionEvidence(w http.ResponseWriter, r *http.Request, tripId string, expenseId string, submissionId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -6177,6 +6265,184 @@ func (siw *ServerInterfaceWrapper) RecordExpenseRefund(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListExpenseSubmissions operation middleware
+func (siw *ServerInterfaceWrapper) ListExpenseSubmissions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "expenseId" -------------
+	var expenseId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "expenseId", chi.URLParam(r, "expenseId"), &expenseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "expenseId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExpenseSubmissions(w, r, tripId, expenseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitExpenseReply operation middleware
+func (siw *ServerInterfaceWrapper) SubmitExpenseReply(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "expenseId" -------------
+	var expenseId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "expenseId", chi.URLParam(r, "expenseId"), &expenseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "expenseId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitExpenseReply(w, r, tripId, expenseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectExpenseSubmission operation middleware
+func (siw *ServerInterfaceWrapper) RejectExpenseSubmission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "expenseId" -------------
+	var expenseId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "expenseId", chi.URLParam(r, "expenseId"), &expenseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "expenseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "submissionId" -------------
+	var submissionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "submissionId", chi.URLParam(r, "submissionId"), &submissionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "submissionId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectExpenseSubmission(w, r, tripId, expenseId, submissionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSubmissionEvidence operation middleware
+func (siw *ServerInterfaceWrapper) GetSubmissionEvidence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "expenseId" -------------
+	var expenseId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "expenseId", chi.URLParam(r, "expenseId"), &expenseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "expenseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "submissionId" -------------
+	var submissionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "submissionId", chi.URLParam(r, "submissionId"), &submissionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "submissionId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSubmissionEvidence(w, r, tripId, expenseId, submissionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTripFlights operation middleware
 func (siw *ServerInterfaceWrapper) ListTripFlights(w http.ResponseWriter, r *http.Request) {
 
@@ -7348,6 +7614,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/trips/{tripId}/expenses/{expenseId}/refunds", wrapper.RecordExpenseRefund)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/trips/{tripId}/expenses/{expenseId}/submissions", wrapper.ListExpenseSubmissions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/trips/{tripId}/expenses/{expenseId}/submissions", wrapper.SubmitExpenseReply)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/trips/{tripId}/expenses/{expenseId}/submissions/{submissionId}", wrapper.RejectExpenseSubmission)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/trips/{tripId}/expenses/{expenseId}/submissions/{submissionId}", wrapper.GetSubmissionEvidence)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/trips/{tripId}/flights", wrapper.ListTripFlights)

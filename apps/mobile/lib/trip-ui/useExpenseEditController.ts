@@ -1,11 +1,17 @@
-import { getStoredAuthUser } from '../auth/client';
+import { formatMoney } from '../trips/currencies';
+import { previewSubmission } from '../trips/submission-preview';
+import { getStoredAuthUser, runAuthenticatedRequest } from '../auth/client';
 import { type PaymentDraft, parsePayments, restorePayments } from '../trips/expense-payments';
 import { packCalculation, unpackCalculation, type Calculation } from '../trips/calculation';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import {
+  TripsService,
+  type ExpenseSubmission,
+  type ExpenseSubmissionList,
+  type UpdateExpenseRequest,
   type Expense,
   type ExpenseCategory,
   type PaymentMethod,
@@ -77,6 +83,9 @@ export function useExpenseEditController() {
   const shellState = useTripShellState();
 
   const [state, setState] = useState<ExpenseEditState>({ status: 'loading' });
+  const loadGeneration = useRef(0);
+  const [replyList, setReplyList] = useState<ExpenseSubmissionList>();
+  const [review, setReview] = useState<ExpenseSubmission>();
   const [titleInput, setTitleInput] = useState('');
   const [calculation, setCalculation] = useState<Calculation>();
   const [amountInput, setAmountInput] = useState('');
@@ -109,11 +118,14 @@ export function useExpenseEditController() {
   }, []);
 
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     if (!tripId || !expenseId) {
       setState({ status: 'invalid' });
       return;
     }
 
+    setReview(undefined);
+    setReplyList(undefined);
     setState({ status: 'loading' });
     setSaving(false);
     setDeleting(false);
@@ -130,13 +142,21 @@ export function useExpenseEditController() {
     }
 
     try {
+      // Pin the reply version before fetching the editable expense. A later change
+      // invalidates approval on the server even if it arrives during this load.
+      const replies = await runAuthenticatedRequest(() => TripsService.listExpenseSubmissions(tripId, expenseId)).catch(
+        () => undefined,
+      );
       const [expenseResponse, scheduleResponse, participantsResponse] = await Promise.all([
         date ? getDayExpense(tripId, date, expenseId) : getTripExpense(tripId, expenseId),
         listTripScheduleItems(tripId),
         listTripParticipants(tripId),
       ]);
       const expense = expenseResponse.expense;
-      setOwnerUserId((await getStoredAuthUser())?.id);
+      const actor = await getStoredAuthUser();
+      if (generation !== loadGeneration.current) return;
+      setReplyList(replies);
+      setOwnerUserId(actor?.id);
       setPaymentRows(restorePayments(expense.payments, expense.currency));
       const itineraries = buildTripItinerariesFromTripScheduleItems(shellDetail.detail.days, scheduleResponse);
       const itinerary = date ? (itineraries.find((candidate) => candidate.day.id === date) ?? null) : null;
@@ -176,6 +196,7 @@ export function useExpenseEditController() {
       );
       setState({ status: 'success', expense, itinerary, itineraries, participants: participantsResponse.participants });
     } catch (error) {
+      if (generation !== loadGeneration.current) return;
       if (await handleAuthError(error)) {
         return;
       }
@@ -190,6 +211,9 @@ export function useExpenseEditController() {
   useFocusEffect(
     useCallback(() => {
       void load();
+      return () => {
+        loadGeneration.current++;
+      };
     }, [load]),
   );
 
@@ -245,6 +269,7 @@ export function useExpenseEditController() {
     }
     const request = {
       ...validation.request,
+      ...(review && { approveSubmissionId: review.id }),
       ...(payments && { payments }),
       ...(savedCalculation && { calculation: savedCalculation }),
     };
@@ -265,11 +290,16 @@ export function useExpenseEditController() {
       if (await handleAuthError(error)) {
         return;
       }
-      setFormMessage(expenseSaveFailureMessage());
+      setFormMessage(
+        review && isApiStatus(error, 409)
+          ? '지출이나 답장이 바뀌었어요. 다시 불러와 검토해 주세요.'
+          : expenseSaveFailureMessage(),
+      );
     } finally {
       setSaving(false);
     }
   }, [
+    review,
     calculation,
     amountInput,
     currency,
@@ -415,7 +445,65 @@ export function useExpenseEditController() {
     });
   }
 
+  async function approveReply(request: UpdateExpenseRequest) {
+    if (
+      state.status !== 'success' ||
+      !state.expense.canEditCalculation ||
+      !request.approveSubmissionId ||
+      saving ||
+      deleting
+    )
+      return;
+    setSaving(true);
+    try {
+      const { tripId, id, tripDayId } = state.expense;
+      if (tripDayId) await updateExpense(tripId, tripDayId, id, request);
+      else await updateTripExpense(tripId, id, request);
+      await load();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function loadReply(reply: ExpenseSubmission) {
+    if (
+      state.status !== 'success' ||
+      !state.expense.canEditCalculation ||
+      reply.version !== replyList?.version ||
+      reply.status !== 'pending'
+    )
+      return;
+    const preview = previewSubmission(state.expense, reply);
+    setReview(reply);
+    if (preview) {
+      setSplitPolicy('manual');
+      setCalculation(preview.calculation);
+      setManualSplitInputs(preview.rows);
+      setSelectedSplitParticipantIds(preview.rows.map((p) => p.participantId));
+      const changes = preview.rows
+        .map((row) => {
+          const person = state.participants.find((p) => p.participantId === row.participantId);
+          const before =
+            state.expense.splits.find((s) => s.participant.participantId === row.participantId)?.amountMinor ?? 0;
+          return person && before !== row.amountMinor
+            ? person.displayName +
+                ' ' +
+                formatMoney(before, state.expense.currency) +
+                ' → ' +
+                formatMoney(row.amountMinor, state.expense.currency)
+            : null;
+        })
+        .filter(Boolean);
+      setFormMessage(['답장을 불러왔어요. 부담액을 확인하고 저장해 주세요.', ...changes].join('\n'));
+    } else {
+      setFormMessage('답장의 품목·사유를 확인하고 사람별 부담액을 입력한 뒤 저장해 주세요.');
+    }
+  }
   return {
+    replyList,
+    review,
+    loadReply,
+    approveReply,
     amountInput,
     paymentMethod,
     paymentRows,
