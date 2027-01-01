@@ -51,10 +51,13 @@ jobs:
           mkdir Expo-Go.app
           tar xzf expo.tar.gz -C Expo-Go.app
           test -s Expo-Go.app/Info.plist
+      - name: Start Metro while the Simulator boots
+        run: |
+          mkdir evidence
+          pnpm --filter @i-um/mobile exec expo start --go --localhost --no-dev --max-workers 2 > evidence/metro.log 2>&1 &
       - name: Boot iPhone
         timeout-minutes: 8
         run: |
-          mkdir evidence
           xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
           udid=$(node -e 'const devices = Object.values(require(process.env.RUNNER_TEMP + "/devices.json").devices).flat()
             const phones = devices.filter(d => d.name.startsWith("iPhone "))
@@ -69,8 +72,7 @@ jobs:
         timeout-minutes: 5
         shell: bash
         run: |
-          pnpm --filter @i-um/mobile exec expo start --go --localhost --no-dev > evidence/metro.log 2>&1 &
-          curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://localhost:8081/status | grep packager-status:running
+          curl --retry 60 --retry-connrefused --retry-delay 3 -fsS http://127.0.0.1:8081/status | grep packager-status:running
           # Match Expo CLI's scheme approval for this disposable Simulator only.
           defaults write "$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Preferences/com.apple.launchservices.schemeapproval.plist" \
             'com.apple.CoreSimulator.CoreSimulatorBridge-->exp' -string host.exp.Exponent
