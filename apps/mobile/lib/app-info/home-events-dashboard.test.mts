@@ -14,7 +14,7 @@ test('home follows the approved fixed-shell album layout', () => {
   assert.match(album, /다음 일정/);
   assert.match(album, /snapToInterval/);
   const inbox = read('lib/home-ui/SettlementInbox.tsx');
-  assert.match(inbox, /내 정산[\s\S]*정산완료[\s\S]*보낼 돈[\s\S]*filtered\.map/);
+  assert.match(inbox, /내 정산[\s\S]*filtered\.map[\s\S]*정산 완료[\s\S]*보낼 돈/);
   assert.match(read('lib/home-ui/CreationSheet.tsx'), /MeetingsService\.createMeeting/);
   assert.doesNotMatch(inbox, /SectionCard/);
   assert.match(read('app/settlement-requests.tsx'), /<SettlementInbox initialSending/);

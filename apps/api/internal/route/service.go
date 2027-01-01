@@ -74,30 +74,47 @@ func (s *Service) CreatePreview(ctx context.Context, userID string, tripID strin
 		return PreviewResult{}, err
 	}
 
-	found := false
+	var target, source *trip.ScheduleItem
 	var firstPending *trip.ScheduleItem
 	for index := range items {
 		item := items[index]
 		if item.ID == itemID {
-			found = true
+			target = &items[index]
+		}
+		if input.OriginScheduleItemID != nil && item.ID == *input.OriginScheduleItemID {
+			source = &items[index]
 		}
 		if item.ArrivedAt == nil && firstPending == nil {
 			firstPending = &items[index]
 		}
 	}
-	if !found {
+	if target == nil {
 		return PreviewResult{}, ErrNotFound
 	}
-	if firstPending == nil || firstPending.ID != itemID {
+	if input.OriginScheduleItemID != nil {
+		if source == nil {
+			return PreviewResult{}, ErrNotFound
+		}
+		if source == target {
+			return PreviewResult{}, ErrValidation
+		}
+		place := source.Place.RoutablePlace
+		if place == nil {
+			return PreviewResult{}, ErrUnsupportedPlace
+		}
+		if place.Latitude != input.Origin.Latitude || place.Longitude != input.Origin.Longitude {
+			return PreviewResult{}, ErrStaleItem
+		}
+	} else if target != firstPending {
 		return PreviewResult{}, ErrStaleItem
 	}
-	if firstPending.Place.RoutablePlace == nil {
+	if target.Place.RoutablePlace == nil {
 		return PreviewResult{}, ErrUnsupportedPlace
 	}
 
 	destination := GeoPoint{
-		Latitude:  firstPending.Place.RoutablePlace.Latitude,
-		Longitude: firstPending.Place.RoutablePlace.Longitude,
+		Latitude:  target.Place.RoutablePlace.Latitude,
+		Longitude: target.Place.RoutablePlace.Longitude,
 	}
 	if !validGeoPoint(destination) {
 		return PreviewResult{}, ErrUnsupportedPlace

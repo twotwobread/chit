@@ -20,7 +20,7 @@ const validReturnPath = `/invite/${validToken}` as const;
 
 test('invite login return path accepts only exact invite token paths', () => {
   assert.equal(buildInviteLoginReturnPath(validToken), validReturnPath);
-  assert.equal(buildInviteLoginReturnPath(` ${validToken} `), validReturnPath);
+  assert.equal(buildInviteLoginReturnPath(` ${validToken} `), null);
   assert.deepEqual(parseInviteLoginReturnPath(validReturnPath), { token: validToken, returnPath: validReturnPath });
 
   for (const unsafePath of [

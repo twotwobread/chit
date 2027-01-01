@@ -65,6 +65,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           './assets/fonts/Pretendard-Regular.otf',
           './assets/fonts/Pretendard-SemiBold.otf',
           './assets/fonts/Pretendard-Bold.otf',
+          './assets/fonts/Jua-Regular.ttf',
         ],
       },
     ],
@@ -73,6 +74,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   return {
     ...config,
     ...baseConfig,
+    extra: { ...config.extra, ...baseConfig.extra, androidMapsConfigured: Boolean(googleMapsAndroidApiKey) },
     plugins,
     ios: {
       ...iosConfig,

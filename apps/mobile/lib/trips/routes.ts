@@ -46,6 +46,10 @@ export function eventExpensesPath(eventId: string): `/events/${string}/expenses`
   return `/events/${eventId}/expenses`;
 }
 
+export function meetingPath(meetingId: string): `/meetings/${string}` {
+  return `/meetings/${meetingId}`;
+}
+
 export function tripRootPath(tripId: string): `/trips/${string}` {
   return `/trips/${tripId}`;
 }

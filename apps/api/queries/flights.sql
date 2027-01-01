@@ -501,3 +501,15 @@ SET status = CASE WHEN attempts + 1 >= 5 THEN 'failed' ELSE 'pending' END,
     last_error = sqlc.arg(last_error),
     updated_at = now()
 WHERE id = sqlc.arg(job_id)::uuid;
+
+-- name: LockNextBoardingCleanup :one
+SELECT id, object_key, object_generation, attempts, reason
+FROM storage_object_deletion_jobs
+WHERE bucket = sqlc.arg(bucket)
+  AND starts_with(object_key, 'boarding-passes/trips/')
+  AND status = 'pending'
+  AND attempts < 5
+  AND next_attempt_at <= now()
+ORDER BY next_attempt_at, id
+LIMIT 1
+FOR UPDATE SKIP LOCKED;

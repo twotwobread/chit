@@ -508,6 +508,9 @@ func (s apiServer) CreateTripExpense(w http.ResponseWriter, r *http.Request, tri
 		AmountMinor:         body.AmountMinor,
 		Currency:            optionalCurrencyFromOpenAPI(body.Currency),
 		ExpenseCategory:     optionalExpenseCategoryFromOpenAPI(body.ExpenseCategory),
+		PaymentMethod:       (*string)(body.PaymentMethod),
+		WalletSource:        (*string)(body.WalletSource),
+		RequestID:           body.RequestId,
 		ExpenseKind:         optionalExpenseKindFromOpenAPI(body.ExpenseKind),
 		PayerParticipantID:  body.PayerParticipantId,
 		SplitPolicy:         string(body.SplitPolicy),
@@ -516,6 +519,7 @@ func (s apiServer) CreateTripExpense(w http.ResponseWriter, r *http.Request, tri
 		Memo:                body.Memo,
 		IncludeInSettlement: body.IncludeInSettlement,
 		ReceiptDraftID:      body.ReceiptDraftId,
+		Calculation:         body.Calculation,
 	})
 	if err != nil {
 		writeQuickExpenseError(w, err)
@@ -668,6 +672,7 @@ func (s apiServer) UpdateTripExpense(w http.ResponseWriter, r *http.Request, tri
 		AmountMinor:         body.AmountMinor,
 		Currency:            optionalCurrencyFromOpenAPI(body.Currency),
 		ExpenseCategory:     optionalExpenseCategoryFromOpenAPI(body.ExpenseCategory),
+		PaymentMethod:       (*string)(body.PaymentMethod),
 		ExpenseKind:         optionalExpenseKindPtrFromOpenAPI(body.ExpenseKind),
 		PayerParticipantID:  body.PayerParticipantId,
 		SplitPolicy:         string(body.SplitPolicy),
@@ -678,6 +683,7 @@ func (s apiServer) UpdateTripExpense(w http.ResponseWriter, r *http.Request, tri
 		ScheduleItemID:      body.ScheduleItemId,
 		TripPlaceID:         body.TripPlaceId,
 		IncludeInSettlement: body.IncludeInSettlement,
+		Calculation:         body.Calculation,
 	})
 	if err != nil {
 		writeDayExpenseMutationError(w, err)
@@ -736,6 +742,7 @@ func (s apiServer) UpdateExpense(w http.ResponseWriter, r *http.Request, tripId 
 		AmountMinor:         body.AmountMinor,
 		Currency:            optionalCurrencyFromOpenAPI(body.Currency),
 		ExpenseCategory:     optionalExpenseCategoryFromOpenAPI(body.ExpenseCategory),
+		PaymentMethod:       (*string)(body.PaymentMethod),
 		ExpenseKind:         optionalExpenseKindPtrFromOpenAPI(body.ExpenseKind),
 		PayerParticipantID:  body.PayerParticipantId,
 		SplitPolicy:         string(body.SplitPolicy),
@@ -746,6 +753,7 @@ func (s apiServer) UpdateExpense(w http.ResponseWriter, r *http.Request, tripId 
 		ScheduleItemID:      body.ScheduleItemId,
 		TripPlaceID:         body.TripPlaceId,
 		IncludeInSettlement: body.IncludeInSettlement,
+		Calculation:         body.Calculation,
 	})
 	if err != nil {
 		writeDayExpenseMutationError(w, err)
@@ -792,6 +800,9 @@ func (s apiServer) CreateQuickExpense(w http.ResponseWriter, r *http.Request, tr
 		AmountMinor:         body.AmountMinor,
 		Currency:            optionalCurrencyFromOpenAPI(body.Currency),
 		ExpenseCategory:     optionalExpenseCategoryFromOpenAPI(body.ExpenseCategory),
+		PaymentMethod:       (*string)(body.PaymentMethod),
+		WalletSource:        (*string)(body.WalletSource),
+		RequestID:           body.RequestId,
 		ExpenseKind:         optionalExpenseKindFromOpenAPI(body.ExpenseKind),
 		PayerParticipantID:  body.PayerParticipantId,
 		SplitPolicy:         string(body.SplitPolicy),
@@ -801,6 +812,7 @@ func (s apiServer) CreateQuickExpense(w http.ResponseWriter, r *http.Request, tr
 		ClientMutationID:    body.ClientMutationId,
 		Memo:                body.Memo,
 		ReceiptDraftID:      body.ReceiptDraftId,
+		Calculation:         body.Calculation,
 	})
 	if err != nil {
 		writeQuickExpenseError(w, err)
@@ -1180,8 +1192,9 @@ func (s apiServer) CreateRoutePreview(w http.ResponseWriter, r *http.Request, tr
 		mode = string(*body.Mode)
 	}
 	result, err := s.routes.CreatePreview(r.Context(), authContext.UserID, tripId, tripDayId, scheduleItemId, route.PreviewInput{
-		Origin: route.GeoPoint{Latitude: body.Origin.Latitude, Longitude: body.Origin.Longitude},
-		Mode:   mode,
+		OriginScheduleItemID: body.OriginScheduleItemId,
+		Origin:               route.GeoPoint{Latitude: body.Origin.Latitude, Longitude: body.Origin.Longitude},
+		Mode:                 mode,
 	})
 	if err != nil {
 		writeRoutePreviewError(w, err)

@@ -1,3 +1,7 @@
+import { reasons } from '../trips/calculation';
+import { ItemShares } from './ItemShares';
+import { CurrencyField } from './ExpenseCurrencyPickerSheet';
+import { isZeroDecimalCurrency } from '../trips/currencies';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -6,6 +10,7 @@ import { type SupportedCurrency } from '@i-um/api-contract';
 import { ChoiceChip, FormField, InlineAction, PrimaryButton, SegmentedControl, SelectableCard, theme } from '../design';
 import { expenseCategoryValues, getExpenseCategoryMarkerMeta, type ExpenseCategory } from './expense-category-markers';
 import {
+  buildMixedPreview,
   buildQuickExpenseManualSplitSummary,
   formatMoney,
   type QuickExpenseManualSplitInput,
@@ -40,7 +45,6 @@ export type ExpenseFormParticipantOption = {
   selected: boolean;
 };
 
-const supportedCurrencyValues: SupportedCurrency[] = ['KRW', 'JPY', 'USD', 'EUR'];
 const SPLIT_POLICY_LABELS: Record<QuickExpenseSplitPolicy, string> = {
   equal: '1/N 분할',
   manual: '직접 분할',
@@ -56,24 +60,7 @@ export function ExpenseCurrencySelector({
   disabled: boolean;
   onSelectCurrency: (currency: SupportedCurrency) => void;
 }) {
-  return (
-    <FormField disabled={disabled} label="통화">
-      <View style={styles.optionList}>
-        {supportedCurrencyValues.map((option) => {
-          const selected = option === currency;
-          return (
-            <ChoiceChip
-              disabled={disabled}
-              key={option}
-              label={currencyOptionLabel(option)}
-              onPress={() => onSelectCurrency(option)}
-              selected={selected}
-            />
-          );
-        })}
-      </View>
-    </FormField>
-  );
+  return <CurrencyField label="통화" currency={currency} disabled={disabled} onSelectCurrency={onSelectCurrency} />;
 }
 
 export function ExpenseCategorySelector({
@@ -281,6 +268,8 @@ export function ExpenseFormScheduleSelector({
 }
 
 export function ExpensePaymentSplitSheet({
+  evidence,
+  original,
   amountInput,
   currency,
   disabled,
@@ -299,6 +288,8 @@ export function ExpensePaymentSplitSheet({
   splitPreviewRows,
   visible,
 }: {
+  evidence?: import('../trips/calculation').CalculationProps;
+  original?: { currency: SupportedCurrency; amount: string };
   amountInput: string;
   currency: SupportedCurrency;
   disabled: boolean;
@@ -322,6 +313,12 @@ export function ExpensePaymentSplitSheet({
       <View style={styles.sheetContent}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sheetTitle}>결제/분할 설정</Text>
+          {evidence?.calculation?.fx && currency === 'KRW' && evidence.calculation.fx.won === amountInput ? (
+            <Text style={styles.helper}>
+              {evidence.calculation.fx.amount} {evidence.calculation.fx.currency} ·{' '}
+              {reasons[evidence.calculation.fx.basis]} {amountInput}원
+            </Text>
+          ) : null}
           <Text style={styles.helper}>누가 냈고 누구와 나눌지 설정해요.</Text>
         </View>
 
@@ -386,6 +383,8 @@ export function ExpensePaymentSplitSheet({
           </>
         ) : (
           <ExpenseManualSplitSection
+            evidence={evidence}
+            original={original}
             amountInput={amountInput}
             currency={currency}
             disabled={disabled}
@@ -467,7 +466,161 @@ export function ExpenseSplitRowsSection({
   );
 }
 
+function MixedSplitHelper({
+  evidence,
+  original,
+  amountInput,
+  currency,
+  disabled,
+  participants,
+  onUpdate,
+  children,
+}: {
+  evidence?: import('../trips/calculation').CalculationProps;
+  original?: { currency: SupportedCurrency; amount: string };
+  amountInput: string;
+  currency: SupportedCurrency;
+  disabled: boolean;
+  participants: ExpenseFormParticipantOption[];
+  children: React.ReactNode;
+  onUpdate: (participantId: string, amount: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const saved = evidence?.calculation?.mixed;
+  const [items, setItems] = useState(saved?.items ?? []);
+  const [adjusted, setAdjusted] = useState(saved?.adjusted ?? false);
+  const [receipt, setReceipt] = useState<SupportedCurrency>(saved?.sourceCurrency ?? original?.currency ?? currency);
+  const [sourceInput, setSourceInput] = useState(saved?.sourceInput ?? original?.amount ?? '');
+  const [amounts, setAmounts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(saved?.people.map((p) => [p.participantId, p.amountInput]) ?? []),
+  );
+  if (!participants.length) return children;
+  const people = participants.map(({ participantId }) => ({
+    participantId,
+    amountInput: amounts[participantId] ?? '',
+  }));
+  const preview = buildMixedPreview({ amountInput, currency, sourceInput, sourceCurrency: receipt, adjusted, people });
+  const inputProps = {
+    editable: !disabled,
+    keyboardType: isZeroDecimalCurrency(receipt) ? ('number-pad' as const) : ('decimal-pad' as const),
+    placeholder: '0',
+    placeholderTextColor: theme.color.textFaint,
+    style: styles.manualSplitInput,
+  };
+  return (
+    <>
+      <InlineAction
+        disabled={disabled}
+        expanded={open}
+        label={open ? '개인 금액 접기' : '개인 금액 먼저 나누기'}
+        onPress={() => setOpen(!open)}
+      />
+      {open ? (
+        <View style={styles.splitRowList}>
+          <CurrencyField
+            label="영수증 통화"
+            currency={receipt}
+            disabled={disabled}
+            onSelectCurrency={(next) => {
+              if (next !== receipt) {
+                setReceipt(next);
+                setAdjusted(false);
+                setSourceInput('');
+                setAmounts({});
+              }
+            }}
+          />
+          {receipt === currency ? (
+            <InlineAction
+              disabled={disabled}
+              label={adjusted ? '실결제액 그대로 나누기' : '할인·세금·팁·환불 반영'}
+              selected={adjusted}
+              onPress={() => setAdjusted(!adjusted)}
+            />
+          ) : null}
+          {adjusted ? (
+            <Text style={styles.helper}>조정 전 총액과 개인 금액을 입력하면 실결제액에 맞춰 비례 배분해요.</Text>
+          ) : null}
+          {receipt !== currency || adjusted ? (
+            <View style={styles.manualSplitRow}>
+              <Text style={styles.splitName}>{adjusted ? '조정 전 총액' : '영수증 총액'}</Text>
+              <TextInput
+                {...inputProps}
+                accessibilityLabel={`영수증 총액 ${receipt}`}
+                value={sourceInput}
+                onChangeText={setSourceInput}
+              />
+            </View>
+          ) : null}
+          <ItemShares
+            key={receipt}
+            currency={receipt}
+            participants={participants}
+            disabled={disabled}
+            sourceInput={receipt === currency && !adjusted ? amountInput : sourceInput}
+            initial={items}
+            onApply={(values, rows) => {
+              setItems(rows);
+              setAmounts(values);
+            }}
+          />
+          <Text style={styles.helper}>개인 금액을 뺀 나머지는 선택한 {people.length}명이 똑같이 나눠요.</Text>
+          {participants.map(({ participantId, displayName }, index) => (
+            <View key={participantId} style={styles.manualSplitRow}>
+              <View style={styles.mixedName}>
+                <Text style={styles.label}>{displayName}</Text>
+                {preview.rows ? (
+                  <Text style={styles.helper}>부담 {formatMoney(preview.rows[index].amountMinor, currency)}</Text>
+                ) : null}
+              </View>
+              <TextInput
+                {...inputProps}
+                accessibilityLabel={`${displayName} 개인 금액 ${receipt}`}
+                value={people[index].amountInput}
+                onChangeText={(value) => setAmounts((current) => ({ ...current, [participantId]: value }))}
+              />
+            </View>
+          ))}
+          {preview.rows ? (
+            <Text style={styles.label}>함께 나눌 금액 {formatMoney(preview.sharedMinor, receipt)}</Text>
+          ) : (
+            <Text style={styles.errorMessage}>{preview.error}</Text>
+          )}
+          <Text style={styles.helper}>
+            {evidence
+              ? '개인 금액과 나머지를 합쳐 부담액에 반영해요.'
+              : '최종 부담액만 저장돼요. 계산 근거는 지출 작성자만 저장할 수 있어요.'}
+          </Text>
+          <PrimaryButton
+            disabled={disabled || !preview.rows}
+            label="부담액에 적용"
+            onPress={() => {
+              if (!preview.rows || disabled) return;
+              evidence?.onCalculation?.({
+                ...evidence.calculation,
+                mixed: {
+                  sourceCurrency: receipt,
+                  sourceInput: receipt === currency && !adjusted ? amountInput : sourceInput,
+                  adjusted,
+                  people,
+                  items,
+                },
+              });
+              for (const row of preview.rows) onUpdate(row.participantId, row.amountInput);
+              setOpen(false);
+            }}
+          />
+        </View>
+      ) : (
+        children
+      )}
+    </>
+  );
+}
+
 function ExpenseManualSplitSection({
+  evidence,
+  original,
   amountInput,
   currency,
   disabled,
@@ -477,6 +630,8 @@ function ExpenseManualSplitSection({
   onUpdateManualSplitInput,
   participants,
 }: {
+  evidence?: import('../trips/calculation').CalculationProps;
+  original?: { currency: SupportedCurrency; amount: string };
   amountInput: string;
   currency: SupportedCurrency;
   disabled: boolean;
@@ -520,31 +675,42 @@ function ExpenseManualSplitSection({
           </Pressable>
         ))}
       </View>
-      <View style={styles.splitRowList}>
-        {selectedParticipants.map((participant) => (
-          <View key={participant.participantId} style={styles.manualSplitRow}>
-            <Text style={styles.splitName}>{participant.displayName}</Text>
-            <TextInput
-              accessibilityLabel={`${participant.displayName} 부담 금액`}
-              editable={!disabled}
-              keyboardType={currency === 'KRW' || currency === 'JPY' ? 'number-pad' : 'decimal-pad'}
-              onChangeText={(value) => onUpdateManualSplitInput(participant.participantId, value)}
-              placeholder="0"
-              placeholderTextColor={theme.color.textFaint}
-              style={styles.manualSplitInput}
-              value={inputByParticipantId.get(participant.participantId) ?? ''}
-            />
-          </View>
-        ))}
-      </View>
-      <Text style={styles.helper}>
-        입력 합계 {formatMoney(summary.splitAmountMinor, currency)} / 총액{' '}
-        {summary.totalAmountMinor === null ? '-' : formatMoney(summary.totalAmountMinor, currency)}
-      </Text>
-      {differenceLabel ? <Text style={styles.helper}>{differenceLabel}</Text> : null}
-      {errorMessage || summary.validationMessage ? (
-        <Text style={styles.errorMessage}>{errorMessage ?? summary.validationMessage}</Text>
-      ) : null}
+      <MixedSplitHelper
+        evidence={evidence}
+        original={original}
+        key={currency}
+        amountInput={amountInput}
+        currency={currency}
+        disabled={disabled}
+        participants={selectedParticipants}
+        onUpdate={onUpdateManualSplitInput}
+      >
+        <View style={styles.splitRowList}>
+          {selectedParticipants.map((participant) => (
+            <View key={participant.participantId} style={styles.manualSplitRow}>
+              <Text style={styles.splitName}>{participant.displayName}</Text>
+              <TextInput
+                accessibilityLabel={`${participant.displayName} 부담 금액`}
+                editable={!disabled}
+                keyboardType={isZeroDecimalCurrency(currency) ? 'number-pad' : 'decimal-pad'}
+                onChangeText={(value) => onUpdateManualSplitInput(participant.participantId, value)}
+                placeholder="0"
+                placeholderTextColor={theme.color.textFaint}
+                style={styles.manualSplitInput}
+                value={inputByParticipantId.get(participant.participantId) ?? ''}
+              />
+            </View>
+          ))}
+        </View>
+        <Text style={styles.helper}>
+          입력 합계 {formatMoney(summary.splitAmountMinor, currency)} / 총액{' '}
+          {summary.totalAmountMinor === null ? '-' : formatMoney(summary.totalAmountMinor, currency)}
+        </Text>
+        {differenceLabel ? <Text style={styles.helper}>{differenceLabel}</Text> : null}
+        {errorMessage || summary.validationMessage ? (
+          <Text style={styles.errorMessage}>{errorMessage ?? summary.validationMessage}</Text>
+        ) : null}
+      </MixedSplitHelper>
     </View>
   );
 }
@@ -561,23 +727,6 @@ function ExpenseSettlementChoice({
   selected: boolean;
 }) {
   return <SelectableCard checked={selected} description={description} mode="radio" onPress={onPress} title={label} />;
-}
-
-function currencyOptionLabel(currency: SupportedCurrency): string {
-  switch (currency) {
-    case 'KRW':
-      return 'KRW 원';
-    case 'JPY':
-      return 'JPY 엔';
-    case 'USD':
-      return 'USD 달러';
-    case 'EUR':
-      return 'EUR 유로';
-    default: {
-      const exhaustive: never = currency;
-      return exhaustive;
-    }
-  }
 }
 
 function manualSplitDifferenceLabel(differenceMinor: number | null, currency: SupportedCurrency): string | null {
@@ -654,11 +803,11 @@ const styles = StyleSheet.create({
     fontSize: theme.font.size.label,
     fontWeight: theme.font.weight.bold,
   },
+  mixedName: { flex: 1 },
   manualSplitInput: {
-    backgroundColor: theme.color.surface,
-    borderColor: theme.color.borderDefault,
+    backgroundColor: theme.color.surfaceSunken,
     borderRadius: theme.radius.md,
-    borderWidth: 1,
+    maxWidth: '55%',
     color: theme.color.textStrong,
     fontFamily: theme.font.family.regular,
     minWidth: 120,
@@ -789,10 +938,8 @@ const styles = StyleSheet.create({
     gap: theme.space[3],
   },
   splitSection: {
-    backgroundColor: theme.color.surfaceSunken,
-    borderColor: theme.color.borderSubtle,
+    backgroundColor: theme.color.surface,
     borderRadius: theme.radius.md,
-    borderWidth: 1,
     gap: theme.space[4],
     padding: theme.space[4],
   },

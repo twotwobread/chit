@@ -1,24 +1,27 @@
+import type { LegLoader } from '../trips/itinerary-leg';
 import { useRef, useState, type ReactNode } from 'react';
 
 import type { TripDay, TripDefaultTravelMode, TripDestination } from '@i-um/api-contract';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Bus, ChevronDown, ChevronRight } from 'lucide-react-native';
 
 import { ScreenBackground, theme } from '../design';
-import { buildTripRootFabLayout, shouldShowTripRootFab } from '../trips/trip-root-fab-layout';
 import { DayItineraryContent, DeletePlaceConfirmationModal } from './DayItineraryEditorParts';
 import { KeyboardAwareFormScrollView } from './KeyboardAwareFormScrollView';
 import { styles } from './DayItineraryEditorStyles';
-import { TripRootFab } from './TripRootFab';
 import { buildTripDefaultTravelModeSelectorViewModel } from '../trips/travel-mode';
 import { useDayItineraryEditorController } from './useDayItineraryEditorController';
+import { IconTile, iconTileColor, V3_ICON_SIZE } from './SecondaryScreenRows';
 
 export type DayItineraryEditorProps = {
+  legLoader: LegLoader;
   tripId?: string;
   date?: string;
   initialAction?: string;
   showHeader?: boolean;
   headerContent?: ReactNode;
+  /** Rendered at the end of the scrolling planner, below the lodging and travel mode rows. */
+  footerContent?: ReactNode;
   tripDays?: TripDay[];
   tripDestinations?: TripDestination[];
   defaultTravelMode?: TripDefaultTravelMode;
@@ -27,11 +30,13 @@ export type DayItineraryEditorProps = {
 };
 
 export function DayItineraryEditor({
+  legLoader,
   tripId,
   date,
   initialAction,
   showHeader = true,
   headerContent,
+  footerContent,
   tripDays = [],
   tripDestinations = [],
   defaultTravelMode,
@@ -44,16 +49,17 @@ export function DayItineraryEditor({
     beginDelete,
     beginEdit,
     beginMove,
-    beginReorder,
     cancelDelete,
     cancelEdit,
     cancelLodgingPicker,
     cancelMove,
     cancelReorder,
     clearContentFocusRequest,
+    commitDirectReorder,
     contentFocusRequest,
     copyPlaceAddress,
     deleteState,
+    directReorderState,
     editState,
     getReorderScrollOffsetY,
     goToLogin,
@@ -73,6 +79,7 @@ export function DayItineraryEditor({
     reorderState,
     requestReorderAutoScroll,
     requestSharedUpdateReload,
+    retryDirectReorder,
     scrollViewRef,
     setReorderDragActive,
     sharedUpdateBanner,
@@ -84,6 +91,7 @@ export function DayItineraryEditor({
     submitMoveToDay,
     submitReorder,
     submitSelectLodgingPlace,
+    undoDirectReorder,
     updateEditValues,
     updateScrollContentSize,
     updateScrollLayout,
@@ -91,9 +99,6 @@ export function DayItineraryEditor({
   } = useDayItineraryEditorController({ tripId, date, initialAction, tripDays, tripDestinations, onRequestDayChange });
   const [travelModeSaving, setTravelModeSaving] = useState(false);
   const [travelModeFeedback, setTravelModeFeedback] = useState<string | null>(null);
-  const insets = useSafeAreaInsets();
-  // TripTabBar already reserves the bottom safe area below this screen.
-  const addFabLayout = buildTripRootFabLayout({ rightInset: insets.right });
   const viewportRef = useRef<View>(null);
   const viewportTop = useRef(0);
   const measureViewport = () =>
@@ -101,18 +106,12 @@ export function DayItineraryEditor({
       viewportTop.current = y;
     });
   const canMovePlaces = Boolean(date && tripDays.some((day) => day.id !== date));
-  const showAddFab = shouldShowTripRootFab({
-    hasAction: true,
-    isBlocked:
-      isDeleteModalVisible ||
-      editState.status !== 'idle' ||
-      reorderState.status !== 'idle' ||
-      moveState.status !== 'idle',
-    status: state.status === 'success' ? 'ready' : state.status,
-  });
-  const fabScrollExtraBottomSpacing = showAddFab
-    ? Math.max(0, addFabLayout.scrollContent.paddingBottom - Math.max(0, insets.bottom))
-    : 0;
+  // The add action lives inline under the timeline (v3), so nothing floats over the lodging or footer rows.
+  const addPlaceBlocked =
+    isDeleteModalVisible ||
+    editState.status !== 'idle' ||
+    reorderState.status !== 'idle' ||
+    moveState.status !== 'idle';
 
   return (
     <ScreenBackground style={styles.root}>
@@ -138,29 +137,11 @@ export function DayItineraryEditor({
 
         {state.status === 'success' ? (
           <>
-            {defaultTravelMode && onDefaultTravelModeChange ? (
-              <DefaultTravelModeQuickSelector
-                disabled={travelModeSaving}
-                feedback={travelModeFeedback}
-                mode={defaultTravelMode}
-                onSelect={async (mode) => {
-                  if (mode === defaultTravelMode) {
-                    return;
-                  }
-                  setTravelModeSaving(true);
-                  setTravelModeFeedback(null);
-                  try {
-                    await onDefaultTravelModeChange(mode);
-                    setTravelModeFeedback('기본 이동 방식을 저장했어요.');
-                  } catch {
-                    setTravelModeFeedback('기본 이동 방식을 저장할 수 없어요. 잠시 후 다시 시도해주세요.');
-                  } finally {
-                    setTravelModeSaving(false);
-                  }
-                }}
-              />
-            ) : null}
             <DayItineraryContent
+              legLoader={legLoader}
+              tripId={tripId}
+              day={date}
+              travelMode={defaultTravelMode}
               renderScrollBody={(body) => (
                 <View
                   ref={viewportRef}
@@ -174,7 +155,6 @@ export function DayItineraryEditor({
                   <KeyboardAwareFormScrollView
                     ref={scrollViewRef}
                     contentContainerStyle={styles.scrollContent}
-                    keyboardExtraBottomSpacing={fabScrollExtraBottomSpacing}
                     onContentSizeChange={updateScrollContentSize}
                     onScroll={updateScrollOffset}
                     scrollEnabled={!isReorderDragging}
@@ -182,20 +162,57 @@ export function DayItineraryEditor({
                     style={styles.scroll}
                   >
                     {body}
+                    {footerContent}
                   </KeyboardAwareFormScrollView>
                 </View>
               )}
+              addPlaceDisabled={addPlaceBlocked}
               canMovePlaces={canMovePlaces}
+              onAddPlace={addPlace}
+              directReorderState={directReorderState}
+              footerContent={
+                defaultTravelMode && onDefaultTravelModeChange ? (
+                  <DefaultTravelModeQuickSelector
+                    disabled={travelModeSaving}
+                    feedback={travelModeFeedback}
+                    mode={defaultTravelMode}
+                    onSelect={async (mode) => {
+                      if (mode === defaultTravelMode) {
+                        return;
+                      }
+                      setTravelModeSaving(true);
+                      setTravelModeFeedback(null);
+                      try {
+                        await onDefaultTravelModeChange(mode);
+                        setTravelModeFeedback('기본 이동 방식을 저장했어요.');
+                      } catch {
+                        setTravelModeFeedback('기본 이동 방식을 저장할 수 없어요. 잠시 후 다시 시도해주세요.');
+                      } finally {
+                        setTravelModeSaving(false);
+                      }
+                    }}
+                  />
+                ) : null
+              }
+              onCommitDirectReorder={(draft) => void commitDirectReorder(draft)}
+              onRetryDirectReorder={() => void retryDirectReorder()}
+              onUndoDirectReorder={() => {
+                if (state.status === 'success') void undoDirectReorder(state.viewModel);
+              }}
               editState={editState}
               focusRequest={contentFocusRequest}
               getReorderScrollOffsetY={getReorderScrollOffsetY}
-              onFocusRequestHandled={clearContentFocusRequest}
+              onFocusRequestHandled={() => {
+                if (contentFocusRequest?.target.kind === 'lodgingPanel') {
+                  scrollViewRef.current?.scrollToEnd({ animated: false });
+                }
+                clearContentFocusRequest();
+              }}
               onCopyAddress={(item) => void copyPlaceAddress(item)}
               onDeletePlace={beginDelete}
               onCancelEdit={cancelEdit}
               onEditPlace={beginEdit}
               onMovePlace={beginMove}
-              onEnterReorderMode={() => beginReorder(state.viewModel)}
               onExitReorderMode={cancelReorder}
               lodgingPickerState={lodgingPickerState}
               lodgingState={lodgingState}
@@ -258,15 +275,6 @@ export function DayItineraryEditor({
           </View>
         ) : null}
       </View>
-      {showAddFab ? (
-        <TripRootFab
-          accessibilityHint="장소 검색으로 일정 추가를 시작합니다."
-          accessibilityLabel="일정 추가"
-          layout={addFabLayout.fab}
-          tone="coral"
-          onPress={addPlace}
-        />
-      ) : null}
       {isDeleteModalVisible && deleteState.status !== 'idle' ? (
         <DeletePlaceConfirmationModal
           deleteState={deleteState}
@@ -289,17 +297,30 @@ function DefaultTravelModeQuickSelector({ disabled, feedback, mode, onSelect }: 
   const [expanded, setExpanded] = useState(false);
   const viewModel = buildTripDefaultTravelModeSelectorViewModel(mode);
 
+  const selectedLabel = viewModel.options.find((option) => option.selected)?.label;
+
   return (
-    <View style={styles.defaultTravelModeCard}>
+    <View style={travelStyles.container}>
       <Pressable
+        accessibilityHint="눌러서 이동 방식을 바꿔요."
+        accessibilityLabel={`기본 이동 방식 ${selectedLabel ?? ''}`}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         onPress={() => setExpanded(!expanded)}
-        style={styles.defaultTravelModeTextGroup}
+        style={({ pressed }) => [travelStyles.row, pressed ? travelStyles.pressed : null]}
       >
-        <Text style={styles.defaultTravelModeTitle}>
-          {viewModel.label}: {viewModel.options.find((option) => option.selected)?.label} {expanded ? '▴' : '▾'}
-        </Text>
+        <IconTile tone="blue">
+          <Bus color={iconTileColor('blue')} size={V3_ICON_SIZE} strokeWidth={2} />
+        </IconTile>
+        <View style={travelStyles.body}>
+          <Text style={travelStyles.label}>기본 이동 방식</Text>
+          <Text style={travelStyles.caption}>{selectedLabel}</Text>
+        </View>
+        {expanded ? (
+          <ChevronDown color={theme.color.v3.chevron} size={17} strokeWidth={2} />
+        ) : (
+          <ChevronRight color={theme.color.v3.chevron} size={17} strokeWidth={2} />
+        )}
       </Pressable>
       {expanded ? (
         <View style={styles.defaultTravelModeOptions}>
@@ -333,3 +354,25 @@ function DefaultTravelModeQuickSelector({ disabled, feedback, mode, onSelect }: 
     </View>
   );
 }
+
+// Mock 01 `.row`: lives inside the shared lodging/travel V3Card, so no own border or background.
+const travelStyles = StyleSheet.create({
+  body: { flex: 1, minWidth: 0 },
+  caption: {
+    color: theme.color.v3.muted,
+    fontFamily: theme.font.family.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 3,
+  },
+  container: { gap: theme.space[2] },
+  label: {
+    color: theme.color.v3.ink,
+    fontFamily: theme.font.family.bold,
+    fontSize: 16,
+    fontWeight: theme.font.weight.bold,
+    lineHeight: 23,
+  },
+  pressed: { opacity: 0.72 },
+  row: { alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 64 },
+});

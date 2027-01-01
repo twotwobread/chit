@@ -25,6 +25,7 @@ import { createDayItineraryDeleteActions } from './day-itinerary-editor-delete-a
 import { createDayItineraryEditActions } from './day-itinerary-editor-edit-actions';
 import { createDayItineraryLodgingActions } from './day-itinerary-editor-lodging-actions';
 import { createDayItineraryReorderActions } from './day-itinerary-editor-reorder-actions';
+import type { DirectReorderState } from '../trips/direct-reorder';
 import { useDayItineraryMapActions } from './useDayItineraryMapActions';
 import { useDayItineraryReorderAutoScroll } from './useDayItineraryReorderAutoScroll';
 import {
@@ -84,6 +85,12 @@ export function useDayItineraryEditorController({
   const [lodgingState, setLodgingState] = useState<LodgingState>({ status: 'idle' });
   const [lodgingPickerState, setLodgingPickerState] = useState<LodgingPlacePickerState>({ status: 'idle' });
   const [reorderFeedback, setReorderFeedback] = useState<string | null>(null);
+  const [directReorderState, setDirectReorderStateValue] = useState<DirectReorderState>({ status: 'idle' });
+  const directReorderStateRef = useRef<DirectReorderState>({ status: 'idle' });
+  const setDirectReorderState = useCallback((next: DirectReorderState) => {
+    directReorderStateRef.current = next;
+    setDirectReorderStateValue(next);
+  }, []);
   const [contentFocusRequest, setContentFocusRequest] = useState<DayItineraryContentFocusRequest | null>(null);
   const [sharedUpdateState, setSharedUpdateState] = useState<DayItinerarySharedUpdateState>({
     baselineSignature: null,
@@ -492,21 +499,24 @@ export function useDayItineraryEditorController({
     tripId,
   });
 
-  const { beginReorder, moveReorderItem, submitReorder } = createDayItineraryReorderActions({
-    applyItineraryResponse,
-    clearMapActionFeedback,
-    date,
-    deleteOriginFocusTargetRef,
-    handleRecoverableMutationError,
-    load,
-    reorderState,
-    setDeleteState,
-    setEditState,
-    setLodgingState,
-    setReorderFeedback,
-    setReorderState,
-    tripId,
-  });
+  const { beginReorder, commitDirectReorder, moveReorderItem, retryDirectReorder, submitReorder, undoDirectReorder } =
+    createDayItineraryReorderActions({
+      applyItineraryResponse,
+      clearMapActionFeedback,
+      date,
+      directReorderStateRef,
+      deleteOriginFocusTargetRef,
+      handleRecoverableMutationError,
+      load,
+      reorderState,
+      setDeleteState,
+      setDirectReorderState,
+      setEditState,
+      setLodgingState,
+      setReorderFeedback,
+      setReorderState,
+      tripId,
+    });
 
   useEffect(() => {
     if (!initialAction || handledInitialActionRef.current === initialAction || state.status !== 'success') {
@@ -681,6 +691,8 @@ export function useDayItineraryEditorController({
     cancelLodgingPicker,
     cancelReorder,
     clearContentFocusRequest,
+    commitDirectReorder,
+    directReorderState,
     contentFocusRequest,
     copyPlaceAddress,
     deleteState,
@@ -704,7 +716,9 @@ export function useDayItineraryEditorController({
     reorderState,
     requestReorderAutoScroll,
     requestSharedUpdateReload,
+    retryDirectReorder,
     scrollViewRef,
+    undoDirectReorder,
     beginMove,
     cancelMove,
     setReorderDragActive,

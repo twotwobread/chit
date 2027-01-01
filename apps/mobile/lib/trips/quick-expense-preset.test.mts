@@ -5,6 +5,8 @@ import type { TripParticipantListItem } from '@i-um/api-contract';
 
 import {
   buildQuickExpenseFirstDefaultPreset,
+  loadQuickExpensePreset,
+  saveQuickExpensePreset,
   parseQuickExpensePreset,
   pruneQuickExpensePreset,
   serializeQuickExpensePreset,
@@ -131,4 +133,24 @@ test('all equally mode resolves against current participants and solo disables s
     splitParticipantIds: ['me'],
     splitTargetMode: 'self',
   });
+});
+
+test('last payment method belongs to the signed-in user and trip, including solo trips', async () => {
+  const values = new Map<string, string>();
+  const storage = {
+    async getItemAsync(key: string) {
+      return values.get(key) ?? null;
+    },
+    async setItemAsync(key: string, value: string) {
+      values.set(key, value);
+    },
+  };
+  const scope = { ownerUserId: 'alice', tripId: 'tokyo', storage, participants: [me] };
+  const preset = buildQuickExpenseFirstDefaultPreset(scope);
+  await saveQuickExpensePreset({ ...scope, preset: { ...preset, paymentMethod: 'card' } });
+  assert.equal((await loadQuickExpensePreset(scope)).paymentMethod, 'card');
+  assert.equal((await loadQuickExpensePreset({ ...scope, ownerUserId: 'bob' })).paymentMethod, undefined);
+  assert.equal((await loadQuickExpensePreset({ ...scope, tripId: 'seoul' })).paymentMethod, undefined);
+  await saveQuickExpensePreset({ ...scope, preset });
+  assert.equal((await loadQuickExpensePreset(scope)).paymentMethod, undefined);
 });

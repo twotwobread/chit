@@ -22,6 +22,7 @@ import {
 } from '../trips/trip-map';
 import { type TripTabUnavailableViewModel } from '../trips/trip-tabs';
 import { DayChips } from './DayChips';
+import { MapMemories } from './MapMemories';
 import { GooglePlaceMapSearch } from './GooglePlaceMapSearch';
 import { type RouteMapPlace, type RouteMapPolyline } from './RouteMap';
 import { TripStateCard } from './TripScreenScaffold';
@@ -97,10 +98,14 @@ export function MapContent({
     () => selectedScheduleResults.map((result) => result.id),
     [selectedScheduleResults],
   );
+  const [showMemories, setShowMemories] = useState(false);
   const mapSearchKey = selectedDayId;
 
   return (
     <View style={styles.mapFullScreenRoot}>
+      {showMemories ? (
+        <MapMemories key={tripId} tripId={tripId} days={routeChips} onClose={() => setShowMemories(false)} />
+      ) : null}
       <GooglePlaceMapSearch
         actionMode="scheduleAdd"
         actionState={scheduleAddState}
@@ -122,9 +127,11 @@ export function MapContent({
         onClearRoutePlaceSelection={onClearRoutePlaceSelection}
         onPrimaryAction={(result) => onScheduleSelect(result)}
         onResetActionState={onResetScheduleAddState}
-        onRouteChipPress={(chipId) => onToggleRouteLayer(chipId as TripMapRouteLayerChipId)}
+        onRouteChipPress={(chipId) =>
+          chipId === 'memories' ? setShowMemories(true) : onToggleRouteLayer(chipId as TripMapRouteLayerChipId)
+        }
         onRoutePlacePress={onRoutePlacePress}
-        routeChips={routeChips}
+        routeChips={[{ id: 'memories', label: '장소별 기록' }, ...routeChips]}
         routePlaces={mapPlaces}
         routePolylines={routePolylines}
         selectedBatchPlaceIds={selectedSchedulePlaceIds}

@@ -800,6 +800,35 @@ paths:
                 type: array
                 items: {$ref: '#/components/schemas/PersonalSettlementRequest'}
         '401': {description: Unauthorized.}
+  /me/settlement-requests/{requestId}/sent:
+    put:
+      operationId: markSettlementSent
+      description: Sender records an external transfer. Repeated calls are idempotent.
+      tags: [Events]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: requestId, in: path, required: true, schema: {type: string}}
+      responses:
+        '204': {description: Recorded.}
+        '400': {description: Invalid request identifier.}
+        '401': {description: Unauthorized.}
+        '403': {description: Wrong participant role.}
+        '404': {description: No visible request.}
+  /me/settlement-requests/{requestId}/confirmed:
+    put:
+      operationId: confirmSettlementReceipt
+      description: Receiver acknowledges a previously sent transfer. Repeated calls are idempotent.
+      tags: [Events]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: requestId, in: path, required: true, schema: {type: string}}
+      responses:
+        '204': {description: Recorded.}
+        '400': {description: Invalid request identifier.}
+        '401': {description: Unauthorized.}
+        '403': {description: Wrong participant role.}
+        '404': {description: No visible request.}
+        '409': {description: Sender has not recorded the transfer yet.}
   /events/{eventId}/settlement:
     get:
       operationId: getEventSettlement
@@ -2098,6 +2127,84 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /trips/{tripId}/wallet:
+    get:
+      operationId: getTripWallet
+      description: Active participants can read their personal balance and the trip fund. Missing currencies have zero balance.
+      tags: [Trips]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: tripId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Caller personal and shared fund balances by currency
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [balances]
+                properties:
+                  balances: {type: array, items: {$ref: '#/components/schemas/WalletBalance'}}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '404':
+          description: Trip not found
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /trips/{tripId}/wallet/transactions:
+    post:
+      operationId: createWalletTransaction
+      description: Deposits credit the selected wallet. Transfers move positive amounts from caller personal cash to the shared fund atomically. Only the creator may adjust the fund by a signed nonzero delta. Balances may be negative. Retry with the original requestId and payload.
+      tags: [Trips]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: tripId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WalletTransaction'}
+      responses:
+        '204': {description: Transaction applied or replayed}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '404':
+          description: Trip not found
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '409':
+          description: Ledger closed or requestId conflict
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
   /trips/{tripId}/expenses:
     get:
       operationId: listTripExpenses
@@ -3993,7 +4100,7 @@ paths:
     post:
       operationId: createRoutePreview
       summary: Create an in-app route preview for a trip day schedule item
-      description: Returns a lightweight current-location-to-next-place route preview for the selected first pending schedule item. Detailed navigation remains delegated to Google Maps.
+      description: Returns a preview to the first pending item from the current location, or between same-day places when originScheduleItemId is supplied.
       tags:
         - Trips
       security:
@@ -5357,12 +5464,13 @@ components:
               amountMinor: {type: integer, format: int64}
     PersonalSettlementRequest:
       type: object
-      required: [id, eventId, eventTitle, sending, counterpart, currency, amountMinor]
+      required: [id, eventId, eventTitle, sending, counterpart, currency, amountMinor, status]
       properties:
         id: {type: string}
         eventId: {type: string}
         eventTitle: {type: string}
         tripId: {type: string, description: Linked trip for opening its ledger; omitted for outings.}
+        status: {type: string, enum: [pending, sent, confirmed]}
         sending: {type: boolean}
         counterpart: {type: string}
         currency: {type: string}
@@ -5436,6 +5544,32 @@ components:
         - shopping
         - sights
         - transport
+    WalletSource:
+      type: string
+      enum: [personal, fund]
+    PaymentMethod:
+      type: string
+      enum: [cash, card, pay]
+    WalletBalance:
+      type: object
+      required: [currency, personalMinor, fundMinor]
+      properties:
+        currency: {$ref: '#/components/schemas/SupportedCurrency'}
+        personalMinor: {type: integer, format: int64}
+        fundDepositMinor: {type: integer, format: int64}
+        fundTransferMinor: {type: integer, format: int64}
+        fundAdjustmentMinor: {type: integer, format: int64}
+        fundMinor: {type: integer, format: int64}
+    WalletTransaction:
+      type: object
+      additionalProperties: false
+      required: [requestId, kind, walletSource, currency, amountMinor]
+      properties:
+        requestId: {type: string, minLength: 1, maxLength: 128}
+        kind: {type: string, enum: [deposit, transfer, adjust]}
+        walletSource: {$ref: '#/components/schemas/WalletSource'}
+        currency: {$ref: '#/components/schemas/SupportedCurrency'}
+        amountMinor: {type: integer, format: int64}
     SupportedCurrency:
       type: string
       enum:
@@ -5443,6 +5577,16 @@ components:
         - JPY
         - USD
         - EUR
+        - THB
+        - TWD
+        - VND
+        - PHP
+        - SGD
+        - HKD
+        - CNY
+        - GBP
+        - AUD
+        - CAD
     MeetingVisibility:
       type: string
       enum:
@@ -6758,6 +6902,9 @@ components:
       properties:
         origin:
           $ref: '#/components/schemas/GeoPoint'
+        originScheduleItemId:
+          type: string
+          description: Same-day source schedule item. Its stored coordinates must match origin.
         mode:
           $ref: '#/components/schemas/RoutePreviewMode'
           default: transit
@@ -6993,6 +7140,10 @@ components:
         - receipt
         - createdAt
       properties:
+        paymentMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+        walletSource:
+          $ref: '#/components/schemas/WalletSource'
         id:
           type: string
         anchorType:
@@ -7045,6 +7196,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        calculation:
+          $ref: '#/components/schemas/ExpenseCalculation'
     DayExpenseSplitListItem:
       type: object
       additionalProperties: false
@@ -7314,6 +7467,8 @@ components:
         - tripPlaceId
         - splitPolicy
       properties:
+        paymentMethod:
+          $ref: '#/components/schemas/PaymentMethod'
         amountMinor:
           type: integer
           format: int64
@@ -7366,6 +7521,10 @@ components:
         includeInSettlement:
           type: boolean
           description: When provided, updates whether the expense is included in final settlement calculations. Omit to keep the existing value.
+        calculation:
+          type: string
+          maxLength: 24000
+          description: Optional private calculation input, stored as opaque text and never used for settlement arithmetic. Only the original author may send it; other users get 403. A non-blank value replaces the stored calculation and a blank string clears it. When omitted, the stored calculation is kept on edits that leave amountMinor, currency, and splits unchanged (for example title-only edits) and cleared when any of them change.
     UpdateExpenseResponse:
       type: object
       additionalProperties: false
@@ -7388,6 +7547,15 @@ components:
         - splitPolicy
         - memo
       properties:
+        paymentMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+        walletSource:
+          $ref: '#/components/schemas/WalletSource'
+        requestId:
+          description: Reuse the same ID and payload to replay the original creation result. Applies to all expenses and is required when walletSource is provided. A wallet source implies cash.
+          type: string
+          minLength: 1
+          maxLength: 128
         title:
           type: string
           nullable: true
@@ -7450,6 +7618,8 @@ components:
           type: string
           nullable: true
           description: Optional reviewed receipt draft to promote as the saved expense receipt. Must belong to the same trip and authenticated user.
+        calculation:
+          $ref: '#/components/schemas/ExpenseCalculationInput'
     CreateTripExpenseResponse:
       type: object
       additionalProperties: false
@@ -7468,6 +7638,15 @@ components:
         - payerParticipantId
         - splitPolicy
       properties:
+        paymentMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+        walletSource:
+          $ref: '#/components/schemas/WalletSource'
+        requestId:
+          description: Reuse the same ID and payload to replay the original creation result. Applies to all expenses and is required when walletSource is provided. A wallet source implies cash.
+          type: string
+          minLength: 1
+          maxLength: 128
         scheduleItemId:
           type: string
           nullable: true
@@ -7524,6 +7703,8 @@ components:
           type: string
           nullable: true
           description: Optional reviewed receipt draft to promote as the saved expense receipt. Must belong to the same trip and authenticated user.
+        calculation:
+          $ref: '#/components/schemas/ExpenseCalculationInput'
     CreateQuickExpenseResponse:
       type: object
       additionalProperties: false
@@ -7558,6 +7739,10 @@ components:
         - receipt
         - createdAt
       properties:
+        paymentMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+        walletSource:
+          $ref: '#/components/schemas/WalletSource'
         id:
           type: string
         tripId:
@@ -7622,6 +7807,19 @@ components:
         createdAt:
           type: string
           format: date-time
+        canEditCalculation:
+          type: boolean
+          description: On detail reads, true only for the original expense author.
+        calculation:
+          $ref: '#/components/schemas/ExpenseCalculation'
+    ExpenseCalculationInput:
+      type: string
+      maxLength: 24000
+      description: Optional private calculation input (for example client-side JSON text) stored as opaque text. The server never parses it or uses it for settlement arithmetic; amountMinor and splits remain authoritative. Blank values are treated as omitted. Visible only to the submitting user.
+    ExpenseCalculation:
+      type: string
+      maxLength: 24000
+      description: Private calculation input saved by the submitting user. Present only when the authenticated viewer is that user and a calculation is stored; omitted for every other viewer. Opaque to the server and not used for settlement arithmetic.
     ExpenseAnchorType:
       type: string
       enum:

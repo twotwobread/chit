@@ -127,6 +127,7 @@ func TestGoogleProviderPreviewMapsProviderFailures(t *testing.T) {
 		expected   error
 	}{
 		{name: "no route from empty successful response", statusCode: http.StatusOK, body: `{"routes": []}`, expected: ErrProviderNoRoute},
+		{name: "missing distance", statusCode: http.StatusOK, body: `{"routes":[{"duration":"600s"}]}`, expected: ErrProviderDown},
 		{name: "not found", statusCode: http.StatusNotFound, body: `{"error":{"status":"NOT_FOUND"}}`, expected: ErrProviderNoRoute},
 		{name: "rate limited", statusCode: http.StatusTooManyRequests, body: `{"error":{"status":"RESOURCE_EXHAUSTED"}}`, expected: ErrProviderLimited},
 		{name: "api disabled", statusCode: http.StatusForbidden, body: `{"error":{"status":"PERMISSION_DENIED","message":"Routes API has not been used"}}`, expected: ErrProviderDown},

@@ -7,11 +7,14 @@ export const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  page: { flex: 1, paddingHorizontal: theme.space[4], paddingTop: theme.space[4] },
+  // Mock 01: 18dp side gutters, date row 14dp from the top.
+  page: { flex: 1, paddingHorizontal: 18, paddingTop: 14 },
   scroll: { flex: 1, minHeight: 0 },
+  // `.inside:has(.path) section { margin: 6px 0 }`: cards and notices stack 6dp apart.
   scrollContent: {
     flexGrow: 1,
-    gap: theme.space[3],
+    gap: 6,
+    paddingBottom: theme.space[6],
   },
   planner: {
     flex: 1,
@@ -241,6 +244,8 @@ export const styles = StyleSheet.create({
     gap: theme.space[3],
     padding: theme.space[4],
   },
+  // No floating add button overlaps the lodging row anymore, so it spans the full planner width.
+  lodgingSummaryFullWidth: { alignSelf: 'stretch' },
   lodgingSummary: {
     alignItems: 'center',
     backgroundColor: theme.color.surfaceSunken,

@@ -78,8 +78,8 @@ test('issue 400 expense forms adopt shared form choice and action primitives', (
     'shared expense parts should import shared form/choice/action primitives',
   );
   assert.ok(
-    count(sharedPartsSource, /<ChoiceChip\b/) >= 4,
-    'shared expense parts should replace repeated simple chips with ChoiceChip',
+    count(sharedPartsSource, /<ChoiceChip\b/) >= 3 && /<CurrencyField\b/.test(sharedPartsSource),
+    'shared expense parts should use ChoiceChip for short lists and CurrencyField for currencies',
   );
   assert.match(
     sharedPartsSource,

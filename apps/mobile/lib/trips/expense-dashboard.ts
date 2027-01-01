@@ -5,6 +5,7 @@ import type { DayExpenseListItem, ListTripExpensesResponse, SupportedCurrency, T
 import { type ExpenseCategory, getExpenseCategoryMarkerMeta } from '../trip-ui/expense-category-markers';
 
 import { buildExpenseEditRoute, buildTripExpenseEditRoute } from './day-expenses';
+import { recordedExpenseDate } from './date';
 import { formatTripDayDate, formatTripDayLabel } from './days';
 import { formatMoney } from './quick-expense';
 
@@ -48,6 +49,8 @@ export type ExpenseBrowserRowViewModel = {
   amountLabel: string;
   currency: SupportedCurrency;
   contextLabel: string;
+  /** MM.DD expense date for the v3 history subtitle. */
+  dateLabel: string;
   payerLabel: string;
   splitLabel: string;
   category: ExpenseCategory;
@@ -108,7 +111,7 @@ export type ExpenseCategoryBrowserViewModel =
       status: 'success';
       title: string;
       categoryChips: ExpenseCategoryChipViewModel[];
-      selectedCategorySummary: ExpenseDashboardCategoryRowViewModel;
+      selectedCategorySummaries: (ExpenseDashboardCategoryRowViewModel & { currency: SupportedCurrency })[];
       rows: ExpenseBrowserRowViewModel[];
     }
   | {
@@ -209,23 +212,22 @@ export function buildExpenseCategoryBrowserViewModel({
     };
   }
 
-  const allCategoryRows = buildCombinedCategoryRows(entries);
-  const activeCategory =
-    selectedCategory && allCategoryRows.some((row) => row.category === selectedCategory)
-      ? selectedCategory
-      : (allCategoryRows[0]?.category ?? 'etc');
-  const selectedCategorySummary = allCategoryRows.find((row) => row.category === activeCategory) ?? allCategoryRows[0];
+  const rowsByCurrency = buildCategorySections(entries).flatMap(({ currency, rows }) =>
+    rows.map((row) => ({ ...row, currency })),
+  );
+  const categories = [...new Set(rowsByCurrency.map((row) => row.category))];
+  const activeCategory = selectedCategory && categories.includes(selectedCategory) ? selectedCategory : categories[0];
   const categoryEntries = entries.filter((entry) => entry.expense.expenseCategory === activeCategory);
 
   return {
     status: 'success',
     title: '카테고리별 장부',
-    categoryChips: allCategoryRows.map((row) => ({
-      category: row.category,
-      label: row.label,
-      selected: row.category === activeCategory,
+    categoryChips: categories.map((category) => ({
+      category,
+      label: getExpenseCategoryMarkerMeta(category).label,
+      selected: category === activeCategory,
     })),
-    selectedCategorySummary,
+    selectedCategorySummaries: rowsByCurrency.filter((row) => row.category === activeCategory),
     rows: buildRows(categoryEntries, tripId),
   };
 }
@@ -304,12 +306,6 @@ function buildCategorySections(entries: FlattenedExpense[]): ExpenseDashboardCat
       rows: buildCategoryRows(currencyEntries, totalMinor, currency),
     };
   });
-}
-
-function buildCombinedCategoryRows(entries: FlattenedExpense[]): ExpenseDashboardCategoryRowViewModel[] {
-  const totalMinor = sumEntries(entries);
-  const primaryCurrency = entries[0]?.expense.currency ?? 'KRW';
-  return buildCategoryRows(entries, totalMinor, primaryCurrency);
 }
 
 function buildCategoryRows(
@@ -429,6 +425,7 @@ function buildRows(entries: FlattenedExpense[], tripId: string): ExpenseBrowserR
       entry.contextId === tripExpenseBucketId || !entry.tripDayId
         ? buildTripExpenseEditRoute(tripId, expense.id)
         : buildExpenseEditRoute(tripId, entry.tripDayId, expense.id);
+    const recordedDate = recordedExpenseDate(expense.expenseDate);
     const detailParts = [entry.contextLabel, categoryMeta.label, payerLabel, splitLabel, settlementLabel].filter(
       (part): part is string => Boolean(part),
     );
@@ -439,6 +436,7 @@ function buildRows(entries: FlattenedExpense[], tripId: string): ExpenseBrowserR
       amountLabel,
       currency: expense.currency,
       contextLabel: entry.contextLabel,
+      dateLabel: recordedDate ? formatTripDayDate(recordedDate).slice(5) : '결제일 미입력',
       payerLabel,
       splitLabel,
       category: expense.expenseCategory,
@@ -482,7 +480,7 @@ function compareCurrencyEntries(
 }
 
 function compareEntriesByDateDesc(left: FlattenedExpense, right: FlattenedExpense): number {
-  const dateDiff = right.expense.expenseDate.localeCompare(left.expense.expenseDate);
+  const dateDiff = (right.expense.expenseDate ?? '').localeCompare(left.expense.expenseDate ?? '');
   if (dateDiff !== 0) {
     return dateDiff;
   }

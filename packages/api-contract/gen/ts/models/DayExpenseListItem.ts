@@ -4,14 +4,19 @@
 /* eslint-disable */
 import type { DayExpenseSplitListItem } from './DayExpenseSplitListItem';
 import type { ExpenseAnchorType } from './ExpenseAnchorType';
+import type { ExpenseCalculation } from './ExpenseCalculation';
 import type { ExpenseCategory } from './ExpenseCategory';
 import type { ExpenseKind } from './ExpenseKind';
 import type { ExpenseParticipantDisplay } from './ExpenseParticipantDisplay';
 import type { ExpensePlaceDisplay } from './ExpensePlaceDisplay';
 import type { ExpenseReceiptSummary } from './ExpenseReceiptSummary';
 import type { ExpenseSplitPolicy } from './ExpenseSplitPolicy';
+import type { PaymentMethod } from './PaymentMethod';
 import type { SupportedCurrency } from './SupportedCurrency';
+import type { WalletSource } from './WalletSource';
 export type DayExpenseListItem = {
+    paymentMethod?: PaymentMethod;
+    walletSource?: WalletSource;
     id: string;
     anchorType: ExpenseAnchorType;
     tripDayId: string | null;
@@ -39,4 +44,5 @@ export type DayExpenseListItem = {
     includeInSettlement: boolean;
     receipt: ExpenseReceiptSummary;
     createdAt: string;
+    calculation?: ExpenseCalculation;
 };

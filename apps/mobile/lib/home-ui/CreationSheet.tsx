@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -18,9 +18,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MeetingsService, type MeetingListItem } from '@i-um/api-contract';
 import { TripCreationForm } from '../../app/trips/new';
 import { runAuthenticatedRequest } from '../auth/client';
+import { getStoredSession } from '../auth/session';
 import { theme, PrimaryButton, SecondaryButton } from '../design';
 import { createEvent, getMeeting } from '../trips/meeting-api';
 import { buildCreateOutingEventRequest, validateOutingEventForm, type OutingEventForm } from '../trips/outing-event';
+import {
+  failOutingSelection,
+  outingSelectionError,
+  outingSelectionRows,
+  outingSelectionSubmitIds,
+  resolveOutingSelection,
+  startOutingSelection,
+  toggleOutingSelection,
+  type OutingSelectionState,
+} from '../trips/outing-selection';
 import { localDateString } from '../trips/status';
 export type SheetLaunch = { type: 'choose' | 'group' | 'groups'; meeting?: MeetingListItem };
 export function CreationSheet({
@@ -41,8 +52,47 @@ export function CreationSheet({
     [date, setDate] = useState(localDateString),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
+  const [selection, setSelection] = useState<OutingSelectionState | null>(null),
+    selectionRef = useRef<OutingSelectionState | null>(null);
   const dirty = useRef(false),
     locked = useRef(false);
+  const updateSelection = useCallback((next: OutingSelectionState | null) => {
+    selectionRef.current = next;
+    setSelection(next);
+  }, []);
+  const loadSelection = useCallback(
+    (meetingId: string) => {
+      const request = startOutingSelection(meetingId, selectionRef.current);
+      updateSelection(request);
+      Promise.all([getMeeting(meetingId), getStoredSession()]).then(
+        ([detail, session]) => {
+          const current = selectionRef.current;
+          if (current) {
+            updateSelection(
+              resolveOutingSelection(current, request.requestId, meetingId, detail.members, session?.user.id),
+            );
+          }
+        },
+        () => {
+          const current = selectionRef.current;
+          if (current) updateSelection(failOutingSelection(current, request.requestId));
+        },
+      );
+    },
+    [updateSelection],
+  );
+  const outingMeetingId = screen === 'outing' ? meeting?.id : undefined;
+  useEffect(() => {
+    if (outingMeetingId) loadSelection(outingMeetingId);
+    else updateSelection(null);
+  }, [outingMeetingId, loadSelection, updateSelection]);
+  const toggleMember = (memberId: string) => {
+    const current = selectionRef.current;
+    if (locked.current || !current) return;
+    dirty.current = true;
+    setError('');
+    updateSelection(toggleOutingSelection(current, memberId));
+  };
   const embeddedState = useCallback((edited: boolean, saving: boolean) => {
     dirty.current = edited;
     locked.current = saving;
@@ -87,14 +137,22 @@ export function CreationSheet({
         onCreated();
         return;
       }
-      const members = meeting ? (await getMeeting(meeting.id)).members : [];
+      const current = meeting ? selectionRef.current : null;
+      const ready = current?.status === 'ready' && current.meetingId === meeting?.id ? current : null;
+      const participantMemberIds = ready ? outingSelectionSubmitIds(ready) : null;
+      if (meeting && !participantMemberIds) {
+        setError(
+          (current && outingSelectionError(current)) ?? '참여자를 불러오는 중이에요. 잠시 후 다시 시도해주세요.',
+        );
+        return;
+      }
       const form: OutingEventForm = {
         title: name,
         date,
         meetingContext: meeting ? { mode: 'existing', meetingId: meeting.id } : { mode: 'one_off' },
-        ...(meeting ? { participantMemberIds: members.map((m) => m.id) } : {}),
+        ...(participantMemberIds ? { participantMemberIds } : {}),
       };
-      const invalid = validateOutingEventForm(form, members, null);
+      const invalid = validateOutingEventForm(form, ready?.members ?? [], ready?.currentUserId ?? null);
       if (invalid || date < localDateString()) {
         setError(invalid ?? '오늘 이후 날짜를 선택해주세요.');
         return;
@@ -247,9 +305,58 @@ export function CreationSheet({
                       />
                     </>
                   )}
+                  {screen === 'outing' && meeting && selection ? (
+                    <View style={styles.attendees}>
+                      <Text accessibilityRole="header">참여자</Text>
+                      {selection.status === 'loading' ? (
+                        <Text accessibilityLiveRegion="polite" style={styles.muted}>
+                          참여자를 불러오는 중이에요.
+                        </Text>
+                      ) : selection.status === 'error' ? (
+                        <>
+                          <Text accessibilityRole="alert">{selection.message}</Text>
+                          <SecondaryButton
+                            label="참여자 다시 불러오기"
+                            disabled={busy}
+                            onPress={() => loadSelection(meeting.id)}
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <Text style={styles.muted}>
+                            {`${selection.members.length}명 중 ${selection.selectedMemberIds.length}명 선택 · 나는 항상 포함돼요`}
+                          </Text>
+                          {outingSelectionRows(selection).map((row) => (
+                            <Pressable
+                              key={row.memberId}
+                              accessibilityRole="checkbox"
+                              accessibilityLabel={`${row.displayName}, ${row.roleLabel}${row.isCurrentUser ? ', 나, 항상 포함' : ''}`}
+                              accessibilityState={{ checked: row.selected, disabled: row.disabled || busy }}
+                              disabled={row.disabled || busy}
+                              onPress={() => toggleMember(row.memberId)}
+                              style={({ pressed }) => [
+                                styles.attendee,
+                                row.selected && styles.attendeeOn,
+                                { opacity: pressed ? 0.8 : 1 },
+                              ]}
+                            >
+                              <Text style={styles.attendeeName}>
+                                {row.isCurrentUser ? `${row.displayName} (나)` : row.displayName}
+                              </Text>
+                              <Text style={styles.muted}>{`${row.roleLabel} · ${row.selected ? '참여' : '불참'}`}</Text>
+                            </Pressable>
+                          ))}
+                        </>
+                      )}
+                    </View>
+                  ) : null}
                   {error ? <Text accessibilityRole="alert">{error}</Text> : null}
                   <PrimaryButton
-                    disabled={!name.trim() || busy}
+                    disabled={
+                      !name.trim() ||
+                      busy ||
+                      (screen === 'outing' && !!meeting && (!selection || !outingSelectionSubmitIds(selection)))
+                    }
                     loading={busy}
                     label={screen === 'group' ? '모임 만들기' : '약속 만들기'}
                     onPress={() => void submit()}
@@ -282,6 +389,23 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 17,
   },
+  attendees: { gap: 8, paddingVertical: 4 },
+  muted: { color: theme.color.textMuted },
+  attendee: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderRadius: 10,
+    borderColor: theme.color.borderDefault,
+    backgroundColor: theme.color.surface,
+  },
+  attendeeOn: { borderColor: theme.color.primary, backgroundColor: theme.color.primarySoft },
+  attendeeName: { flexShrink: 1, fontWeight: '600', color: theme.color.textStrong },
   input: {
     minHeight: 44,
     padding: 10,

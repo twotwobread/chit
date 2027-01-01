@@ -66,6 +66,8 @@ export type { EventStatus } from './models/EventStatus';
 export type { EventType } from './models/EventType';
 export type { Expense } from './models/Expense';
 export type { ExpenseAnchorType } from './models/ExpenseAnchorType';
+export type { ExpenseCalculation } from './models/ExpenseCalculation';
+export type { ExpenseCalculationInput } from './models/ExpenseCalculationInput';
 export type { ExpenseCategory } from './models/ExpenseCategory';
 export type { ExpenseDisplaySource } from './models/ExpenseDisplaySource';
 export type { ExpenseKind } from './models/ExpenseKind';
@@ -141,6 +143,7 @@ export type { OAuthLinkRequest } from './models/OAuthLinkRequest';
 export type { OAuthLoginRequest } from './models/OAuthLoginRequest';
 export type { OpenExpenseReceiptResponse } from './models/OpenExpenseReceiptResponse';
 export type { OpenMyFlightBoardingPassResponse } from './models/OpenMyFlightBoardingPassResponse';
+export type { PaymentMethod } from './models/PaymentMethod';
 export type { PersonalSettlementRequest } from './models/PersonalSettlementRequest';
 export type { PlaceScheduleItemDetails } from './models/PlaceScheduleItemDetails';
 export type { PromoteTripMeetingRequest } from './models/PromoteTripMeetingRequest';
@@ -216,6 +219,9 @@ export type { UploadMyFlightBoardingPassResponse } from './models/UploadMyFlight
 export type { UpsertMyFlightPersonalDetailRequest } from './models/UpsertMyFlightPersonalDetailRequest';
 export type { UpsertMyFlightPersonalDetailResponse } from './models/UpsertMyFlightPersonalDetailResponse';
 export type { UserNotificationListItem } from './models/UserNotificationListItem';
+export type { WalletBalance } from './models/WalletBalance';
+export type { WalletSource } from './models/WalletSource';
+export type { WalletTransaction } from './models/WalletTransaction';
 
 export { AuthService } from './services/AuthService';
 export { DestinationsService } from './services/DestinationsService';

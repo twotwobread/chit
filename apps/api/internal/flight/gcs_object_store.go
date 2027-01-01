@@ -3,6 +3,7 @@ package flight
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -74,14 +75,15 @@ func (s *GCSBoardingPassObjectStore) DeleteObject(ctx context.Context, object Bo
 	if s == nil || s.client == nil || strings.TrimSpace(object.Bucket) == "" || strings.TrimSpace(object.ObjectKey) == "" {
 		return ErrStorageUnavailable
 	}
-	handle := s.client.Bucket(object.Bucket).Object(object.ObjectKey)
-	if object.Generation != nil && strings.TrimSpace(*object.Generation) != "" {
-		generation, err := strconv.ParseInt(strings.TrimSpace(*object.Generation), 10, 64)
-		if err == nil {
-			handle = handle.Generation(generation)
-		}
+	if object.Generation == nil {
+		return ErrValidation
 	}
-	if err := handle.Delete(ctx); err != nil && err != storage.ErrObjectNotExist {
+	generation, err := strconv.ParseInt(strings.TrimSpace(*object.Generation), 10, 64)
+	if err != nil || generation <= 0 {
+		return ErrValidation
+	}
+	handle := s.client.Bucket(object.Bucket).Object(object.ObjectKey).Generation(generation)
+	if err := handle.Delete(ctx); err != nil && !errors.Is(err, storage.ErrObjectNotExist) {
 		return err
 	}
 	return nil

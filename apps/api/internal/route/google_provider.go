@@ -88,14 +88,14 @@ func (p *GoogleProvider) Preview(ctx context.Context, input ProviderPreviewInput
 
 	first := payload.Routes[0]
 	durationSeconds, ok := parseGoogleDurationSeconds(first.Duration)
-	if !ok || first.DistanceMeters < 0 {
+	if !ok || first.DistanceMeters == nil || *first.DistanceMeters < 0 {
 		return ProviderPreviewResult{}, ErrProviderDown
 	}
 
 	transferCount := googleTransferCount(first)
 	result := ProviderPreviewResult{
 		DurationSeconds: durationSeconds,
-		DistanceMeters:  first.DistanceMeters,
+		DistanceMeters:  *first.DistanceMeters,
 		EncodedPolyline: strings.TrimSpace(first.Polyline.EncodedPolyline),
 		TransferCount:   transferCount,
 	}
@@ -165,7 +165,7 @@ type googleRoutesResponse struct {
 
 type googleRoute struct {
 	Duration       string         `json:"duration"`
-	DistanceMeters int            `json:"distanceMeters"`
+	DistanceMeters *int           `json:"distanceMeters"`
 	Polyline       googlePolyline `json:"polyline"`
 	Viewport       googleViewport `json:"viewport"`
 	Legs           []googleLeg    `json:"legs"`

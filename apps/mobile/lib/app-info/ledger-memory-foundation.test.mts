@@ -13,7 +13,8 @@ test('Ledger Memory theme exposes the approved Chit v2 brand palette', () => {
 
   assert.equal(color.chit.coral, '#FF6258');
   assert.equal(color.chit.actionCoral, '#C9433B');
-  assert.equal(color.chit.receiptCream, '#FFF8ED');
+  // v3 approved canvas (#fff8ee in reference/v3.css).
+  assert.equal(color.chit.receiptCream, '#FFF8EE');
   assert.equal(color.chit.paperWhite, '#FFFFFF');
   assert.equal(color.chit.ledgerInk, '#22242A');
   assert.equal(color.chit.softGray, '#F2F3F5');

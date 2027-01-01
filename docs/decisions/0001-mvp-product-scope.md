@@ -1,5 +1,7 @@
 # DEC-0001: MVP product scope
 
+> 초기 MVP의 범위를 기록한 문서다. 현재 제품 판단은 [Chit의 정체성](../product/identity.md)과 해당 기능 명세를 따른다.
+
 ## Status
 
 Accepted

@@ -1,6 +1,6 @@
 # Chit
 
-칫(Chit)은 모임의 일정과 공통 지출·정산을 한 흐름으로 이어주는 Ledger × Memory 앱입니다. 핵심 방향은 Event-first + 모임-backed이며, 브랜드 문장은 “기록은 정확하게, 기억은 다정하게.”입니다.
+칫(Chit)은 친구들과 여행할 때 다음 목적지로 바로 길을 찾고, 함께 쓴 돈을 사람별로 정산하는 앱입니다. [Chit이 풀려는 문제](docs/product/identity.md)와 [실행 계획](docs/product/roadmap.md)에서 제품의 방향을 확인할 수 있습니다.
 
 ## 이 문서의 역할과 정리 상태
 

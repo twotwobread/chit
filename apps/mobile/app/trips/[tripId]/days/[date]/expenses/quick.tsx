@@ -28,7 +28,9 @@ import { StickyActionFooter, useStickyActionFooterLayout } from '../../../../../
 import { styles } from '../../../../../../lib/trip-ui/QuickExpenseEntryStyles';
 import { useQuickExpenseController } from '../../../../../../lib/trip-ui/useQuickExpenseController';
 
+import { V3Button } from '../../../../../../lib/trip-ui/SecondaryScreenRows';
 import { TripExpenseWriteGate } from '../../../../../../lib/trip-ui/TripExpenseWriteGate';
+import { ExpensePlacePicker } from '../../../../../../lib/trip-ui/ExpensePlacePicker';
 
 export default function QuickExpenseScreen() {
   const { tripId, date, walletKind } = useLocalSearchParams<{ tripId: string; date: string; walletKind?: string }>();
@@ -53,12 +55,15 @@ function QuickExpenseEntry() {
     completeSavedExpense,
     createReceiptPlaceCandidate,
     errors,
+    paymentMethod,
+    setPaymentMethod,
     expenseCategory,
     expenseDateInput,
     formMessage,
     goToLogin,
     includeInSettlement,
     load,
+    localStatus,
     manualSplitInputs,
     memoInput,
     payerParticipantId,
@@ -69,6 +74,7 @@ function QuickExpenseEntry() {
     savedSummary,
     saving,
     selectCurrency,
+    selectTripPlace,
     selectExpenseCategory,
     selectItem,
     selectPayer,
@@ -85,6 +91,8 @@ function QuickExpenseEntry() {
     tripId,
     toggleIncludeInSettlement,
     toggleSplitParticipant,
+    calculation,
+    setCalculation,
     updateAmountInput,
     updateExpenseDateInput,
     updateManualSplitInput,
@@ -178,7 +186,8 @@ function QuickExpenseEntry() {
         viewModel,
       })
     : null;
-  const showStickyActions = state.status === 'success' && !savedSummary && Boolean(viewModel) && Boolean(submitState);
+  const showStickyActions =
+    state.status === 'success' && !savedSummary && !localStatus && Boolean(viewModel) && Boolean(submitState);
 
   return (
     <ScreenBackground style={styles.screenRoot}>
@@ -206,14 +215,44 @@ function QuickExpenseEntry() {
           </Card>
         ) : null}
 
+        {localStatus && !savedSummary && state.status === 'success' ? (
+          <View style={styles.header}>
+            <Text accessibilityLiveRegion="polite" style={styles.successTitle}>
+              {localStatus}
+            </Text>
+            <V3Button label="확인" onPress={completeSavedExpense} />
+          </View>
+        ) : null}
         {state.status === 'success' && savedSummary ? (
           <QuickExpenseSavedSummaryCard onDone={completeSavedExpense} summary={savedSummary} />
         ) : null}
 
-        {state.status === 'success' && !savedSummary && viewModel ? (
+        {state.status === 'success' && !savedSummary && !localStatus && viewModel ? (
           <QuickExpenseForm
+            evidence={{ calculation, onCalculation: setCalculation }}
+            placePicker={
+              <ExpensePlacePicker
+                key={JSON.stringify([tripId, receiptDraft?.id, viewModel.selectedTripDayId])}
+                tripId={tripId ?? ''}
+                dayId={viewModel.selectedTripDayId ?? state.itinerary.day.id}
+                name={
+                  receiptDraft?.extraction.placeCandidateName?.trim() || receiptDraft?.extraction.merchantName || ''
+                }
+                address={
+                  receiptDraft?.extraction.placeCandidateAddress?.trim() ||
+                  receiptDraft?.extraction.merchantAddress ||
+                  ''
+                }
+                hasSchedule={Boolean(selectedItemId)}
+                selectedId={selectedTripPlaceId}
+                disabled={saving || receiptBusy || receiptPlaceBusy}
+                onSelect={selectTripPlace}
+              />
+            }
             amountInput={amountInput}
             errors={errors}
+            paymentMethod={paymentMethod}
+            onPaymentMethodChange={setPaymentMethod}
             expenseCategory={expenseCategory}
             expenseDateInput={expenseDateInput}
             formMessage={formMessage}

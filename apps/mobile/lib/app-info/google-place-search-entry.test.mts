@@ -48,7 +48,7 @@ describe('google place search native module entry setup', () => {
     assert.match(mapSearchSource, /buildGooglePlaceSearchSheetTabs\(selectedSheetTab\)/);
     assert.match(mapSearchSource, /selectedSheetTab === 'searchResults'/);
     assert.match(mapSearchSource, /buildGooglePlaceSearchSheetLodgingListState/);
-    assert.match(googleSearchSource, /label: '찜한 장소'/);
+    assert.match(googleSearchSource, /label: '가고 싶은 곳'/);
     assert.match(googleSearchSource, /label: '내 숙소'/);
     assert.doesNotMatch(googleSearchSource, /label: '검색 결과'/);
   });
@@ -160,7 +160,7 @@ describe('google place search native module entry setup', () => {
     assert.match(itineraryTabSource, /initialAction: initialActionParam/);
     assert.match(itineraryTabSource, /initialAction=\{initialAction\}/);
     assert.match(dayItineraryContentSource, /focusRequest\.target\.kind === 'lodgingPanel'/);
-    assert.match(dayLodgingPanelSource, /selected=\{highlighted\}/);
+    assert.match(dayLodgingPanelSource, /highlighted \? localStyles\.highlighted/);
     assert.match(
       dayLodgingPanelSource,
       /onPress=\{viewModel\.sheet\.placeName \? onOpenSheet : onOpenSearchRegister\}/,

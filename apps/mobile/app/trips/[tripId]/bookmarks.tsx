@@ -15,6 +15,8 @@ import {
 } from '../../../lib/places/client';
 import { takeoutPlaces, mapHint, type PlaceHint } from '../../../lib/places/import-list';
 import { useTripShellState } from '../../../lib/trips/trip-shell-context';
+import { WishlistNotes } from '../../../lib/trip-ui/WishlistNotes';
+import { BookmarkDayBatch } from '../../../lib/trip-ui/BookmarkDayBatch';
 
 type Match = { id: string; name: string; address: string };
 type Entry = { hint: PlaceHint; matches: Match[]; selected: string | null };
@@ -27,7 +29,9 @@ export default function Bookmarks() {
   const [choose, setChoose] = useState<string | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [singleBusy, setBusy] = useState(false);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const busy = singleBusy || batchBusy;
   const active = useRef(true);
   const lock = useRef(false);
   useEffect(() => {
@@ -42,7 +46,7 @@ export default function Bookmarks() {
   }, [tripId]);
   useFocusEffect(
     useCallback(() => {
-      void reload().catch(() => setMessage('찜한 장소를 불러오지 못했어요.'));
+      void reload().catch(() => setMessage('가고 싶은 곳을 불러오지 못했어요.'));
     }, [reload]),
   );
   const known = new Set(marks.flatMap((m) => (m.place.routablePlace ? [m.place.routablePlace.googlePlaceId] : [])));
@@ -132,11 +136,14 @@ export default function Bookmarks() {
         await reload();
       }
       setEntries([]);
-      setMessage(`${count}곳을 여행의 찜한 장소로 저장했어요.`);
+      setMessage(`${count}곳을 이 여행의 가고 싶은 곳으로 저장했어요.`);
     });
   return (
     <TripScreen>
-      <SectionCard title="찜한 장소" helper="이 여행의 멤버가 함께 보는 장소예요. 일정 추가에서 날짜를 정할 수 있어요.">
+      <SectionCard
+        title="가고 싶은 곳"
+        helper="이 여행의 멤버가 함께 보는 가고 싶은 곳이에요. 일정 추가에서 날짜를 정할 수 있어요."
+      >
         {marks.map((m) => (
           <View key={m.id}>
             <Text>
@@ -174,6 +181,16 @@ export default function Bookmarks() {
           </View>
         ))}
       </SectionCard>
+      {shell?.status === 'success' ? (
+        <BookmarkDayBatch
+          key={tripId}
+          onBusy={setBatchBusy}
+          tripId={tripId}
+          days={shell.detail.days}
+          bookmarks={marks}
+          disabled={singleBusy}
+        />
+      ) : null}
       <SectionCard
         title="장소 가져오기"
         helper="Google 지도에서 복사한 장소 링크 또는 Google Takeout에서 내보낸 저장 목록 CSV를 사용하세요."
@@ -188,6 +205,7 @@ export default function Bookmarks() {
         <SecondaryButton disabled={busy || !day || !link.trim()} label="장소 한 곳 확인" onPress={single} />
         <SecondaryButton disabled={busy || !day} label="목록 파일 가져오기" onPress={file} />
       </SectionCard>
+      <WishlistNotes mode="pick" onPickLink={setLink} />
       {message ? <Text accessibilityLiveRegion="polite">{message}</Text> : null}
       {entries.map((e, i) => (
         <View key={i}>

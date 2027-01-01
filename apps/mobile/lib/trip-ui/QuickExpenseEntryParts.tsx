@@ -1,7 +1,13 @@
+import { ReceiptInbox } from './ReceiptInbox';
+import { WonCost } from './WonCost';
+import { PaymentMethodPicker } from './PaymentMethodPicker';
+import { usesTripExpenseEndpoint } from '../trips/expense-place';
+import { ExpenseCurrencyPickerSheet } from './ExpenseCurrencyPickerSheet';
+import { isZeroDecimalCurrency, currencyOptionLabel } from '../trips/currencies';
 import { Fragment, useState, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
-import { type ExpenseReceiptDraft, type SupportedCurrency } from '@i-um/api-contract';
+import { type PaymentMethod, type ExpenseReceiptDraft, type SupportedCurrency } from '@i-um/api-contract';
 
 import { expenseCategoryValues, getExpenseCategoryMarkerMeta, type ExpenseCategory } from './expense-category-markers';
 
@@ -46,13 +52,6 @@ import { DayChips } from './DayChips';
 import { ReceiptCaptureScanner } from './ReceiptCaptureScanner';
 import { styles } from './QuickExpenseEntryStyles';
 
-const supportedCurrencyOptions: { currency: SupportedCurrency; label: string; description: string }[] = [
-  { currency: 'KRW', label: 'KRW 원', description: '한국 원화로 기록해요.' },
-  { currency: 'JPY', label: 'JPY 엔', description: '일본 엔화로 기록해요.' },
-  { currency: 'USD', label: 'USD 달러', description: '미국 달러로 기록해요.' },
-  { currency: 'EUR', label: 'EUR 유로', description: '유로로 기록해요.' },
-];
-
 export type QuickExpenseFormSubmitStateInput = {
   amountInput: string;
   expenseCategory: ExpenseCategory;
@@ -91,41 +90,41 @@ export function buildQuickExpenseFormSubmitState({
   const activeManualSplitInputs = manualSplitInputs.filter((input) =>
     selectedSplitParticipantIds.includes(input.participantId),
   );
-  const validation =
-    mode === 'settlement'
-      ? buildCreateTripExpenseRequest({
-          titleInput,
-          expenseDate: expenseDateInput,
-          amountInput,
-          currency: viewModel.currency,
-          expenseCategory,
-          selectedTripDayId: viewModel.selectedTripDayId,
-          scheduleItemId: selectedItemId,
-          tripPlaceId: selectedTripPlaceId,
-          splitPolicy,
-          participantIds: selectedSplitParticipantIds,
-          manualSplitInputs: activeManualSplitInputs,
-          payerParticipantId,
-          memoInput,
-          includeInSettlement,
-        })
-      : buildCreateQuickExpenseRequest({
-          amountInput,
-          currency: viewModel.currency,
-          expenseCategory,
-          scheduleItemId: selectedItemId,
-          tripPlaceId: selectedTripPlaceId,
-          splitPolicy,
-          participantIds: selectedSplitParticipantIds,
-          manualSplitInputs: activeManualSplitInputs,
-          payerParticipantId,
-          includeInSettlement,
-        });
+  const validation = usesTripExpenseEndpoint(mode, selectedItemId, selectedTripPlaceId)
+    ? buildCreateTripExpenseRequest({
+        titleInput,
+        expenseDate: expenseDateInput,
+        amountInput,
+        currency: viewModel.currency,
+        expenseCategory,
+        selectedTripDayId: viewModel.selectedTripDayId,
+        scheduleItemId: selectedItemId,
+        tripPlaceId: selectedTripPlaceId,
+        splitPolicy,
+        participantIds: selectedSplitParticipantIds,
+        manualSplitInputs: activeManualSplitInputs,
+        payerParticipantId,
+        memoInput,
+        includeInSettlement,
+      })
+    : buildCreateQuickExpenseRequest({
+        amountInput,
+        currency: viewModel.currency,
+        expenseCategory,
+        scheduleItemId: selectedItemId,
+        tripPlaceId: selectedTripPlaceId,
+        splitPolicy,
+        participantIds: selectedSplitParticipantIds,
+        manualSplitInputs: activeManualSplitInputs,
+        payerParticipantId,
+        includeInSettlement,
+      });
 
   return { disabled: !validation.ok || saving || Boolean(viewModel.emptyMessage) };
 }
 
 export function QuickExpenseForm({
+  placePicker,
   amountInput,
   errors,
   expenseCategory,
@@ -138,6 +137,8 @@ export function QuickExpenseForm({
   onClearTripDay,
   onCreateReceiptPlaceCandidate,
   onSelectCurrency,
+  paymentMethod,
+  onPaymentMethodChange,
   onSelectExpenseCategory,
   onSelectItem,
   onSelectPayer,
@@ -146,6 +147,7 @@ export function QuickExpenseForm({
   onSubmit,
   onToggleIncludeInSettlement,
   onToggleSplitParticipant,
+  evidence,
   onUpdateAmount,
   onUpdateExpenseDate,
   onUpdateMemo,
@@ -172,6 +174,7 @@ export function QuickExpenseForm({
   tripName,
   viewModel,
 }: {
+  placePicker: React.ReactNode;
   amountInput: string;
   errors: QuickExpenseFormErrors;
   expenseCategory: ExpenseCategory;
@@ -183,6 +186,8 @@ export function QuickExpenseForm({
   onClearTripDay: () => void;
   onCreateReceiptPlaceCandidate: () => void;
   onSelectCurrency: (currency: SupportedCurrency) => void;
+  paymentMethod?: PaymentMethod;
+  onPaymentMethodChange: (value: PaymentMethod | undefined) => void;
   onSelectExpenseCategory: (expenseCategory: ExpenseCategory) => void;
   onSelectItem: (itemId: string) => void;
   onSelectPayer: (participantId: string) => void;
@@ -194,6 +199,7 @@ export function QuickExpenseForm({
   onSubmit: () => void;
   onToggleIncludeInSettlement: () => void;
   onToggleSplitParticipant: (participantId: string) => void;
+  evidence?: import('../trips/calculation').CalculationProps;
   onUpdateAmount: (value: string) => void;
   onUpdateExpenseDate: (value: string) => void;
   onUpdateMemo: (value: string) => void;
@@ -245,7 +251,8 @@ export function QuickExpenseForm({
   const [activeSheet, setActiveSheet] = useState<'split' | 'settlement' | 'schedule' | 'category' | 'currency' | null>(
     null,
   );
-  const initialEntryMode = receiptDraft || mode === 'today' ? 'manual' : 'choice';
+  const initialEntryMode =
+    receiptDraft || mode === 'today' || amountInput || titleInput || memoInput ? 'manual' : 'choice';
   const [entryMode, setEntryMode] = useState<'choice' | 'manual'>(initialEntryMode);
   const [scannerVisible, setScannerVisible] = useState(false);
   const [paymentDatePickerOpen, setPaymentDatePickerOpen] = useState(false);
@@ -286,17 +293,35 @@ export function QuickExpenseForm({
     setEntryMode('manual');
   };
   const entryChoice = buildQuickExpenseEntryChoiceViewModel({ hasTripId: Boolean(tripId) });
-  const receiptPlaceCandidateName = receiptDraft?.extraction.placeCandidateName?.trim() || null;
-  const receiptPlaceCandidateAddress = receiptDraft?.extraction.placeCandidateAddress?.trim() || null;
+  const receiptPlaceCandidateName =
+    receiptDraft?.extraction.placeCandidateName?.trim() || receiptDraft?.extraction.merchantName?.trim();
+  const receiptPlaceCandidateAddress =
+    receiptDraft?.extraction.placeCandidateAddress?.trim() || receiptDraft?.extraction.merchantAddress?.trim();
   const receiptPlaceCandidateWarnings = receiptDraft?.extraction.placeCandidateWarnings ?? [];
   const showReceiptPlaceCandidate = Boolean(receiptPlaceCandidateName && receiptPlaceCandidateAddress);
   const formDisabled = saving || Boolean(viewModel.emptyMessage);
+  const original = evidence?.calculation?.fx;
+  const wonCalculator =
+    splitPolicy === 'equal' && !receiptDraft ? (
+      <WonCost
+        tripId={tripId}
+        currency={viewModel.currency}
+        amount={amountInput}
+        disabled={formDisabled}
+        onApply={(won, basis) => {
+          onSelectCurrency('KRW');
+          onUpdateAmount(won);
+          evidence?.onCalculation?.({ fx: { currency: viewModel.currency, amount: amountInput, won, basis } });
+        }}
+      />
+    ) : null;
+
   const detailedTitle = titleInput.trim() || viewModel.selectedItem?.placeName || '지출명을 확인해주세요';
   const detailedAmount = detailedExpenseAmountLabel(amountInput, viewModel.currency);
   const detailedPayer = selectedPayerOptions.find((option) => option.selected)?.displayName ?? '결제자 선택 필요';
   const detailedDate = expenseDateInput.trim() || '결제일자 선택 필요';
   const detailedCategoryLabel = getExpenseCategoryMarkerMeta(expenseCategory).label;
-  const detailedCurrencyLabel = detailedCurrencyOptionLabel(viewModel.currency);
+  const detailedCurrencyLabel = currencyOptionLabel(viewModel.currency);
   const detailedSchedule = detailedScheduleLinkSummary(viewModel);
   const selectExpenseCategoryFromSheet = (nextExpenseCategory: ExpenseCategory) => {
     onSelectExpenseCategory(nextExpenseCategory);
@@ -347,6 +372,16 @@ export function QuickExpenseForm({
 
       {viewModel.helper ? <Text style={styles.helper}>{viewModel.helper}</Text> : null}
 
+      {!selectedItemId && !selectedTripPlaceId ? (
+        <TextInputField
+          disabled={saving}
+          errorText={errors.title}
+          label="지출명"
+          onChangeText={onUpdateTitle}
+          placeholder="예: 택시비"
+          value={titleInput}
+        />
+      ) : null}
       <ExpenseFormScheduleSelector
         dayLabel="일차 선택"
         dayOptions={viewModel.dayOptions}
@@ -372,9 +407,11 @@ export function QuickExpenseForm({
           <TextInput
             accessibilityLabel="금액"
             editable={!formDisabled}
-            keyboardType={viewModel.currency === 'KRW' || viewModel.currency === 'JPY' ? 'number-pad' : 'decimal-pad'}
-            onChangeText={onUpdateAmount}
-            placeholder={viewModel.currency === 'KRW' || viewModel.currency === 'JPY' ? '18500' : '12.34'}
+            keyboardType={isZeroDecimalCurrency(viewModel.currency) ? 'number-pad' : 'decimal-pad'}
+            onChangeText={(value) => {
+              onUpdateAmount(value);
+            }}
+            placeholder={isZeroDecimalCurrency(viewModel.currency) ? '18500' : '12.34'}
             placeholderTextColor={theme.color.textFaint}
             style={styles.amountInput}
             value={amountInput}
@@ -383,18 +420,21 @@ export function QuickExpenseForm({
         </View>
       </FormField>
 
+      {wonCalculator}
       <ExpenseCurrencySelector
         currency={viewModel.currency}
         disabled={formDisabled}
         onSelectCurrency={onSelectCurrency}
       />
 
+      <PaymentMethodPicker value={paymentMethod} onChange={onPaymentMethodChange} disabled={formDisabled} />
       <ExpenseCategorySelector
         disabled={formDisabled}
         expenseCategory={expenseCategory}
         onSelectExpenseCategory={onSelectExpenseCategory}
       />
 
+      {placePicker}
       {renderReceiptSection()}
 
       <ExpenseFormSummaryActionRow
@@ -480,9 +520,11 @@ export function QuickExpenseForm({
             <TextInput
               accessibilityLabel="금액"
               editable={!formDisabled}
-              keyboardType={viewModel.currency === 'KRW' || viewModel.currency === 'JPY' ? 'number-pad' : 'decimal-pad'}
-              onChangeText={onUpdateAmount}
-              placeholder={viewModel.currency === 'KRW' || viewModel.currency === 'JPY' ? '18500' : '12.34'}
+              keyboardType={isZeroDecimalCurrency(viewModel.currency) ? 'number-pad' : 'decimal-pad'}
+              onChangeText={(value) => {
+                onUpdateAmount(value);
+              }}
+              placeholder={isZeroDecimalCurrency(viewModel.currency) ? '18500' : '12.34'}
               placeholderTextColor={theme.color.textFaint}
               style={styles.amountInput}
               value={amountInput}
@@ -490,6 +532,7 @@ export function QuickExpenseForm({
             <Text style={styles.currencyLabel}>{viewModel.currencyLabel}</Text>
           </View>
         </FormField>
+        {wonCalculator}
       </DetailedExpenseReviewGroup>
 
       <DetailedExpenseReviewGroup helper="기본은 전체 1/N과 최종 정산 포함이에요." title="정산">
@@ -519,6 +562,7 @@ export function QuickExpenseForm({
           onPress={() => setActiveSheet('schedule')}
           value={detailedSchedule.value}
         />
+        <PaymentMethodPicker value={paymentMethod} onChange={onPaymentMethodChange} disabled={formDisabled} />
         <DetailedExpenseMetaPickerRow
           categoryLabel={detailedCategoryLabel}
           currencyLabel={detailedCurrencyLabel}
@@ -554,13 +598,21 @@ export function QuickExpenseForm({
             <Text style={styles.label}>영수증 장소 후보</Text>
             <Text style={styles.helper}>{receiptPlaceCandidateName}</Text>
             <Text style={styles.helper}>{receiptPlaceCandidateAddress}</Text>
-            <Text style={styles.helper}>확인하면 여행 장소로만 등록하고 일정에는 추가하지 않아요.</Text>
+            <Text style={styles.helper}>
+              같은 장소가 있으면 여행 장소 연결에서 선택해주세요. 새 여행 장소로 등록해도 일정에는 추가하지 않아요.
+            </Text>
             {receiptPlaceCandidateWarnings[0] ? (
               <Text style={styles.helper}>{receiptPlaceCandidateWarnings[0]}</Text>
             ) : null}
             <SecondaryButton
               disabled={formDisabled || receiptPlaceBusy || Boolean(selectedTripPlaceId)}
-              label={selectedTripPlaceId ? '장소로 등록됨' : receiptPlaceBusy ? '장소 등록 중...' : '여행 장소로 등록'}
+              label={
+                selectedTripPlaceId
+                  ? '장소 연결됨'
+                  : receiptPlaceBusy
+                    ? '장소 등록 중...'
+                    : '새 여행 장소로 등록하고 연결'
+              }
               onPress={onCreateReceiptPlaceCandidate}
             />
           </View>
@@ -599,6 +651,8 @@ export function QuickExpenseForm({
   const renderDetailedManualForm = () => (
     <View style={styles.detailedFormSurface}>
       {renderDetailedExpenseReview()}
+      {placePicker}
+      {receiptDraft ? renderReceiptSection() : null}
       {formMessage ? <Text style={styles.errorMessage}>{formMessage}</Text> : null}
       {showActions ? <View style={styles.detailedActionCard}>{renderFormActions()}</View> : null}
     </View>
@@ -674,6 +728,13 @@ export function QuickExpenseForm({
     return (
       <>
         {renderEntryChoice()}
+        <ReceiptInbox
+          key={tripId}
+          tripId={tripId}
+          disabled={formDisabled || receiptBusy}
+          onReview={handleReceiptDraftCreated}
+          onDirectInput={handleDirectInput}
+        />
         <ReceiptCaptureScanner
           onClose={() => setScannerVisible(false)}
           onDirectInput={handleDirectInput}
@@ -690,6 +751,8 @@ export function QuickExpenseForm({
       {renderManualForm()}
 
       <ExpensePaymentSplitSheet
+        evidence={evidence}
+        original={viewModel.currency === 'KRW' && original?.won === amountInput ? original : undefined}
         amountInput={amountInput}
         currency={viewModel.currency}
         disabled={saving || Boolean(viewModel.emptyMessage)}
@@ -1002,48 +1065,6 @@ function ExpenseCategoryPickerSheet({
       </View>
     </BottomSheet>
   );
-}
-
-function ExpenseCurrencyPickerSheet({
-  currency,
-  disabled,
-  onClose,
-  onSelectCurrency,
-  visible,
-}: {
-  currency: SupportedCurrency;
-  disabled: boolean;
-  onClose: () => void;
-  onSelectCurrency: (currency: SupportedCurrency) => void;
-  visible: boolean;
-}) {
-  return (
-    <BottomSheet onClose={onClose} visible={visible}>
-      <View style={styles.sheetContent}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sheetTitle}>통화 선택</Text>
-          <Text style={styles.helper}>환율 변환 없이 선택한 통화 그대로 저장돼요.</Text>
-        </View>
-        <View style={styles.optionList}>
-          {supportedCurrencyOptions.map((option) => (
-            <SelectableCard
-              checked={option.currency === currency}
-              description={option.description}
-              disabled={disabled}
-              key={option.currency}
-              mode="radio"
-              onPress={() => onSelectCurrency(option.currency)}
-              title={option.label}
-            />
-          ))}
-        </View>
-      </View>
-    </BottomSheet>
-  );
-}
-
-function detailedCurrencyOptionLabel(currency: SupportedCurrency): string {
-  return supportedCurrencyOptions.find((option) => option.currency === currency)?.label ?? currency;
 }
 
 function detailedScheduleLinkSummary(viewModel: QuickExpenseViewModel): { helper: string; value: string } {

@@ -10,3 +10,7 @@ test('root stack hides the default native header to avoid wasting top-screen spa
   assert.ok(!('headerTintColor' in rootStackScreenOptions));
   assert.ok(!('headerTitleStyle' in rootStackScreenOptions));
 });
+
+test('light home and login screens request dark system status icons on the root stack', () => {
+  assert.equal(rootStackScreenOptions.statusBarStyle, 'dark');
+});

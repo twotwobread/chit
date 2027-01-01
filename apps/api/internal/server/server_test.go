@@ -1252,7 +1252,7 @@ func TestEventExpenseHandlersAndSettlement(t *testing.T) {
 		"startDate":"2026-09-01",
 		"endDate":"2026-09-01",
 		"eventType":"outing",
-		"defaultCurrency":"KRW",
+		"defaultCurrency":"VND",
 		"meeting":{"mode":"one_off"}
 	}`)))
 	createEventRequest.Header.Set("Content-Type", "application/json")
@@ -1278,7 +1278,7 @@ func TestEventExpenseHandlersAndSettlement(t *testing.T) {
 		"title":"저녁 식사",
 		"expenseDate":"2026-09-01",
 		"amountMinor":42000,
-		"currency":"KRW",
+		"currency":"THB",
 		"expenseCategory":"food",
 		"payerParticipantId":%q,
 		"splitPolicy":"equal",
@@ -1338,13 +1338,14 @@ func TestEventExpenseHandlersAndSettlement(t *testing.T) {
 		EventID           string `json:"eventId"`
 		DefaultCurrency   string `json:"defaultCurrency"`
 		CurrencySummaries []struct {
-			TotalPaidMinor int64 `json:"totalPaidMinor"`
+			Currency       string `json:"currency"`
+			TotalPaidMinor int64  `json:"totalPaidMinor"`
 		} `json:"currencySummaries"`
 	}
 	if err := json.NewDecoder(settlementRecorder.Body).Decode(&settlementBody); err != nil {
 		t.Fatalf("decode event settlement response: %v", err)
 	}
-	if settlementBody.EventID != eventBody.Event.ID || settlementBody.DefaultCurrency != "KRW" || len(settlementBody.CurrencySummaries) != 1 || settlementBody.CurrencySummaries[0].TotalPaidMinor != 42000 {
+	if settlementBody.EventID != eventBody.Event.ID || settlementBody.DefaultCurrency != "VND" || len(settlementBody.CurrencySummaries) != 1 || settlementBody.CurrencySummaries[0].Currency != "THB" || settlementBody.CurrencySummaries[0].TotalPaidMinor != 42000 {
 		t.Fatalf("unexpected event settlement body: %#v", settlementBody)
 	}
 
@@ -1353,7 +1354,7 @@ func TestEventExpenseHandlersAndSettlement(t *testing.T) {
 		"title":"카페",
 		"expenseDate":"2026-09-01",
 		"amountMinor":18000,
-		"currency":"KRW",
+		"currency":"THB",
 		"payerParticipantId":%q,
 		"splitPolicy":"equal",
 		"participantIds":[%q]
@@ -3811,7 +3812,7 @@ func TestGetUpdateDeleteTripExpenseHandlers(t *testing.T) {
 		"tripDayId":null,
 		"scheduleItemId":null,
 		"amountMinor":650000,
-		"currency":"USD",
+		"currency":"GBP",
 		"expenseCategory":"transport",
 		"payerParticipantId":%q,
 		"splitPolicy":"equal",
@@ -3862,14 +3863,14 @@ func TestGetUpdateDeleteTripExpenseHandlers(t *testing.T) {
 	if err := json.NewDecoder(getRecorder.Body).Decode(&got); err != nil {
 		t.Fatalf("decode get response: %v", err)
 	}
-	if got.Expense.ID != created.Expense.ID || got.Expense.AnchorType != "trip" || got.Expense.TripDayID != nil || got.Expense.DisplayTitle != "항공권" || got.Expense.Currency != "USD" || got.Expense.ExpenseCategory != "transport" || got.Expense.Memo == nil || *got.Expense.Memo != "사전 결제" || got.Expense.IncludeInSettlement == nil || *got.Expense.IncludeInSettlement {
+	if got.Expense.ID != created.Expense.ID || got.Expense.AnchorType != "trip" || got.Expense.TripDayID != nil || got.Expense.DisplayTitle != "항공권" || got.Expense.Currency != "GBP" || got.Expense.ExpenseCategory != "transport" || got.Expense.Memo == nil || *got.Expense.Memo != "사전 결제" || got.Expense.IncludeInSettlement == nil || *got.Expense.IncludeInSettlement {
 		t.Fatalf("unexpected get trip expense response: %#v", got.Expense)
 	}
 
 	patchBody := []byte(fmt.Sprintf(`{
 		"title":"숙소 예약금",
 		"amountMinor":700000,
-		"currency":"KRW",
+		"currency":"VND",
 		"expenseCategory":"lodging",
 		"payerParticipantId":%q,
 		"splitPolicy":"manual",
@@ -3912,7 +3913,7 @@ func TestGetUpdateDeleteTripExpenseHandlers(t *testing.T) {
 	if err := json.NewDecoder(patchRecorder.Body).Decode(&patched); err != nil {
 		t.Fatalf("decode patch response: %v", err)
 	}
-	if patched.Expense.AnchorType != "trip" || patched.Expense.TripDayID != nil || patched.Expense.ScheduleItemID != nil || patched.Expense.Title == nil || *patched.Expense.Title != "숙소 예약금" || patched.Expense.DisplayTitle != "숙소 예약금" || patched.Expense.AmountMinor != 700000 || patched.Expense.Currency != "KRW" || patched.Expense.ExpenseCategory != "lodging" || patched.Expense.Memo == nil || *patched.Expense.Memo != "변경" || patched.Expense.Place != nil || patched.Expense.IncludeInSettlement == nil || !*patched.Expense.IncludeInSettlement || patched.Expense.Payer.ParticipantID != member.ID || len(patched.Expense.Splits) != 2 || patched.Expense.Splits[0].AmountMinor != 350000 || patched.Expense.Splits[1].AmountMinor != 350000 {
+	if patched.Expense.AnchorType != "trip" || patched.Expense.TripDayID != nil || patched.Expense.ScheduleItemID != nil || patched.Expense.Title == nil || *patched.Expense.Title != "숙소 예약금" || patched.Expense.DisplayTitle != "숙소 예약금" || patched.Expense.AmountMinor != 700000 || patched.Expense.Currency != "VND" || patched.Expense.ExpenseCategory != "lodging" || patched.Expense.Memo == nil || *patched.Expense.Memo != "변경" || patched.Expense.Place != nil || patched.Expense.IncludeInSettlement == nil || !*patched.Expense.IncludeInSettlement || patched.Expense.Payer.ParticipantID != member.ID || len(patched.Expense.Splits) != 2 || patched.Expense.Splits[0].AmountMinor != 350000 || patched.Expense.Splits[1].AmountMinor != 350000 {
 		t.Fatalf("unexpected patch trip expense response: %#v", patched.Expense)
 	}
 
@@ -5929,7 +5930,7 @@ func TestUpdateTripValidation(t *testing.T) {
 		{name: "empty patch", path: "/trips/" + tripID, body: `{}`},
 		{name: "invalid name", path: "/trips/" + tripID, body: `{"name":" "}`},
 		{name: "merged date range", path: "/trips/" + tripID, body: `{"startDate":"2026-07-14"}`},
-		{name: "invalid currency", path: "/trips/" + tripID, body: `{"defaultCurrency":"GBP"}`},
+		{name: "invalid currency", path: "/trips/" + tripID, body: `{"defaultCurrency":"XYZ"}`},
 	}
 
 	for _, tt := range tests {

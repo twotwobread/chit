@@ -1,18 +1,16 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
-import { ApiError } from '@i-um/api-contract';
-
-import { MobileAuthError } from '../../lib/auth/client';
-import { clearStoredSession, readStoredSession } from '../../lib/auth/session';
-import { Card, PrimaryButton, ScreenBackground, SecondaryButton, theme } from '../../lib/design';
+import { readStoredSession } from '../../lib/auth/session';
+import { ScreenBackground, theme } from '../../lib/design';
+import { V3Button } from '../../lib/trip-ui/SecondaryScreenRows';
 import { acceptTripInvite } from '../../lib/trips/trip-api';
 import {
   buildInviteInvalidViewModel,
   buildInviteLoginRequiredViewModel,
   getInviteAcceptErrorViewModel,
-  isInviteTokenFormatValid,
+  inviteRouteToken,
   toInviteAcceptViewModel,
   type InviteAcceptAction,
   type InviteAcceptViewModel,
@@ -24,33 +22,36 @@ type InviteAcceptScreenState = { status: 'loading' } | { status: 'ready'; viewMo
 
 export default function InviteAcceptScreen() {
   const params = useLocalSearchParams();
-  const tokenParam = params.token;
-  const token = Array.isArray(tokenParam) ? tokenParam[0] : tokenParam;
-  const hasUnsafeHandoffParams = Object.keys(params).some((key) => key !== 'token');
+  const token = inviteRouteToken(params);
+  return <InviteAcceptance key={token ?? 'invalid'} token={token} />;
+}
+
+function InviteAcceptance({ token }: { token: string | null }) {
+  const generation = useRef(0);
   const [state, setState] = useState<InviteAcceptScreenState>({ status: 'loading' });
 
   const load = useCallback(async () => {
     setState({ status: 'loading' });
 
-    const normalizedToken = typeof token === 'string' ? token.trim() : '';
-    if (!isInviteTokenFormatValid(normalizedToken)) {
+    const request = ++generation.current;
+    if (!token) {
       setState({ status: 'ready', viewModel: buildInviteInvalidViewModel() });
       return;
     }
 
-    const stored = await readStoredSession();
-    if (stored.status === 'missing' || stored.status === 'corrupt') {
-      setState({ status: 'ready', viewModel: buildInviteLoginRequiredViewModel() });
-      return;
-    }
-
     try {
-      const response = await acceptTripInvite(normalizedToken);
-      setState({ status: 'ready', viewModel: toInviteAcceptViewModel(response) });
-    } catch (error) {
-      if (isAuthFailure(error)) {
-        await clearStoredSession();
+      const stored = await readStoredSession();
+      if (request !== generation.current) return;
+      if (stored.status !== 'ready') {
+        setState({ status: 'ready', viewModel: buildInviteLoginRequiredViewModel() });
+        return;
       }
+      const response = await acceptTripInvite(token);
+      if (request === generation.current) {
+        setState({ status: 'ready', viewModel: toInviteAcceptViewModel(response) });
+      }
+    } catch (error) {
+      if (request !== generation.current) return;
       setState({ status: 'ready', viewModel: getInviteAcceptErrorViewModel(error) });
     }
   }, [token]);
@@ -58,6 +59,9 @@ export default function InviteAcceptScreen() {
   useFocusEffect(
     useCallback(() => {
       void load();
+      return () => {
+        generation.current += 1;
+      };
     }, [load]),
   );
 
@@ -68,8 +72,7 @@ export default function InviteAcceptScreen() {
         return;
       }
       if (action === 'login') {
-        const normalizedToken = typeof token === 'string' ? token.trim() : '';
-        const handoff = hasUnsafeHandoffParams ? null : setPendingInviteLoginHandoffForToken(normalizedToken);
+        const handoff = setPendingInviteLoginHandoffForToken(token);
         if (!handoff) {
           setState({ status: 'ready', viewModel: buildInviteInvalidViewModel() });
           return;
@@ -87,22 +90,22 @@ export default function InviteAcceptScreen() {
       }
       router.replace('/');
     },
-    [hasUnsafeHandoffParams, load, token],
+    [load, token],
   );
 
   return (
     <ScreenBackground>
       <ScrollView contentContainerStyle={styles.scrollContent} style={styles.scroll}>
-        <Card>
+        <View style={styles.content}>
           {state.status === 'loading' ? (
             <View style={styles.centeredContent}>
-              <ActivityIndicator color={theme.color.primary} />
+              <ActivityIndicator color={theme.color.v3.button.primary} />
               <Text style={styles.message}>초대 링크를 확인하고 있어요.</Text>
             </View>
           ) : (
             <InviteAcceptResult onAction={runAction} viewModel={state.viewModel} />
           )}
-        </Card>
+        </View>
       </ScrollView>
     </ScreenBackground>
   );
@@ -117,12 +120,15 @@ function InviteAcceptResult({
 }) {
   return (
     <>
-      <Text style={styles.title}>{viewModel.title}</Text>
+      <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.title}>
+        {viewModel.title}
+      </Text>
       <Text style={styles.message}>{viewModel.message}</Text>
       <View style={styles.actionGroup}>
-        <PrimaryButton label={viewModel.primaryLabel} onPress={() => onAction(viewModel.primaryAction, viewModel)} />
+        <V3Button label={viewModel.primaryLabel} onPress={() => onAction(viewModel.primaryAction, viewModel)} />
         {viewModel.secondaryAction && viewModel.secondaryLabel ? (
-          <SecondaryButton
+          <V3Button
+            tone="plain"
             label={viewModel.secondaryLabel}
             onPress={() => onAction(viewModel.secondaryAction!, viewModel)}
           />
@@ -132,19 +138,13 @@ function InviteAcceptResult({
   );
 }
 
-function isAuthFailure(error: unknown): boolean {
-  if (error instanceof MobileAuthError) {
-    return error.code === 'INVALID_REFRESH_TOKEN' || error.code === 'UNAUTHORIZED';
-  }
-  return error instanceof ApiError && error.status === 401;
-}
-
 const styles = StyleSheet.create({
+  content: { gap: theme.space[4] },
   scroll: {
+    backgroundColor: theme.color.v3.canvas,
     flex: 1,
   },
   scrollContent: {
-    alignItems: 'center',
     flexGrow: 1,
     justifyContent: 'center',
     padding: theme.space[7],
@@ -155,9 +155,8 @@ const styles = StyleSheet.create({
   },
   title: {
     color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
+    fontFamily: theme.font.family.display,
     fontSize: theme.font.size.titleLg,
-    fontWeight: theme.font.weight.bold,
     textAlign: 'center',
   },
   message: {

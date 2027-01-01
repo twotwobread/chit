@@ -395,7 +395,9 @@ test('Issue 389 form and status primitives provide visible recovery structure wi
   assert.match(functionBody('SkeletonCard'), /accessibilityState=\{\{ busy: true \}\}/);
   assert.match(functionBody('SkeletonCard'), /skeletonRow/);
   assertStyleContains('statusCard', /backgroundColor: theme\.color\.surface/);
-  assertStyleContains('statusCard', /borderColor: theme\.color\.borderDefault/);
+  const statusCard = stateCardSource.match(/statusCard: \{[\s\S]*?\n  \},/)?.[0];
+  assert.ok(statusCard);
+  assert.doesNotMatch(statusCard, /borderColor|borderWidth|shadow|elevation/);
 });
 
 function readMobileSource(relativePath: string): string {

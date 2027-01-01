@@ -1,8 +1,11 @@
-import type { ExpenseKind, TripParticipantListItem } from '@i-um/api-contract';
+import type { ExpenseKind, PaymentMethod, TripParticipantListItem } from '@i-um/api-contract';
+
+import { isPaymentMethod } from './payment-method';
 
 export type QuickExpenseSplitTargetMode = 'self' | 'all' | 'custom';
 
 export type QuickExpensePreset = {
+  paymentMethod?: PaymentMethod;
   expenseKind: ExpenseKind;
   includeInSettlement: boolean;
   payerParticipantId: string;
@@ -18,14 +21,16 @@ export type QuickExpensePresetStorage = {
   deleteItemAsync?(key: string): Promise<void>;
 };
 
-const STORAGE_KEY_PREFIX = 'i-um.quickExpensePreset.v1';
+const STORAGE_KEY_PREFIX = 'i-um.quickExpensePreset.v2';
 
 export function buildQuickExpenseFirstDefaultPreset({
   currentUserParticipantId,
+  paymentMethod,
   expenseKind = 'regular',
   participants,
 }: {
   currentUserParticipantId?: string | null;
+  paymentMethod?: PaymentMethod;
   expenseKind?: ExpenseKind;
   participants: TripParticipantListItem[];
 }): QuickExpensePreset {
@@ -38,6 +43,7 @@ export function buildQuickExpenseFirstDefaultPreset({
   const splitParticipantIds = hasMultipleParticipants ? participantIds : payerParticipantId ? [payerParticipantId] : [];
 
   return {
+    ...(paymentMethod && { paymentMethod }),
     expenseKind,
     includeInSettlement: expenseKind === 'public_fund' ? false : hasMultipleParticipants,
     payerParticipantId,
@@ -70,6 +76,7 @@ export function pruneQuickExpensePreset({
   if (participantIds.length <= 1) {
     return buildQuickExpenseFirstDefaultPreset({
       currentUserParticipantId: payerParticipantId,
+      ...(preset.paymentMethod && { paymentMethod: preset.paymentMethod }),
       expenseKind: preset.expenseKind,
       participants,
     });
@@ -81,6 +88,7 @@ export function pruneQuickExpensePreset({
         ? currentUserParticipantId
         : payerParticipantId;
     return {
+      ...(preset.paymentMethod && { paymentMethod: preset.paymentMethod }),
       expenseKind: preset.expenseKind,
       includeInSettlement: preset.expenseKind === 'public_fund' ? false : preset.includeInSettlement,
       payerParticipantId,
@@ -91,6 +99,7 @@ export function pruneQuickExpensePreset({
 
   if (preset.splitTargetMode === 'all') {
     return {
+      ...(preset.paymentMethod && { paymentMethod: preset.paymentMethod }),
       expenseKind: preset.expenseKind,
       includeInSettlement: preset.expenseKind === 'public_fund' ? false : preset.includeInSettlement,
       payerParticipantId,
@@ -103,12 +112,14 @@ export function pruneQuickExpensePreset({
   if (splitParticipantIds.length === 0) {
     return buildQuickExpenseFirstDefaultPreset({
       currentUserParticipantId,
+      ...(preset.paymentMethod && { paymentMethod: preset.paymentMethod }),
       expenseKind: preset.expenseKind,
       participants,
     });
   }
 
   return {
+    ...(preset.paymentMethod && { paymentMethod: preset.paymentMethod }),
     expenseKind: preset.expenseKind,
     includeInSettlement: preset.expenseKind === 'public_fund' ? false : preset.includeInSettlement,
     payerParticipantId,
@@ -119,6 +130,7 @@ export function pruneQuickExpensePreset({
 
 export function serializeQuickExpensePreset(preset: PersistableQuickExpensePreset): string {
   return JSON.stringify({
+    ...(preset.paymentMethod && { paymentMethod: preset.paymentMethod }),
     expenseKind: preset.expenseKind,
     includeInSettlement: preset.includeInSettlement,
     payerParticipantId: preset.payerParticipantId,
@@ -164,6 +176,7 @@ export function parseQuickExpensePreset(value: string | null | undefined): Quick
   }
 
   return {
+    ...(isPaymentMethod(parsed.paymentMethod) && { paymentMethod: parsed.paymentMethod }),
     expenseKind,
     includeInSettlement,
     payerParticipantId,
@@ -176,46 +189,57 @@ export async function loadQuickExpensePreset({
   currentUserParticipantId,
   participants,
   storage,
+  ownerUserId,
   tripId,
 }: {
   currentUserParticipantId?: string | null;
   participants: TripParticipantListItem[];
+  ownerUserId: string;
   storage?: QuickExpensePresetStorage;
   tripId: string;
 }): Promise<QuickExpensePreset> {
   const resolvedStorage = storage ?? (await getSecureStore());
-  const stored = parseQuickExpensePreset(await resolvedStorage.getItemAsync(quickExpensePresetStorageKey(tripId)));
+  const stored = parseQuickExpensePreset(
+    await resolvedStorage.getItemAsync(quickExpensePresetStorageKey(ownerUserId, tripId)),
+  );
   return pruneQuickExpensePreset({ currentUserParticipantId, participants, preset: stored });
 }
 
 export async function saveQuickExpensePreset({
   preset,
   storage,
+  ownerUserId,
   tripId,
 }: {
   preset: QuickExpensePreset;
+  ownerUserId: string;
   storage?: QuickExpensePresetStorage;
   tripId: string;
 }) {
   const resolvedStorage = storage ?? (await getSecureStore());
-  await resolvedStorage.setItemAsync(quickExpensePresetStorageKey(tripId), serializeQuickExpensePreset(preset));
+  await resolvedStorage.setItemAsync(
+    quickExpensePresetStorageKey(ownerUserId, tripId),
+    serializeQuickExpensePreset(preset),
+  );
 }
 
 export async function clearQuickExpensePreset({
   storage,
+  ownerUserId,
   tripId,
 }: {
+  ownerUserId: string;
   storage?: QuickExpensePresetStorage;
   tripId: string;
 }) {
   const resolvedStorage = storage ?? (await getSecureStore());
   if (resolvedStorage.deleteItemAsync) {
-    await resolvedStorage.deleteItemAsync(quickExpensePresetStorageKey(tripId));
+    await resolvedStorage.deleteItemAsync(quickExpensePresetStorageKey(ownerUserId, tripId));
   }
 }
 
-export function quickExpensePresetStorageKey(tripId: string) {
-  return `${STORAGE_KEY_PREFIX}.${tripId}`;
+export function quickExpensePresetStorageKey(ownerUserId: string, tripId: string) {
+  return `${STORAGE_KEY_PREFIX}.${ownerUserId.length}.${ownerUserId}.${tripId}`;
 }
 
 async function getSecureStore(): Promise<QuickExpensePresetStorage> {

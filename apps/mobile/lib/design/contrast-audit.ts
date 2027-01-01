@@ -16,7 +16,28 @@ export type ContrastAuditResult = {
   passes: ContrastAuditEntry[];
 };
 
+const { v3 } = theme.color;
+const { ledgerSettlement: ledger } = v3;
+const v3TextPairs: [string, string, string][] = [
+  ['caption on cream', v3.muted, v3.canvas],
+  ['caption on card', v3.muted, v3.section],
+  ['eyebrow on cream', v3.accent, v3.canvas],
+  ['action on card', v3.accent, v3.section],
+  ['primary button', v3.button.onPrimary, v3.button.primary],
+  ['plain button', v3.button.plain.fg, v3.button.plain.bg],
+  ['pale button', v3.button.pale.fg, v3.button.pale.bg],
+  ['poster caption', v3.poster.caption, v3.poster.bg],
+  ['receipt total', ledger.slipTotal, ledger.slip],
+  ['receipt header', ledger.slipHeader, ledger.slip],
+  ['empty inbox', ledger.emptyText, v3.canvas],
+  ['selected day', v3.section, v3.itineraryWallet.tagSelected],
+  ['selected inbox', v3.section, ledger.tagSelected],
+  ['dock label on glass', theme.color.shellHighest, theme.color.chit.dockGlass],
+];
+
 export const auditedContrastPairs: ContrastAuditPair[] = [
+  ...v3TextPairs.map(([name, foreground, background]) => ({ name, foreground, background, minimumRatio: 4.5 })),
+
   {
     background: theme.color.surfaceSunken,
     foreground: theme.color.textMuted,

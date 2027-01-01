@@ -8,6 +8,7 @@ import type {
   MeetingMemberRole,
 } from '@i-um/api-contract';
 
+import { formatKoreanDateLabel, formatKoreanDotDateRange, formatKoreanTimeLabel } from './korean-date-label';
 import { formatTripDateRange } from './mypage';
 import { formatMoney } from './quick-expense';
 import { eventPath, tripSettlePath, tripTodayPath } from './routes';
@@ -17,6 +18,8 @@ export type MeetingDetailEventViewModel = {
   title: string;
   eventTypeLabel: string;
   dateRangeLabel: string;
+  /** v3 poster/row label: outings read `12월 31일 목요일 · 오후 3시`, trips read `2026.12.31 — 2027.01.01`. */
+  scheduleLabel: string;
   statusLabel: string;
   route: Href | null;
 };
@@ -145,9 +148,19 @@ function toEventViewModel(event: Event): MeetingDetailEventViewModel {
     title: event.title,
     eventTypeLabel: eventTypeLabel(event.eventType),
     dateRangeLabel: formatTripDateRange(event.startDate, event.endDate),
+    scheduleLabel: eventScheduleLabel(event),
     statusLabel: eventStatusLabel(event.status),
     route: event.tripId ? tripTodayPath(event.tripId) : eventPath(event.id),
   };
+}
+
+function eventScheduleLabel(event: Event): string {
+  if (event.eventType === 'outing') {
+    const timeLabel = formatKoreanTimeLabel(event.startTime);
+    const dateLabel = formatKoreanDateLabel(event.startDate);
+    return timeLabel ? `${dateLabel} · ${timeLabel}` : dateLabel;
+  }
+  return formatKoreanDotDateRange(event.startDate, event.endDate);
 }
 
 function compareMeetingMembers(left: MeetingMember, right: MeetingMember): number {

@@ -1,7 +1,7 @@
 const chit = {
   coral: '#FF6258',
   actionCoral: '#C9433B',
-  receiptCream: '#FFF8ED',
+  receiptCream: '#FFF8EE',
   paperWhite: '#FFFFFF',
   ledgerInk: '#22242A',
   softGray: '#F2F3F5',
@@ -181,6 +181,76 @@ export const color = {
 
   credit: green[600],
   debit: red[600],
+
+  /** Approved v3 mock palette (reference/v3.css), measured on the 360dp live render. */
+  v3: {
+    canvas: chit.receiptCream,
+    section: chit.paperWhite,
+    ink: '#24262E',
+    muted: '#626671',
+    chevron: '#858994',
+    accent: '#B4382C',
+    coral: { bg: '#FFEDE7', fg: '#BD402F' },
+    mint: { bg: '#E3F3EA', fg: '#18745E' },
+    gold: { bg: '#FFF1CF', fg: '#925619' },
+    blue: { bg: '#E8F1FF', fg: '#3868A7' },
+    poster: { bg: '#E4EBDA', icon: '#547452', caption: '#414D41' },
+    button: {
+      primary: '#C63F34',
+      onPrimary: chit.paperWhite,
+      pale: { bg: '#FFF0EB', fg: '#B63829' },
+      plain: { bg: '#F3F3F3', fg: '#333740' },
+    },
+    ticketIcon: '#C64435',
+    dash: '#EAE7DF',
+    /** Today, Itinerary, Wallet and place editor extras; re-exported by `itinerary-wallet-colors.ts`. */
+    itineraryWallet: {
+      /** `.grip` handle glyph. */
+      grip: '#626675',
+      /** `.path:before` dashed timeline line. */
+      pathDash: '#C9CBCD',
+      /** `.tags span:first-child` selected day tag. */
+      tagSelected: '#272932',
+      /** `.path .moving` dragged row and its grip. */
+      movingRow: '#FFF5EA',
+      movingGrip: '#C43B30',
+      movingShadow: '#5E3B23',
+      /** `#undo` text action. */
+      undo: '#B2362A',
+      /** `.keys button:active` and `.grip:active`. */
+      keyPressed: '#FFEBE5',
+      /** `.money` underline and currency select text. */
+      amountUnderline: '#C64332',
+      currencySelect: '#292B30',
+      /** `.sheet center` grab handle. */
+      sheetHandle: '#CBD0D6',
+      /** `.veil` dim behind flat sheets (#16181e55). */
+      sheetVeil: 'rgba(22, 24, 30, 0.33)',
+    },
+    /** Ledger, settlement and 내 정산 extras; re-exported by `ledger-settlement-colors.ts`. */
+    ledgerSettlement: {
+      /** `.bar` 지출 비중 bar. */
+      bar: '#D14B3C',
+      /** `.slip` receipt paper, its dashed rules, header and total lines. */
+      slip: '#FAF8F3',
+      slipRule: '#D3CFC6',
+      slipHeader: '#63646B',
+      slipTotal: '#AD3428',
+      /** `.audit details+details` divider. */
+      detailsRule: '#EFECE9',
+      /** `.tags span:first-child` selected tag. */
+      tagSelected: '#272932',
+      /** `.empty` body copy and heading. */
+      emptyText: '#646873',
+      emptyTitle: '#26282E',
+      /** `.tick input` accent. */
+      tick: '#C33D32',
+      /** `.audit .tick` label. */
+      tickLabel: '#32343A',
+      /** `.audit button:disabled`. */
+      disabledButton: { bg: '#E5DDD2', fg: '#655F59' },
+    },
+  },
 } as const;
 
 export const providerColor = {
@@ -205,6 +275,8 @@ export const font = {
     regular: 'Pretendard-Regular',
     semibold: 'Pretendard-SemiBold',
     bold: 'Pretendard-Bold',
+    /** Jua single-weight display face for v3 screen titles and trip cards. Never pair with fontWeight. */
+    display: 'Jua-Regular',
   },
   size: {
     display: 32,

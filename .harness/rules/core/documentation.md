@@ -9,6 +9,7 @@ Use when changing documentation, agent process, or a human installation, executi
 | Agent entry points and always-applicable boundaries | `AGENTS.md` | Agents |
 | Agent workflows, policies, rules, checks, and provider behavior | `.harness/` | Agents and generated adapters |
 | Executable commands, tool versions, and application behavior | Code, configuration, scripts; OpenAPI and SQL sources for their contracts | Agents; human explanations derived from these sources |
+| Product purpose and tradeoffs | [Chit identity](../../../docs/product/identity.md) | Feature planning, design, review, and human introduction |
 | Feature requirements and change design | Target feature spec and current user request | Implementation and review |
 | Human understanding and hands-on procedures | Root `README.md`, derived from the owners above | People |
 | Historical reasoning and implementation plans | Clearly identified design/decision records | Task-specific reference, not automatic current authority |
