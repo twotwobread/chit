@@ -23,7 +23,7 @@ Chit을 단순 여행 정산 앱이 아니라 **함께 쓴 돈과 함께한 시�
 
 - 공식 브랜드명: `chit.` 또는 문맥상 `칫 Chit`.
 - 앱 내 짧은 표기: `chit.` wordmark 또는 `칫`.
-- 앱 아이콘/스플래시/헤더 기본 방향: clean wordmark 또는 clean symbol. Receipt stamp를 앱 아이콘 기본형으로 쓰지 않는다.
+- 앱 아이콘과 시작 화면에는 두 줄 심볼을, 홈·로그인·마이페이지에는 가로형 워드마크를 쓴다.
 - Receipt, ticket, stamp 모티프는 completion/share/report/invite/memory 같은 시그니처 순간에만 제한적으로 사용한다.
 
 ## Positioning
@@ -78,25 +78,26 @@ Chit은 모임의 일정, 공동 장부, 정산, 지난 기록을 연결하는 `
 
 ### Logo
 
-- Primary mark: clean `chit.` wordmark with Coral dot.
-- Korean mark: `칫`은 앱 내 짧은 문맥, icon experiment, legal/한국어 설명에서 사용 가능.
-- App icon: clean wordmark/symbol direction. Heavy stamp icon은 사용하지 않는다.
+**두 점을 잇는 길**은 여행 중 다음 장소로 이어지는 흐름을 담는다. 첫 점은 `i`의 점, 두 번째 점은 `chit.`의 마침표다. 두 점 모두 Chit Coral을 사용한다. `t`의 가로획이 첫 점에서 오른쪽으로 올라가고 세로획의 아랫부분이 마지막 점으로 휜다.
 
-### Receipt / Stamp Motif
+| 위치 | 표현 | 기준 파일 |
+|---|---|---|
+| 앱 아이콘 | Ledger Ink 바탕 위에 Receipt Cream으로 `ch`와 `it.`을 두 줄로 쓴다. 두 줄의 좌우 끝을 맞추고 모서리 마스크는 OS에 맡긴다. | `assets/brand/chit-app-icon.svg` |
+| 시작 화면 | Receipt Cream 배경에 잉크색 두 줄 심볼을 중앙에 놓는다. 별도의 문구나 대기 시간을 추가하지 않는다. | `assets/brand/logo-mark.svg`, `assets/brand/splash.png` |
+| 홈·로그인·마이페이지 | 밝은 화면에서 가로형 `BrandStamp`를 쓴다. 너비는 작은 상태 안내 54, 홈·마이페이지 70, 로그인 92다. | `lib/design/components/brand.tsx`, `assets/brand/logo-wordmark.svg` |
+| 어두운 배경 | 크림색 글자와 코랄색 두 점을 유지한다. | `assets/brand/logo-wordmark-dark.svg` |
 
-잘 어울리는 위치:
+**로고 사용 기준**
 
-- 정산 완료 화면.
-- 공유용 정산 이미지.
-- 월별/여행별 리포트.
-- 초대 링크/티켓 카드.
-- `기록으로 남겼어요` 완료 상태.
+- Chit을 식별할 필요가 있는 곳에만 완성된 두 줄 심볼 또는 가로형 워드마크를 사용한다. 로고의 두 점이나 곡선을 떼어 장식으로 반복하지 않는다.
+- 오늘 일정 완료와 장부 마감은 상태 문구와 다음 행동에 집중한다. 별도의 로고나 장식을 넣지 않는다.
+- 장부 마감은 송금 완료를 뜻하지 않는다. 금액과 송금 여부는 기존 문구와 의미별 색상으로 안내한다.
 
-금지/주의:
+원본과 내보내기 파일은 모두 `apps/mobile/` 기준이다. iOS용 `assets/icon.png`는 원본과 동일한 1024px 불투명 정사각형이다. Android용 `assets/adaptive-icon.png`는 같은 심볼의 배경을 제거하고 SVG 뷰박스를 `-122 -122 756 756`으로 넓혀 투명 여백을 둔다. 배경은 `app.json`의 Ledger Ink가 담당한다. 시작 화면은 `app.config.ts`에서 설정한다. 런처와 시작 화면 변경은 새 네이티브 빌드로 확인한다.
 
-- 모든 카드와 버튼을 영수증처럼 만들지 않는다.
-- 반복 list row, bottom tab, routine form에는 stamp를 쓰지 않는다.
-- stamp는 앱의 기본 아이콘이 아니라 “기록됐다/정산됐다”는 시그니처 순간의 보조 모티프다.
+### 공유와 기록
+
+공유용 정산 이미지, 리포트, 초대장에 출처 표기가 필요하면 한 곳에만 로고를 배치한다. 반복되는 목록, 버튼, 탭, 입력 폼에는 브랜드 장식을 추가하지 않는다.
 
 ## Typography
 
@@ -219,7 +220,6 @@ Examples:
 
 - API/DB changes.
 - Meeting/event data model migration.
-- Final app icon production export.
 - Full screen-by-screen redesign completion.
 
 ## Follow-up Implementation Order

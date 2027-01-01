@@ -34,7 +34,7 @@
       "package": "com.twotwobread.ium",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#111315"
+        "backgroundColor": "#22242A"
       }
     },
     "experiments": {
