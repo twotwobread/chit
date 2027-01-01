@@ -398,6 +398,8 @@ pnpm dev:mobile --help
 
 `--clear`, `--port`, `--host`, `--scheme`, `--max-workers`, `--go`, `--dev-client`, `--android`, `--ios`, `--web`, `--offline` 등 현재 Expo start의 지원 옵션과 별칭은 전달됩니다 (`--help` 참고). 별도 프로젝트 경로/명령, `--private-key-path`는 허용하지 않습니다. Ctrl+C/종료 신호는 시작한 Expo 자식에 전달하고 종료 코드를 유지합니다. `--android`/`--ios`는 기존 클라이언트를 여는 옵션이지 네이티브 빌드가 아닙니다.
 
+정산 화면에서 첨부한 PNG·WebP 영수증의 가림 결과를 확인하려면 `expo-image-manipulator`가 포함된 development/internal 빌드를 사용하세요.
+
 여행 일정의 `찜한 장소 → 목록 파일 가져오기`는 시스템 파일 선택기를 사용합니다. `expo-document-picker`가 없는 기존 development/internal 빌드는 네이티브 앱을 다시 빌드한 뒤 테스트하세요. Google Takeout 저장 목록 ZIP을 풀고 `Title, URL` 열이 있는 개별 CSV(최대 2MB, 200곳)를 선택합니다. Google 계정 연결이나 공개 목록 URL의 자동 동기화는 필요하지 않습니다.
 
 Apple login은 iOS에서 `expo-apple-authentication`을 사용합니다. Kakao login은 iOS internal/development build에서 `@react-native-seoul/kakao-login` Native SDK를 사용하며, native scheme은 `kakao${EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY}`로 주입됩니다. Expo Go에서는 Native SDK 로그인을 검증할 수 없습니다. 이 명령으로 네이티브 키를 바꿔도 설치된 앱의 native 설정을 다시 빌드하지는 않습니다. Android/iOS 빌드와 EAS/배포, 직접 `pnpm --filter @i-um/mobile start` 경로는 기존 동작을 유지하며 이번 공유 로더의 범위 밖입니다.

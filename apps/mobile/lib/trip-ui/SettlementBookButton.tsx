@@ -141,7 +141,7 @@ export function SettlementBookButton({ data }: { data: BookData }) {
           </Fragment>
         );
       })}
-      <ProofCopy key={data.tripId} />
+      <ProofCopy key={data.tripId} tripId={data.tripId} expenses={data.expenses} />
       <V3Button
         label="엑셀 정산표 저장 (.xml)"
         tone="plain"

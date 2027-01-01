@@ -1,3 +1,5 @@
+import type { DayExpenseListItem } from '@i-um/api-contract';
+import { readAttachedProof } from './attached-proof';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import * as Picker from 'expo-image-picker';
@@ -5,31 +7,40 @@ import * as Clipboard from 'expo-clipboard';
 import { proofBands, proofPng, readProof } from '../trips/proof-image';
 import { V3Button, V3Label } from './SecondaryScreenRows';
 
-export function ProofCopy() {
+export function ProofCopy({ tripId, expenses }: { tripId: string; expenses: DayExpenseListItem[] }) {
+  const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<ReturnType<typeof readProof>>();
   const [image, setImage] = useState('');
   const [bands, setBands] = useState<number[]>([]);
   const [result, setResult] = useState('');
   const [loaded, setLoaded] = useState('');
   const [status, setStatus] = useState('');
-  async function pick() {
+  async function pick(expenseId?: string) {
+    setBusy(true);
     setStatus('');
     try {
-      const response = await Picker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        base64: true,
-        exif: false,
-        quality: 0.85,
-      });
-      if (response.canceled) return;
-      const pixels = readProof(response.assets[0].base64 ?? '');
+      let pixels;
+      if (expenseId) {
+        pixels = await readAttachedProof(tripId, expenseId);
+      } else {
+        const response = await Picker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          base64: true,
+          exif: false,
+          quality: 0.85,
+        });
+        if (response.canceled) return;
+        pixels = readProof(response.assets[0].base64 ?? '');
+      }
       setImage(proofPng(pixels, []));
       setPhoto(pixels);
       setBands([]);
       setLoaded('');
       setResult('');
     } catch {
-      setStatus('사진을 열 수 없어요. 작은 사진으로 다시 시도해 주세요.');
+      setStatus('사진을 열 수 없어요. 다시 시도하거나 기기에서 작은 사진을 선택해 주세요.');
+    } finally {
+      setBusy(false);
     }
   }
   async function copy() {
@@ -43,8 +54,20 @@ export function ProofCopy() {
   }
   return (
     <>
-      <V3Button label="가릴 증빙 사진 선택" tone="plain" onPress={() => void pick()} />
-      {photo && (
+      {!photo &&
+        expenses
+          .filter((e) => e.receipt?.exists)
+          .map((e) => (
+            <V3Button
+              key={e.id}
+              disabled={busy}
+              label={e.displayTitle + ' · 첨부 영수증 가리기'}
+              tone="plain"
+              onPress={() => void pick(e.id)}
+            />
+          ))}
+      <V3Button disabled={busy} label="기기에서 가릴 증빙 사진 선택" tone="plain" onPress={() => void pick()} />
+      {photo && !busy && (
         <>
           <V3Label>
             {result
