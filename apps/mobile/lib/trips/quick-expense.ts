@@ -1000,6 +1000,11 @@ function compareParticipantsForSplit(left: TripParticipantListItem, right: TripP
   if (joinedDiff !== 0) {
     return joinedDiff;
   }
+  // Date.parse discards precision below milliseconds from the server's RFC 3339 timestamps.
+  const subMillisecondDiff = subMillisecondNanos(left.joinedAt) - subMillisecondNanos(right.joinedAt);
+  if (subMillisecondDiff !== 0) {
+    return subMillisecondDiff;
+  }
   if (left.participantId < right.participantId) {
     return -1;
   }
@@ -1007,6 +1012,11 @@ function compareParticipantsForSplit(left: TripParticipantListItem, right: TripP
     return 1;
   }
   return 0;
+}
+
+function subMillisecondNanos(value: string): number {
+  const fraction = /\.(\d+)/.exec(value)?.[1] ?? '';
+  return Number(fraction.slice(3, 9).padEnd(6, '0'));
 }
 
 function joinedAtTime(value: string): number {
