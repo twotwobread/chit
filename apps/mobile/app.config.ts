@@ -40,6 +40,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     : [];
   const plugins: NonNullable<ExpoConfig['plugins']> = [
     'expo-router',
+    [
+      'expo-share-intent',
+      {
+        iosActivationRules: {
+          NSExtensionActivationSupportsText: true,
+          NSExtensionActivationSupportsWebURLWithMaxCount: 1,
+        },
+        androidIntentFilters: ['text/plain'],
+      },
+    ],
     'expo-secure-store',
     ['expo-splash-screen', { image: './assets/brand/splash.png', backgroundColor: '#FFF8EE', imageWidth: 148 }],
     ['expo-build-properties', { ios: { deploymentTarget: '15.5' } }],

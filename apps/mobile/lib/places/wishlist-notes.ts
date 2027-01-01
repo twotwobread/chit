@@ -10,7 +10,8 @@ export function normalizeWishlistText(text: string): string {
 }
 
 function dupKey(text: string): string {
-  if (wishlistLink(text)) return normalizeWishlistText(text);
+  const link = wishlistLink(text);
+  if (link) return link;
   return normalizeWishlistText(text).toLowerCase().replace(/\/+$/, '');
 }
 

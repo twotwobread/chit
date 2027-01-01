@@ -21,6 +21,15 @@ describe('wishlist notes', () => {
     const dup = addWishlistNote(a.notes, '교토 말차  카페', 'b', now);
     assert.equal(dup.result, 'duplicate');
     assert.equal(dup.notes.length, 1);
+    assert.equal(
+      addWishlistNote(
+        addWishlistNote([], '카페 https://naver.me/example', 'a', now).notes,
+        '다른 이름 https://naver.me/example',
+        'b',
+        now,
+      ).result,
+      'duplicate',
+    );
     const l = addWishlistNote([], 'https://maps.app.goo.gl/x/', 'l', now).notes;
     assert.equal(addWishlistNote(l, 'https://maps.app.goo.gl/X', 'm', now).result, 'added');
   });
