@@ -47,8 +47,9 @@ jobs:
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
           curl -fsSL --retry 3 https://github.com/expo/expo-go-releases/releases/download/Expo-Go-54.0.7/Expo-Go-54.0.7.tar.gz -o expo.tar.gz
           echo 'b290828bdacd87a5bbbcfd193fdea6c446601cfe2bdd3a1cdcf604468f6ac416  expo.tar.gz' | shasum -a 256 -c -
-          mkdir expo
-          tar xzf expo.tar.gz -C expo
+          mkdir Expo-Go.app
+          tar xzf expo.tar.gz -C Expo-Go.app
+          test -s Expo-Go.app/Info.plist
       - name: Boot iPhone and open Chit
         run: |
           mkdir evidence
@@ -58,7 +59,7 @@ jobs:
             console.log((phones.find(d => d.name === "iPhone 16") || phones[0]).udid)')
           echo "UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$udid" -b
-          xcrun simctl install "$udid" "$RUNNER_TEMP"/expo/*.app
+          xcrun simctl install "$udid" "$RUNNER_TEMP/Expo-Go.app"
           xcrun simctl list devices booted | grep -E '^-- iOS|Booted' | tee evidence/device.txt
           pnpm --filter @i-um/mobile exec expo start --go --localhost --no-dev > evidence/metro.log 2>&1 &
           curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://localhost:8081/status | grep packager-status:running
