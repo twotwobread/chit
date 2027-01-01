@@ -34,6 +34,7 @@ import {
 } from '../../../../lib/trips/settlement';
 import {
   buildSettlementReceiptViewModel,
+  resolveLedgerClosed,
   type SettlementExcludedGroupViewModel,
   type SettlementExcludedRowViewModel,
   type SettlementReceiptCurrencySectionViewModel,
@@ -158,7 +159,13 @@ export default function TripSettleTabScreen() {
               settlement: state.settlement,
               expenses: state.book?.expenses ?? null,
               ledgerClosed:
-                shellState?.status === 'success' && shellState.detail.trip.ledgerClosed ? true : ledgerClosed,
+                shellState?.status === 'success'
+                  ? resolveLedgerClosed(
+                      !!shellState.detail.trip.eventContext,
+                      shellState.detail.trip.ledgerClosed,
+                      ledgerClosed,
+                    )
+                  : null,
             })}
             tripId={tripId ?? ''}
             tripName={state.tripName}

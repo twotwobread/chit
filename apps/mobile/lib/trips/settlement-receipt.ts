@@ -225,3 +225,13 @@ function expenseTitle(expense: DayExpenseListItem): string {
 function shortDate(value: string): string {
   return formatTripDayDate(value).slice(5);
 }
+
+export function resolveLedgerClosed(
+  hasEvent: boolean,
+  detailClosed: boolean | undefined,
+  previewClosed: boolean | null,
+): boolean | null {
+  if (detailClosed) return true;
+  // Legacy trips without an event have no close preview. Only an explicit open detail permits sharing.
+  return hasEvent ? previewClosed : (detailClosed ?? null);
+}

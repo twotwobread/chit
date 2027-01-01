@@ -4,7 +4,7 @@ import test from 'node:test';
 import type { DayExpenseListItem, GetTripSettlementResponse, SupportedCurrency } from '@i-um/api-contract';
 
 import { selectSettlementEvidence } from './settlement-evidence';
-import { buildSettlementReceiptViewModel } from './settlement-receipt';
+import { buildSettlementReceiptViewModel, resolveLedgerClosed } from './settlement-receipt';
 
 function person(id: string, displayName: string) {
   return { participantId: id, displayName, source: 'live' as const };
@@ -387,4 +387,20 @@ test('completed or unverified ledger keeps the original 50,000 won calculation w
     assert.deepEqual(result.sections, open.sections);
     assert.match(result.emptyNotice ?? '', /내 정산/);
   }
+});
+
+test('legacy trips can share only when detail explicitly confirms an open ledger', () => {
+  const canShare = (hasEvent: boolean, detail: boolean | undefined, preview: boolean | null) =>
+    buildSettlementReceiptViewModel({
+      settlement: threePersonSettlement(),
+      expenses: null,
+      ledgerClosed: resolveLedgerClosed(hasEvent, detail, preview),
+    }).canShare;
+  assert.equal(canShare(false, false, null), true);
+  assert.equal(canShare(false, undefined, null), false);
+  assert.equal(canShare(false, true, null), false);
+  assert.equal(canShare(true, false, null), false);
+  assert.equal(canShare(true, false, true), false);
+  assert.equal(canShare(true, true, false), false);
+  assert.equal(canShare(true, false, false), true);
 });
