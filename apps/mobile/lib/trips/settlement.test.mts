@@ -1232,3 +1232,51 @@ test('detail shows the public fund exclusion even for a currency without a settl
   });
   assert.equal(detail.currencySections[0]?.excludedExpenses[0]?.settlementLabel, '공금 지출 · 정산 제외');
 });
+
+test('multiple tenders and separate shares reconcile to one transfer', () => {
+  const balances = computeSettlementBalances({
+    participants,
+    expenses: [
+      {
+        amount: 10000,
+        payments: [
+          { participantId: 'a', amount: 2000 },
+          { participantId: 'b', amount: 4000 },
+          { participantId: 'a', amount: 4000 },
+        ],
+        shares: [
+          { participantId: 'a', amount: 5000 },
+          { participantId: 'b', amount: 5000 },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(
+    balances.map((b) => b.netAmount),
+    [1000, -1000, 0],
+  );
+  assert.deepEqual(
+    suggestSettlementTransfers(balances).map((t) => [t.fromParticipantId, t.toParticipantId, t.amount]),
+    [['b', 'a', 1000]],
+  );
+});
+
+test('rejects invalid contributions or allocations before suggesting any transfers', () => {
+  const valid = [{ participantId: 'a', amount: 100 }];
+  for (const rows of [
+    [],
+    [{ participantId: 'missing', amount: 100 }],
+    ...[99, 101, -1, 0.5, NaN, Infinity].map((amount) => [{ participantId: 'a', amount }]),
+    [
+      { participantId: 'a', amount: 110 },
+      { participantId: 'b', amount: -10 },
+    ],
+  ]) {
+    for (const expense of [
+      { amount: 100, payments: valid, shares: rows },
+      { amount: 100, payments: rows, shares: valid },
+    ]) {
+      assert.throws(() => computeSettlementBalances({ participants, expenses: [expense] }), RangeError);
+    }
+  }
+});

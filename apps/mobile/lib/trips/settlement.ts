@@ -909,12 +909,15 @@ export type SettlementParticipant = {
   name: string;
 };
 
+type SettlementPart = { participantId: string; amount: number };
+
 export type SettlementExpense = {
   amount: number;
-  payerParticipantId: string;
-  splitParticipantIds?: string[];
   includeInSettlement?: boolean;
-};
+} & (
+  | { payerParticipantId: string; splitParticipantIds?: string[]; payments?: never; shares?: never }
+  | { payments: SettlementPart[]; shares: SettlementPart[]; payerParticipantId?: never; splitParticipantIds?: never }
+);
 
 export type SettlementBalance = {
   participantId: string;
@@ -947,8 +950,34 @@ export function computeSettlementBalances({
   }));
   const indexById = new Map(balances.map((balance, index) => [balance.participantId, index]));
 
+  // Multiple tenders may belong to the same person. Work in minor units
+  // and reject the whole calculation if either side fails to reconcile.
+  function applyParts(parts: SettlementPart[], total: number, field: 'paidAmount' | 'shareAmount') {
+    let remaining = total;
+    for (const { participantId, amount } of parts) {
+      const index = indexById.get(participantId);
+      if (index == null || !Number.isSafeInteger(amount) || amount < 0 || amount > remaining) {
+        throw new RangeError('Invalid settlement allocation');
+      }
+      const next = balances[index][field] + amount;
+      if (!Number.isSafeInteger(next)) throw new RangeError('Settlement amount overflow');
+      balances[index][field] = next;
+      remaining -= amount;
+    }
+    if (remaining !== 0) throw new RangeError('Unbalanced settlement allocation');
+  }
+
   for (const expense of expenses) {
     if (expense.includeInSettlement === false) {
+      continue;
+    }
+
+    if (expense.payments !== undefined) {
+      if (!Number.isSafeInteger(expense.amount) || expense.amount <= 0) {
+        throw new RangeError('Invalid settlement total');
+      }
+      applyParts(expense.payments, expense.amount, 'paidAmount');
+      applyParts(expense.shares, expense.amount, 'shareAmount');
       continue;
     }
 
