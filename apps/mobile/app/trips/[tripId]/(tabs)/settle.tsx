@@ -5,7 +5,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import KakaoShareLink from 'react-native-kakao-share-link';
 
-import type { DayExpenseListItem, ListTripExpensesResponse } from '@i-um/api-contract';
+import type { DayExpenseListItem, GetTripSettlementResponse, ListTripExpensesResponse } from '@i-um/api-contract';
 
 import { theme } from '../../../../lib/design';
 import { ledgerSettlementColors } from '../../../../lib/design/ledger-settlement-colors';
@@ -34,6 +34,7 @@ import {
 } from '../../../../lib/trips/settlement';
 import {
   buildSettlementReceiptViewModel,
+  resolveLedgerClosed,
   type SettlementExcludedGroupViewModel,
   type SettlementExcludedRowViewModel,
   type SettlementReceiptCurrencySectionViewModel,
@@ -54,7 +55,7 @@ type TripSettleState =
       book: BookData | null;
       tripName: string;
       viewModel: SettlementTransferViewModel;
-      receipt: SettlementReceiptViewModel;
+      settlement: GetTripSettlementResponse;
       personal: PersonalSettlementCopyViewModel;
       loadVersion: number;
     }
@@ -68,6 +69,7 @@ export default function TripSettleTabScreen() {
   const shellState = useTripShellState();
   const [state, setState] = useState<TripSettleState>({ status: 'loading' });
   const loadCount = useRef(0);
+  const [ledgerClosed, setLedgerClosed] = useState<boolean | null>(null);
 
   const load = useCallback(async () => {
     if (!tripId) {
@@ -84,6 +86,7 @@ export default function TripSettleTabScreen() {
       return;
     }
 
+    setLedgerClosed(null);
     setState({ status: 'loading' });
     try {
       // The settlement response stays authoritative; the expense list only feeds receipt rows
@@ -98,7 +101,7 @@ export default function TripSettleTabScreen() {
         book: expenses ? { tripId, settlement, expenses } : null,
         tripName,
         viewModel: buildSettlementTransferViewModel({ settlement }),
-        receipt: buildSettlementReceiptViewModel({ settlement, expenses }),
+        settlement,
         personal: buildPersonalSettlementCopyViewModel(settlement, tripName, expenses ?? []),
         loadVersion: ++loadCount.current,
       });
@@ -142,13 +145,28 @@ export default function TripSettleTabScreen() {
       {state.status === 'settlement' ? (
         <>
           {shellState?.status === 'success' && shellState.detail.trip.eventContext ? (
-            <LedgerClosePanel eventId={shellState.detail.trip.eventContext.eventId} />
+            <LedgerClosePanel
+              eventId={shellState.detail.trip.eventContext.eventId}
+              onClosed={setLedgerClosed}
+              onClosing={() => setLedgerClosed(null)}
+            />
           ) : null}
           <SettlementContent
             loadVersion={state.loadVersion}
             book={state.book}
             personal={state.personal}
-            receipt={state.receipt}
+            receipt={buildSettlementReceiptViewModel({
+              settlement: state.settlement,
+              expenses: state.book?.expenses ?? null,
+              ledgerClosed:
+                shellState?.status === 'success'
+                  ? resolveLedgerClosed(
+                      !!shellState.detail.trip.eventContext,
+                      shellState.detail.trip.ledgerClosed,
+                      ledgerClosed,
+                    )
+                  : null,
+            })}
             tripId={tripId ?? ''}
             tripName={state.tripName}
             viewModel={state.viewModel}

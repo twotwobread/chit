@@ -64,7 +64,7 @@ export type SettlementReceiptCurrencySectionViewModel = {
 
 export type SettlementReceiptViewModel = {
   hero: { title: string };
-  /** Why there is nothing to send; null while transfers exist or the expense list is unavailable. */
+  /** Why a new request is unavailable. */
   emptyNotice: string | null;
   currencyNotice: string;
   receiptsAvailable: boolean;
@@ -75,8 +75,10 @@ export type SettlementReceiptViewModel = {
 export function buildSettlementReceiptViewModel({
   expenses,
   settlement,
+  ledgerClosed,
 }: {
   settlement: GetTripSettlementResponse;
+  ledgerClosed: boolean | null;
   /** null when the expense list could not be loaded; receipt rows are then omitted instead of guessed. */
   expenses: DayExpenseListItem[] | null;
 }): SettlementReceiptViewModel {
@@ -97,14 +99,26 @@ export function buildSettlementReceiptViewModel({
 
   const transferCount = sections.reduce((count, section) => count + section.transfers.length, 0);
 
+  // Suggested transfers describe the calculation even after receipt has been confirmed.
+  const blocked = transferCount > 0 && ledgerClosed !== false;
   return {
     hero: {
-      title: transferCount > 0 ? `송금 ${transferCount}건으로 정산해요` : '정산할 돈이 없어요',
+      title: blocked
+        ? '정산 계산 내역'
+        : transferCount > 0
+          ? `송금 ${transferCount}건으로 정산해요`
+          : '정산할 돈이 없어요',
     },
-    emptyNotice: transferCount > 0 ? null : emptyNotice(expenses),
+    emptyNotice: blocked
+      ? ledgerClosed
+        ? '마감 당시 계산한 금액이에요. 송금과 입금 확인 상태는 내 정산에서 확인해 주세요.'
+        : '장부 마감 여부를 확인하기 전에는 송금을 요청할 수 없어요. 송금 상태는 내 정산에서 확인해 주세요.'
+      : transferCount > 0
+        ? null
+        : emptyNotice(expenses),
     currencyNotice: buildCurrencyRuleNotice(currencies).helper,
     receiptsAvailable: expenses !== null,
-    canShare: transferCount > 0,
+    canShare: transferCount > 0 && !blocked,
     sections,
   };
 }
@@ -210,4 +224,14 @@ function expenseTitle(expense: DayExpenseListItem): string {
 
 function shortDate(value: string): string {
   return formatTripDayDate(value).slice(5);
+}
+
+export function resolveLedgerClosed(
+  hasEvent: boolean,
+  detailClosed: boolean | undefined,
+  previewClosed: boolean | null,
+): boolean | null {
+  if (detailClosed) return true;
+  // Legacy trips without an event have no close preview. Only an explicit open detail permits sharing.
+  return hasEvent ? previewClosed : (detailClosed ?? null);
 }

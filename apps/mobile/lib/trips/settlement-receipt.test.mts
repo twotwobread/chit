@@ -4,7 +4,7 @@ import test from 'node:test';
 import type { DayExpenseListItem, GetTripSettlementResponse, SupportedCurrency } from '@i-um/api-contract';
 
 import { selectSettlementEvidence } from './settlement-evidence';
-import { buildSettlementReceiptViewModel } from './settlement-receipt';
+import { buildSettlementReceiptViewModel, resolveLedgerClosed } from './settlement-receipt';
 
 function person(id: string, displayName: string) {
   return { participantId: id, displayName, source: 'live' as const };
@@ -102,6 +102,7 @@ function threePersonExpenses(): DayExpenseListItem[] {
 
 test('three-person receipt keeps server basis and lists payer, shares, and share total per expense', () => {
   const vm = buildSettlementReceiptViewModel({
+    ledgerClosed: false,
     settlement: threePersonSettlement(),
     expenses: threePersonExpenses(),
   });
@@ -179,6 +180,7 @@ test('three-person receipt keeps server basis and lists payer, shares, and share
 
 test('only-excluded ledger shows nothing to settle with a ledger check guidance', () => {
   const vm = buildSettlementReceiptViewModel({
+    ledgerClosed: false,
     settlement: { tripId: 'trip-1', defaultCurrency: 'KRW', currencySummaries: [] },
     expenses: [
       expense({ id: 'park', amountMinor: 1200, payer: me, includeInSettlement: false, splits: [split(1, me, 1200)] }),
@@ -204,6 +206,7 @@ test('only-excluded ledger shows nothing to settle with a ledger check guidance'
 
 test('shared excluded expenses are not called personal and empty notices follow real data', () => {
   const shared = buildSettlementReceiptViewModel({
+    ledgerClosed: false,
     settlement: { tripId: 'trip-1', defaultCurrency: 'KRW', currencySummaries: [] },
     expenses: [
       expense({
@@ -220,6 +223,7 @@ test('shared excluded expenses are not called personal and empty notices follow 
   assert.equal(shared.emptyNotice, '정산 제외 지출만 있어 송금할 금액이 없어요.');
 
   const none = buildSettlementReceiptViewModel({
+    ledgerClosed: false,
     settlement: { tripId: 'trip-1', defaultCurrency: 'KRW', currencySummaries: [] },
     expenses: [],
   });
@@ -229,6 +233,7 @@ test('shared excluded expenses are not called personal and empty notices follow 
 test('currencies stay separate and are never summed together', () => {
   const usd = (currency: SupportedCurrency) => currency;
   const vm = buildSettlementReceiptViewModel({
+    ledgerClosed: false,
     settlement: {
       tripId: 'trip-1',
       defaultCurrency: 'KRW',
@@ -279,7 +284,11 @@ test('currencies stay separate and are never summed together', () => {
 });
 
 test('missing expense list keeps server settlement and does not guess receipt rows', () => {
-  const vm = buildSettlementReceiptViewModel({ settlement: threePersonSettlement(), expenses: null });
+  const vm = buildSettlementReceiptViewModel({
+    ledgerClosed: false,
+    settlement: threePersonSettlement(),
+    expenses: null,
+  });
 
   assert.equal(vm.receiptsAvailable, false);
   const krw = vm.sections[0];
@@ -302,7 +311,11 @@ test('transfer and balance evidence follows participant IDs in included receipts
     expense({ id: 'paid-only', payer: minji, splits: [split(1, other, 1)], amountMinor: 1 }),
     expense({ id: 'usd', currency: 'USD', payer: me, splits: [split(1, minji, 1)], amountMinor: 1 }),
   ];
-  const section = buildSettlementReceiptViewModel({ expenses, settlement: threePersonSettlement() }).sections[0];
+  const section = buildSettlementReceiptViewModel({
+    ledgerClosed: false,
+    expenses,
+    settlement: threePersonSettlement(),
+  }).sections[0];
   const ids = (people: (string | null)[]) => selectSettlementEvidence(section.receipts, people).map((row) => row.id);
   assert.deepEqual(ids([section.people[0].participantId]), ['dinner']);
   assert.deepEqual(ids([section.people[1].participantId]), ['dinner', 'taxi', 'paid-only']);
@@ -320,13 +333,17 @@ test('excluded public fund retains its kind even for a payer-only split', () => 
     amountMinor: 300,
     splits: [split(1, me, 300)],
   });
-  const section = buildSettlementReceiptViewModel({ expenses: [fund], settlement: threePersonSettlement() })
-    .sections[0];
+  const section = buildSettlementReceiptViewModel({
+    ledgerClosed: false,
+    expenses: [fund],
+    settlement: threePersonSettlement(),
+  }).sections[0];
   assert.equal(section.excludedGroup?.rows[0].kindLabel, '공금 지출');
 });
 
 test('currency notice includes currencies with only excluded expenses', () => {
   const vm = buildSettlementReceiptViewModel({
+    ledgerClosed: false,
     settlement: threePersonSettlement(),
     expenses: [
       expense({
@@ -340,4 +357,50 @@ test('currency notice includes currencies with only excluded expenses', () => {
     ],
   });
   assert.equal(vm.currencyNotice, '환율 변환 없이 KRW, USD 금액을 각각 계산해 보여줘요.');
+});
+
+test('completed or unverified ledger keeps the original 50,000 won calculation without enabling a second request', () => {
+  const settlement: GetTripSettlementResponse = {
+    tripId: 'trip-1',
+    defaultCurrency: 'KRW',
+    currencySummaries: [
+      {
+        currency: 'KRW',
+        totalPaidMinor: 100000,
+        totalShareMinor: 100000,
+        balances: [
+          { participant: snapshot(me), paidMinor: 100000, shareMinor: 50000, netMinor: 50000 },
+          { participant: snapshot(minji), paidMinor: 0, shareMinor: 50000, netMinor: -50000 },
+        ],
+        suggestedTransfers: [{ fromParticipant: snapshot(minji), toParticipant: snapshot(me), amountMinor: 50000 }],
+      },
+    ],
+  };
+  const receipt = (ledgerClosed: boolean | null) =>
+    buildSettlementReceiptViewModel({ settlement, expenses: null, ledgerClosed });
+  const open = receipt(false);
+  assert.equal(open.canShare, true);
+  assert.equal(open.sections[0].transfers[0].amountLabel, '50,000원');
+  for (const closed of [true, null]) {
+    const result = receipt(closed);
+    assert.equal(result.canShare, false);
+    assert.deepEqual(result.sections, open.sections);
+    assert.match(result.emptyNotice ?? '', /내 정산/);
+  }
+});
+
+test('legacy trips can share only when detail explicitly confirms an open ledger', () => {
+  const canShare = (hasEvent: boolean, detail: boolean | undefined, preview: boolean | null) =>
+    buildSettlementReceiptViewModel({
+      settlement: threePersonSettlement(),
+      expenses: null,
+      ledgerClosed: resolveLedgerClosed(hasEvent, detail, preview),
+    }).canShare;
+  assert.equal(canShare(false, false, null), true);
+  assert.equal(canShare(false, undefined, null), false);
+  assert.equal(canShare(false, true, null), false);
+  assert.equal(canShare(true, false, null), false);
+  assert.equal(canShare(true, false, true), false);
+  assert.equal(canShare(true, true, false), false);
+  assert.equal(canShare(true, false, false), true);
 });

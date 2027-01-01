@@ -6,7 +6,15 @@ import { runAuthenticatedRequest } from '../auth/client';
 import { PrimaryButton, SectionCard, SecondaryButton } from '../design';
 import { ledgerMoney } from '../trips/ledger-money';
 
-export function LedgerClosePanel({ eventId, onClosed }: { eventId: string; onClosed?: (closed: boolean) => void }) {
+export function LedgerClosePanel({
+  eventId,
+  onClosed,
+  onClosing,
+}: {
+  eventId: string;
+  onClosing?: () => void;
+  onClosed?: (closed: boolean) => void;
+}) {
   const [state, setState] = useState<LedgerClosePreview | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,6 +50,7 @@ export function LedgerClosePanel({ eventId, onClosed }: { eventId: string; onClo
   const close = async (revision: string) => {
     if (pending.current) return;
     pending.current = true;
+    onClosing?.();
     setBusy(true);
     try {
       await runAuthenticatedRequest(() => EventsService.closeLedger(eventId, { revision }));
