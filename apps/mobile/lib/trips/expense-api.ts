@@ -90,11 +90,21 @@ export async function createManualTripPlace(
 
 export class ExpenseReceiptUploadError extends Error {
   readonly status: number;
+  readonly operationState?: 'pending' | 'inactive';
 
   constructor(status: number, message: string) {
     super(message);
     this.name = 'ExpenseReceiptUploadError';
     this.status = status;
+    if (status === 409) {
+      try {
+        const code = JSON.parse(message)?.error?.code;
+        if (code === 'RECEIPT_OPERATION_PENDING') this.operationState = 'pending';
+        if (code === 'RECEIPT_OPERATION_CONFLICT') this.operationState = 'inactive';
+      } catch {
+        // Preserve the original error for non-JSON responses.
+      }
+    }
   }
 }
 

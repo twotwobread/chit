@@ -15,7 +15,7 @@ import {
   validateKoreanReceiptTextParts,
   type ReceiptOCRTextPart,
 } from '../trips/receipt-ocr';
-import { newReceiptCaptureId } from '../trips/receipt-photo-inbox';
+import { newReceiptCaptureId, receiptPhotoFailureCopy } from '../trips/receipt-photo-inbox';
 import { isReceiptOCRFixtureModeEnabled } from '../trips/receipt-ocr-fixture';
 import { recognizeKoreanReceiptText } from '../trips/receipt-ocr-native';
 
@@ -153,6 +153,8 @@ export function ReceiptCaptureScanner({
       if (operationKey.current === key) onDraftCreated(response.draft);
     } catch (error) {
       if (operationKey.current !== key) return;
+      if (error instanceof ExpenseReceiptUploadError && error.operationState === 'inactive')
+        submittedParts.current = null;
       setFailureMessage(receiptCaptureFailureMessage(error));
       setStep('failure');
     }
@@ -290,6 +292,8 @@ function captureInstruction(mode: ReceiptCaptureMode, role: ReceiptImageRole): s
 }
 
 function receiptCaptureFailureMessage(error: unknown): string {
+  if (error instanceof ExpenseReceiptUploadError && error.operationState)
+    return receiptPhotoFailureCopy(error.operationState);
   const status = error instanceof ExpenseReceiptUploadError ? error.status : undefined;
   if (status === 422) {
     return '한국어 영수증만 등록할 수 있어요. 다시 촬영하거나 직접 입력해주세요.';

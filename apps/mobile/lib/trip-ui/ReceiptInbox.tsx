@@ -116,7 +116,11 @@ export function ReceiptInbox({
       let failed = '';
       for (const target of targets) {
         if ((await getStoredAuthUser()).id !== user) throw new Error();
-        const result = await shots.submit(target.id, (p) => analyzeReceiptPhoto(tripId, p), drafts);
+        const result = await shots.submit(
+          target.id,
+          (p, saveParts) => analyzeReceiptPhoto(tripId, p, saveParts),
+          drafts,
+        );
         if (result.status === 'submitted') moved += 1;
         if (result.status === 'failed') failed ||= receiptPhotoFailureCopy(result.reason);
       }
@@ -188,8 +192,8 @@ export function ReceiptInbox({
                       ) : (
                         <>
                           <InlineAction
-                            disabled={locked}
-                            label={photo.failure ? '다시 분석' : '분석하기'}
+                            disabled={locked || photo.failure === 'inactive'}
+                            label={photo.failure === 'pending' ? '다시 확인' : photo.failure ? '다시 분석' : '분석하기'}
                             onPress={() => void handlePhoto('submit', photo)}
                           />
                           <InlineAction disabled={locked} label="삭제" onPress={() => select(photo.id)} />

@@ -2,7 +2,11 @@ import * as Files from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import type { ExpenseReceiptDraft } from '@i-um/api-contract';
 import { ExpenseReceiptUploadError, createExpenseReceiptDraftFromCapture } from '../trips/expense-api';
-import { buildReceiptOCRTextParts, validateKoreanReceiptTextParts } from '../trips/receipt-ocr';
+import {
+  buildReceiptOCRTextParts,
+  validateKoreanReceiptTextParts,
+  type ReceiptOCRTextPart,
+} from '../trips/receipt-ocr';
 import { recognizeKoreanReceiptText } from '../trips/receipt-ocr-native';
 import { ReceiptPhotoAnalysisError, type ReceiptPhoto, type ReceiptPhotoFiles } from '../trips/receipt-photo-inbox';
 
@@ -34,16 +38,24 @@ export async function captureReceiptPhoto(): Promise<ReceiptPhotoCapture> {
 }
 
 /** Reuses the scanner's on-device OCR and the existing receipt draft API for a single-shot photo. */
-export async function analyzeReceiptPhoto(tripId: string, photo: ReceiptPhoto): Promise<ExpenseReceiptDraft> {
-  let text: string;
-  try {
-    text = await recognizeKoreanReceiptText(photo.uri, { role: 'single' });
-  } catch {
-    throw new ReceiptPhotoAnalysisError('unreadable');
+export async function analyzeReceiptPhoto(
+  tripId: string,
+  photo: ReceiptPhoto,
+  saveParts: (parts: ReceiptOCRTextPart[]) => Promise<void>,
+): Promise<ExpenseReceiptDraft> {
+  let ocrTextParts = photo.submittedParts;
+  if (!ocrTextParts) {
+    let text: string;
+    try {
+      text = await recognizeKoreanReceiptText(photo.uri, { role: 'single' });
+    } catch {
+      throw new ReceiptPhotoAnalysisError('unreadable');
+    }
+    ocrTextParts = buildReceiptOCRTextParts({ mode: 'single', parts: [{ role: 'single', text }] });
+    const validation = validateKoreanReceiptTextParts(ocrTextParts);
+    if (!validation.ok) throw new ReceiptPhotoAnalysisError(validation.reason);
+    await saveParts(ocrTextParts);
   }
-  const ocrTextParts = buildReceiptOCRTextParts({ mode: 'single', parts: [{ role: 'single', text }] });
-  const validation = validateKoreanReceiptTextParts(ocrTextParts);
-  if (!validation.ok) throw new ReceiptPhotoAnalysisError(validation.reason);
   try {
     const response = await createExpenseReceiptDraftFromCapture({
       tripId,
@@ -54,6 +66,8 @@ export async function analyzeReceiptPhoto(tripId: string, photo: ReceiptPhoto): 
     });
     return response.draft;
   } catch (error) {
+    if (error instanceof ExpenseReceiptUploadError && error.operationState)
+      throw new ReceiptPhotoAnalysisError(error.operationState);
     if (error instanceof ExpenseReceiptUploadError && error.status === 422)
       throw new ReceiptPhotoAnalysisError('unsupported-language');
     if (error instanceof ExpenseReceiptUploadError && error.status === 413)

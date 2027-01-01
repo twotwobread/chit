@@ -192,3 +192,30 @@ test('failure copy tells the user whether retrying helps', async () => {
   assert.match(receiptPhotoFailureCopy('storage'), /다시 분석/);
   assert.equal(receiptPhotoFailureCopy(undefined), '');
 });
+
+test('reopens the exact submitted OCR after a lost response and removes it after recovery', async () => {
+  const db = memoryStore();
+  const files = memoryFiles();
+  const open = () => receiptPhotoInbox(db, files, 'a', 't', { newId: ids });
+  const [photo] = await open().add('file:///cache/replay.jpg');
+  const drafts = receiptInbox(db, 'a', 't', () => 1);
+  const original = [{ role: 'single' as const, text: '합계 1,000원' }];
+  await open().submit(
+    photo.id,
+    async (_, saveParts) => {
+      await saveParts(original);
+      throw new Error('response lost');
+    },
+    drafts,
+  );
+  const result = await open().submit(
+    photo.id,
+    async (saved) => {
+      assert.deepEqual(saved.submittedParts, original);
+      return draft();
+    },
+    drafts,
+  );
+  assert.equal(result.status, 'submitted');
+  assert.deepEqual(await open().list(), []);
+});

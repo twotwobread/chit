@@ -1,3 +1,4 @@
+import type { ReceiptOCRTextPart } from './receipt-ocr';
 import type { ExpenseReceiptDraft } from '@i-um/api-contract';
 
 type Store = {
@@ -11,7 +12,14 @@ export type ReceiptPhotoFiles = {
   discard: (uri: string) => Promise<void>;
 };
 
-export type ReceiptPhotoFailure = 'network' | 'unreadable' | 'unsupported-language' | 'too-large' | 'storage';
+export type ReceiptPhotoFailure =
+  | 'network'
+  | 'unreadable'
+  | 'unsupported-language'
+  | 'too-large'
+  | 'storage'
+  | 'pending'
+  | 'inactive';
 
 export type ReceiptPhoto = {
   id: string;
@@ -19,6 +27,7 @@ export type ReceiptPhoto = {
   source: string;
   capturedAt: string;
   failure?: ReceiptPhotoFailure;
+  submittedParts?: ReceiptOCRTextPart[];
   /** Analyzed draft kept until it is safely in the draft inbox, so a crash never forces a second upload. */
   draft?: ExpenseReceiptDraft;
 };
@@ -40,6 +49,10 @@ export class ReceiptPhotoAnalysisError extends Error {
 
 export function receiptPhotoFailureCopy(reason: ReceiptPhotoFailure | undefined) {
   switch (reason) {
+    case 'pending':
+      return '영수증을 분석하고 있어요. 잠시 뒤 다시 확인해 주세요.';
+    case 'inactive':
+      return '이 촬영의 초안은 다시 열 수 없어요. 새로 촬영하거나 직접 입력해 주세요.';
     case 'network':
       return '분석하지 못했어요. 연결되면 다시 분석해 주세요.';
     case 'unreadable':
@@ -143,7 +156,10 @@ export function receiptPhotoInbox(
 
   async function submit(
     id: string,
-    analyze: (photo: ReceiptPhoto) => Promise<ExpenseReceiptDraft>,
+    analyze: (
+      photo: ReceiptPhoto,
+      saveParts: (parts: ReceiptOCRTextPart[]) => Promise<void>,
+    ) => Promise<ExpenseReceiptDraft>,
     drafts: DraftSink,
   ): Promise<ReceiptPhotoSubmitResult> {
     const lock = key + '\n' + id;
@@ -152,16 +168,20 @@ export function receiptPhotoInbox(
     try {
       const photo = (await list()).find((p) => p.id === id);
       if (!photo) return { status: 'missing' };
+      if (photo.failure === 'inactive') return { status: 'failed', reason: 'inactive' };
       let draft = photo.draft && Date.parse(photo.draft.expiresAt) > now() ? photo.draft : undefined;
       if (!draft) {
         try {
-          draft = await analyze(photo);
+          draft = await analyze(photo, async (submittedParts) => {
+            const saved = await patch(id, { submittedParts });
+            if (!saved.some((row) => row.id === id)) throw new Error('Photo removed');
+          });
         } catch (error) {
           const reason = error instanceof ReceiptPhotoAnalysisError ? error.reason : 'network';
           await patch(id, { failure: reason, draft: undefined });
           return { status: 'failed', reason };
         }
-        const saved = await patch(id, { failure: undefined, draft });
+        const saved = await patch(id, { failure: undefined, draft, submittedParts: undefined });
         if (!saved.some((p) => p.id === id)) return { status: 'missing' };
       }
       try {
