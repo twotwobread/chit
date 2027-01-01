@@ -199,12 +199,14 @@ type ManualExpenseSplitInput struct {
 }
 
 type UpdateScheduleItemInput struct {
-	Name      *string
-	Address   *string
-	PlaceType *string
-	StartTime *string
-	EndTime   *string
-	Memo      *string
+	SharedLink                *string
+	ReplaceDestinationVersion *int
+	Name                      *string
+	Address                   *string
+	PlaceType                 *string
+	StartTime                 *string
+	EndTime                   *string
+	Memo                      *string
 }
 
 type ReorderDayScheduleMoveInput struct {
@@ -272,15 +274,17 @@ type CreateManualScheduleItemRecord struct {
 }
 
 type UpdateScheduleItemRecord struct {
-	TripID    string
-	TripDayID string
-	ItemID    string
-	Name      string
-	Address   string
-	PlaceType string
-	StartTime *string
-	EndTime   *string
-	Memo      *string
+	SharedLink                *string
+	ReplaceDestinationVersion *int
+	TripID                    string
+	TripDayID                 string
+	ItemID                    string
+	Name                      string
+	Address                   string
+	PlaceType                 string
+	StartTime                 *string
+	EndTime                   *string
+	Memo                      *string
 }
 
 type ReorderDayScheduleMoveRecord struct {

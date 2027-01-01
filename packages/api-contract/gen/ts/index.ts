@@ -120,6 +120,7 @@ export type { ListTripPlaceBookmarksResponse } from './models/ListTripPlaceBookm
 export type { ListTripPlacesResponse } from './models/ListTripPlacesResponse';
 export type { ListTripScheduleItemsResponse } from './models/ListTripScheduleItemsResponse';
 export type { ListTripsResponse } from './models/ListTripsResponse';
+export type { ManualBookmarkRequest } from './models/ManualBookmarkRequest';
 export type { ManualExpenseSplitInput } from './models/ManualExpenseSplitInput';
 export type { MarkNotificationReadResponse } from './models/MarkNotificationReadResponse';
 export type { MarkScheduleItemArrivedResponse } from './models/MarkScheduleItemArrivedResponse';

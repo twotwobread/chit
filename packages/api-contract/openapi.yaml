@@ -4574,7 +4574,7 @@ paths:
     get:
       operationId: listTripPlaceBookmarks
       summary: List bookmarked candidate places for a trip
-      description: Returns trip-level Google-backed candidate places saved before scheduling.
+      description: Returns candidate places saved before scheduling.
       tags:
         - Places
       security:
@@ -4612,6 +4612,70 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Trip not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /trips/{tripId}/place-bookmarks/manual:
+    post:
+      operationId: createManualTripPlaceBookmark
+      summary: Bookmark a manually confirmed place as a trip candidate place
+      description: Saves the confirmed name and address without provider lookup.
+      tags:
+        - Places
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualBookmarkRequest'
+      responses:
+        '201':
+          description: Candidate place bookmarked for the trip.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateGoogleTripPlaceBookmarkResponse'
+        '400':
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Trip or Google place not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Google Places provider rate limited.
           content:
             application/json:
               schema:
@@ -6862,6 +6926,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TripPlaceBookmark'
+    ManualBookmarkRequest:
+      type: object
+      additionalProperties: false
+      required: [name, address]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        address: {type: string, minLength: 1, maxLength: 300}
     CreateGoogleTripPlaceBookmarkRequest:
       type: object
       additionalProperties: false
@@ -8334,6 +8405,14 @@ components:
       additionalProperties: false
       minProperties: 1
       properties:
+        sharedLink:
+          type: string
+          maxLength: 4096
+          description: Optional original link for same-day replacement deduplication. Never fetched.
+        replaceDestinationVersion:
+          type: integer
+          minimum: 1
+          description: Replace only this pending schedule item's destination at the confirmed version. Requires name and address.
         name:
           type: string
           minLength: 1

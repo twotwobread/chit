@@ -1229,12 +1229,14 @@ func (s apiServer) UpdateScheduleItem(w http.ResponseWriter, r *http.Request, tr
 	}
 
 	result, err := s.trips.UpdateScheduleItem(r.Context(), authContext.UserID, tripId, tripDayId, scheduleItemId, trip.UpdateScheduleItemInput{
-		Name:      body.Name,
-		Address:   body.Address,
-		PlaceType: optionalPlaceTypeFromOpenAPI(body.PlaceType),
-		StartTime: body.StartTime,
-		EndTime:   body.EndTime,
-		Memo:      body.Memo,
+		SharedLink:                body.SharedLink,
+		ReplaceDestinationVersion: body.ReplaceDestinationVersion,
+		Name:                      body.Name,
+		Address:                   body.Address,
+		PlaceType:                 optionalPlaceTypeFromOpenAPI(body.PlaceType),
+		StartTime:                 body.StartTime,
+		EndTime:                   body.EndTime,
+		Memo:                      body.Memo,
 	})
 	if err != nil {
 		writeTripDayScheduleError(w, err)

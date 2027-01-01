@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -2905,7 +2906,10 @@ func (s *Store) ListTripPlaceBookmarks(ctx context.Context, tripID string) ([]pl
 	return items, nil
 }
 
-func (s *Store) UpsertGoogleTripPlaceBookmark(ctx context.Context, record place.CreateGoogleTripPlaceBookmarkRecord) (place.TripPlaceBookmark, error) {
+func (s *Store) SaveTripPlaceBookmark(ctx context.Context, record place.SaveTripPlaceBookmarkRecord) (place.TripPlaceBookmark, error) {
+	if record.Manual {
+		return s.saveManualBookmark(ctx, record)
+	}
 	row, err := s.queries.UpsertGoogleTripPlaceBookmark(ctx, db.UpsertGoogleTripPlaceBookmarkParams{
 		TripID:            mustUUID(record.TripID),
 		Name:              record.Name,
@@ -2922,6 +2926,28 @@ func (s *Store) UpsertGoogleTripPlaceBookmark(ctx context.Context, record place.
 		return place.TripPlaceBookmark{}, err
 	}
 	return tripPlaceBookmark(row.ID, row.TripID, row.Category, row.CreatedAt, row.UpdatedAt, row.PlaceID, row.PlaceName, row.PlaceType, row.Address, row.Provider, row.GooglePlaceID, row.Latitude, row.Longitude), nil
+}
+
+func (s *Store) saveManualBookmark(ctx context.Context, r place.SaveTripPlaceBookmarkRecord) (place.TripPlaceBookmark, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return place.TripPlaceBookmark{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err = tx.Exec(ctx, `SELECT id FROM trips WHERE id=$1 FOR UPDATE`, mustUUID(r.TripID)); err != nil {
+		return place.TripPlaceBookmark{}, err
+	}
+	var id, pid string
+	var created, updated pgtype.Timestamptz
+	err = tx.QueryRow(ctx, `SELECT b.id::text,p.id::text,b.created_at,b.updated_at FROM trip_place_bookmarks b JOIN trip_places p ON p.id=b.trip_place_id WHERE b.trip_id=$1 AND lower(p.name)=lower($2) AND lower(p.address)=lower($3) AND p.provider='manual' LIMIT 1`, mustUUID(r.TripID), r.Name, r.Address).Scan(&id, &pid, &created, &updated)
+	if err == pgx.ErrNoRows {
+		err = tx.QueryRow(ctx, `WITH p AS (INSERT INTO trip_places(trip_id,name,address,place_type) VALUES ($1,$2,$3,'etc') RETURNING id,trip_id)
+ INSERT INTO trip_place_bookmarks(trip_id,trip_place_id,category) SELECT trip_id,id,'etc' FROM p RETURNING id::text,trip_place_id::text,created_at,updated_at`, mustUUID(r.TripID), r.Name, r.Address).Scan(&id, &pid, &created, &updated)
+	}
+	if err != nil {
+		return place.TripPlaceBookmark{}, err
+	}
+	return tripPlaceBookmark(id, r.TripID, "etc", created, updated, pid, r.Name, "etc", r.Address, "manual", pgtype.Text{}, pgtype.Float8{}, pgtype.Float8{}), tx.Commit(ctx)
 }
 
 func (s *Store) DeleteTripPlaceBookmark(ctx context.Context, tripID string, bookmarkID string) (bool, error) {
@@ -3520,7 +3546,53 @@ func (s *Store) latestDayScheduleMutationSnapshot(ctx context.Context, tx pgx.Tx
 	return targetItem, items, nil
 }
 
+func (s *Store) replacePendingDestination(ctx context.Context, r trip.UpdateScheduleItemRecord) (trip.ScheduleItem, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return trip.ScheduleItem{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockSameDayScheduleOrdering(ctx, tx, r.TripID, r.TripDayID); err != nil {
+		return trip.ScheduleItem{}, err
+	}
+	var placeID string
+	var linkPlaceID *string
+	if r.SharedLink != nil && *r.SharedLink != "" {
+		key := uuid.NewSHA1(uuid.NameSpaceURL, []byte("chit/share/"+r.TripDayID+"/"+*r.SharedLink)).String()
+		linkPlaceID = &key
+	}
+	err = tx.QueryRow(ctx, `INSERT INTO trip_places(id,trip_id,name,address,place_type) VALUES (coalesce($5::uuid,gen_random_uuid()),$1,$2,$3,$4) ON CONFLICT (id) DO NOTHING RETURNING id::text`, mustUUID(r.TripID), r.Name, r.Address, r.PlaceType, linkPlaceID).Scan(&placeID)
+	if err == pgx.ErrNoRows {
+		return trip.ScheduleItem{}, trip.ErrConflict
+	}
+	if err != nil {
+		return trip.ScheduleItem{}, err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE schedule_items si SET trip_place_id=$4, place_title=$5, version=version+1, updated_at=now()
+ FROM trip_days d WHERE si.trip_id=$1 AND si.trip_day_id=$2 AND si.id=$3 AND si.version=$6
+ AND d.id=si.trip_day_id AND d.deleted_at IS NULL AND d.lodging_trip_place_id IS DISTINCT FROM si.trip_place_id
+ AND si.deleted_at IS NULL AND si.arrived_at IS NULL AND si.skipped_at IS NULL
+ AND NOT EXISTS (SELECT 1 FROM schedule_items other JOIN trip_places p ON p.id=other.trip_place_id
+ WHERE other.trip_day_id=si.trip_day_id AND other.deleted_at IS NULL AND lower(p.name)=lower($5) AND lower(p.address)=lower($7))`,
+		mustUUID(r.TripID), mustUUID(r.TripDayID), mustUUID(r.ItemID), mustUUID(placeID), r.Name, *r.ReplaceDestinationVersion, r.Address)
+	if err != nil {
+		return trip.ScheduleItem{}, err
+	}
+	if tag.RowsAffected() != 1 {
+		return trip.ScheduleItem{}, trip.ErrConflict
+	}
+	row, err := s.queries.WithTx(tx).GetScheduleItemByTripDayAndID(ctx, db.GetScheduleItemByTripDayAndIDParams{TripID: mustUUID(r.TripID), TripDayID: mustUUID(r.TripDayID), ScheduleItemID: mustUUID(r.ItemID)})
+	if err != nil {
+		return trip.ScheduleItem{}, err
+	}
+	return scheduleItemFromGetRow(row), tx.Commit(ctx)
+}
+
 func (s *Store) UpdateScheduleItemPlace(ctx context.Context, record trip.UpdateScheduleItemRecord) (trip.ScheduleItem, error) {
+	if record.ReplaceDestinationVersion != nil {
+		return s.replacePendingDestination(ctx, record)
+	}
+
 	row, err := s.queries.UpdateTripPlaceSnapshotByScheduleItem(ctx, db.UpdateTripPlaceSnapshotByScheduleItemParams{
 		TripID:         mustUUID(record.TripID),
 		TripDayID:      mustUUID(record.TripDayID),
