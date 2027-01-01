@@ -60,8 +60,6 @@ export type TodayRoutePreviewModeLoadResult = {
   response: RoutePreviewResponse | null;
 };
 
-export const todayRoutePreviewModes = travelModes;
-
 export type TodayRoutePreviewMapViewModel = {
   origin: TodayRoutePreviewOrigin;
   destination: TodayRoutePreviewOrigin;
@@ -128,10 +126,6 @@ export function buildTodayRoutePreviewViewModel(response: RoutePreviewResponse):
     map: response.map ? buildMapViewModel(response.map) : null,
     detailActionLabel: externalMapDetailLabel,
   };
-}
-
-export function todayRoutePreviewSuccessState(response: RoutePreviewResponse): TodayRoutePreviewState {
-  return { status: 'success', viewModel: buildTodayRoutePreviewViewModel(response) };
 }
 
 export function buildTodayRoutePreviewSummarySuccessState(

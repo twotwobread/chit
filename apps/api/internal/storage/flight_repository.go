@@ -63,7 +63,7 @@ func (s *Store) CreateFlightWithPassengers(ctx context.Context, record flight.Cr
 	if err := tx.Commit(ctx); err != nil {
 		return flight.FlightDetail{}, err
 	}
-	return flight.FlightDetail{Flight: flightFromCreateRow(created), Passengers: passengersFromRows(passengerRows)}, nil
+	return flight.FlightDetail{Flight: flightFromRow(db.GetFlightByTripRow(created)), Passengers: passengersFromRows(passengerRows)}, nil
 }
 
 func (s *Store) UpdateFlight(ctx context.Context, record flight.UpdateFlightRecord) (flight.FlightDetail, error) {
@@ -143,14 +143,14 @@ func (s *Store) ListFlights(ctx context.Context, tripID string, userID string) (
 	}
 	personalByFlight := map[string]flight.PersonalDetail{}
 	for _, row := range personalRows {
-		detail := personalDetailFromListRow(row)
+		detail := personalDetailFromRow(db.GetFlightPersonalDetailRow(row))
 		personalByFlight[detail.FlightID] = detail
 	}
 	currentParticipantID, _ := s.GetTripParticipantID(ctx, tripID, userID)
 
 	result := make([]flight.FlightDetail, 0, len(flightRows))
 	for _, row := range flightRows {
-		detail := flight.FlightDetail{Flight: flightFromListRow(row), Passengers: passengersByFlight[row.ID]}
+		detail := flight.FlightDetail{Flight: flightFromRow(db.GetFlightByTripRow(row)), Passengers: passengersByFlight[row.ID]}
 		if personal, ok := personalByFlight[row.ID]; ok {
 			detail.MyPersonalDetail = &personal
 		} else if currentParticipantID != "" && passengerListContains(detail.Passengers, currentParticipantID) {
@@ -174,12 +174,12 @@ func (s *Store) GetFlight(ctx context.Context, tripID string, flightID string, u
 	if err != nil {
 		return flight.FlightDetail{}, err
 	}
-	result := flight.FlightDetail{Flight: flightFromGetRow(row), Passengers: passengersFromRows(passengerRows)}
+	result := flight.FlightDetail{Flight: flightFromRow(row), Passengers: passengersFromRows(passengerRows)}
 	participantID, err := s.GetFlightPassengerParticipantID(ctx, tripID, flightID, userID)
 	if err == nil {
 		personal, err := s.queries.GetFlightPersonalDetail(ctx, db.GetFlightPersonalDetailParams{TripID: mustUUID(tripID), FlightID: mustUUID(flightID), PassengerParticipantID: mustUUID(participantID)})
 		if err == nil {
-			detail := personalDetailFromGetRow(personal)
+			detail := personalDetailFromRow(personal)
 			result.MyPersonalDetail = &detail
 		} else if err == pgx.ErrNoRows {
 			detail := flight.PersonalDetail{FlightID: flightID, TripID: tripID, PassengerParticipantID: participantID}
@@ -217,7 +217,7 @@ func (s *Store) UpsertPersonalDetail(ctx context.Context, record flight.UpsertPe
 	if err != nil {
 		return flight.PersonalDetail{}, err
 	}
-	return personalDetailFromUpsertRow(row), nil
+	return personalDetailFromRow(db.GetFlightPersonalDetailRow(row)), nil
 }
 
 func (s *Store) UpsertBoardingPassMetadata(ctx context.Context, record flight.UpsertBoardingPassMetadataRecord) (flight.PersonalDetail, *flight.BoardingPassObject, error) {
@@ -265,7 +265,7 @@ func (s *Store) UpsertBoardingPassMetadata(ctx context.Context, record flight.Up
 	if err := tx.Commit(ctx); err != nil {
 		return flight.PersonalDetail{}, nil, err
 	}
-	return personalDetailFromBoardingPassUpsertRow(row), oldObject, nil
+	return personalDetailFromRow(db.GetFlightPersonalDetailRow(row)), oldObject, nil
 }
 
 func (s *Store) ClearBoardingPassMetadata(ctx context.Context, tripID string, flightID string, passengerParticipantID string) (*flight.BoardingPassObject, error) {
@@ -319,28 +319,34 @@ func (s *Store) GetBoardingPassObject(ctx context.Context, tripID string, flight
 	return *object, nil
 }
 
-func flightFromCreateRow(row db.CreateFlightRow) flight.Flight {
-	return flight.Flight{ID: row.ID, TripID: row.TripID, FlightNumber: textPtrFromSQL(row.FlightNumber), DisplayTitle: row.DisplayTitle, Departure: flightEndpoint(row.DepartureAirportText, row.DepartureAirportCode, row.DepartureLocalDate, row.DepartureLocalTime, row.DepartureTimeZone, row.DepartureAt), Arrival: flightEndpoint(row.ArrivalAirportText, row.ArrivalAirportCode, row.ArrivalLocalDate, row.ArrivalLocalTime, row.ArrivalTimeZone, row.ArrivalAt), CreatedByUserID: row.CreatedByUserID, CreatedAt: timeFromTimestamptz(row.CreatedAt), UpdatedAt: timeFromTimestamptz(row.UpdatedAt)}
+func flightFromRow(row db.GetFlightByTripRow) flight.Flight {
+	return flight.Flight{
+		ID:              row.ID,
+		TripID:          row.TripID,
+		FlightNumber:    textPtrFromSQL(row.FlightNumber),
+		DisplayTitle:    row.DisplayTitle,
+		Departure:       flightEndpoint(row.DepartureAirportText, row.DepartureAirportCode, row.DepartureLocalDate, row.DepartureLocalTime, row.DepartureTimeZone, row.DepartureAt),
+		Arrival:         flightEndpoint(row.ArrivalAirportText, row.ArrivalAirportCode, row.ArrivalLocalDate, row.ArrivalLocalTime, row.ArrivalTimeZone, row.ArrivalAt),
+		CreatedByUserID: row.CreatedByUserID,
+		CreatedAt:       timeFromTimestamptz(row.CreatedAt),
+		UpdatedAt:       timeFromTimestamptz(row.UpdatedAt),
+	}
 }
 
-func flightFromListRow(row db.ListFlightsByTripRow) flight.Flight {
-	return flight.Flight{ID: row.ID, TripID: row.TripID, FlightNumber: textPtrFromSQL(row.FlightNumber), DisplayTitle: row.DisplayTitle, Departure: flightEndpoint(row.DepartureAirportText, row.DepartureAirportCode, row.DepartureLocalDate, row.DepartureLocalTime, row.DepartureTimeZone, row.DepartureAt), Arrival: flightEndpoint(row.ArrivalAirportText, row.ArrivalAirportCode, row.ArrivalLocalDate, row.ArrivalLocalTime, row.ArrivalTimeZone, row.ArrivalAt), CreatedByUserID: row.CreatedByUserID, CreatedAt: timeFromTimestamptz(row.CreatedAt), UpdatedAt: timeFromTimestamptz(row.UpdatedAt)}
-}
-
-func flightFromGetRow(row db.GetFlightByTripRow) flight.Flight {
-	return flight.Flight{ID: row.ID, TripID: row.TripID, FlightNumber: textPtrFromSQL(row.FlightNumber), DisplayTitle: row.DisplayTitle, Departure: flightEndpoint(row.DepartureAirportText, row.DepartureAirportCode, row.DepartureLocalDate, row.DepartureLocalTime, row.DepartureTimeZone, row.DepartureAt), Arrival: flightEndpoint(row.ArrivalAirportText, row.ArrivalAirportCode, row.ArrivalLocalDate, row.ArrivalLocalTime, row.ArrivalTimeZone, row.ArrivalAt), CreatedByUserID: row.CreatedByUserID, CreatedAt: timeFromTimestamptz(row.CreatedAt), UpdatedAt: timeFromTimestamptz(row.UpdatedAt)}
-}
-
-func personalDetailFromUpsertRow(row db.UpsertFlightPersonalDetailRow) flight.PersonalDetail {
-	return flight.PersonalDetail{ID: row.ID, FlightID: row.FlightID, TripID: row.TripID, PassengerParticipantID: row.PassengerParticipantID, CreatedByUserID: row.CreatedByUserID, ReservationNumber: textPtrFromSQL(row.ReservationNumber), Seat: textPtrFromSQL(row.Seat), CheckInURL: textPtrFromSQL(row.CheckInUrl), BoardingPass: boardingPassSummary(row.BoardingPassContentType, row.BoardingPassByteSize, row.BoardingPassUploadedAt), CreatedAt: timeFromTimestamptz(row.CreatedAt), UpdatedAt: timeFromTimestamptz(row.UpdatedAt)}
-}
-
-func personalDetailFromListRow(row db.ListMyFlightPersonalDetailsByTripRow) flight.PersonalDetail {
-	return flight.PersonalDetail{ID: row.ID, FlightID: row.FlightID, TripID: row.TripID, PassengerParticipantID: row.PassengerParticipantID, CreatedByUserID: row.CreatedByUserID, ReservationNumber: textPtrFromSQL(row.ReservationNumber), Seat: textPtrFromSQL(row.Seat), CheckInURL: textPtrFromSQL(row.CheckInUrl), BoardingPass: boardingPassSummary(row.BoardingPassContentType, row.BoardingPassByteSize, row.BoardingPassUploadedAt), CreatedAt: timeFromTimestamptz(row.CreatedAt), UpdatedAt: timeFromTimestamptz(row.UpdatedAt)}
-}
-
-func personalDetailFromGetRow(row db.GetFlightPersonalDetailRow) flight.PersonalDetail {
-	return flight.PersonalDetail{ID: row.ID, FlightID: row.FlightID, TripID: row.TripID, PassengerParticipantID: row.PassengerParticipantID, CreatedByUserID: row.CreatedByUserID, ReservationNumber: textPtrFromSQL(row.ReservationNumber), Seat: textPtrFromSQL(row.Seat), CheckInURL: textPtrFromSQL(row.CheckInUrl), BoardingPass: boardingPassSummary(row.BoardingPassContentType, row.BoardingPassByteSize, row.BoardingPassUploadedAt), CreatedAt: timeFromTimestamptz(row.CreatedAt), UpdatedAt: timeFromTimestamptz(row.UpdatedAt)}
+func personalDetailFromRow(row db.GetFlightPersonalDetailRow) flight.PersonalDetail {
+	return flight.PersonalDetail{
+		ID:                     row.ID,
+		FlightID:               row.FlightID,
+		TripID:                 row.TripID,
+		PassengerParticipantID: row.PassengerParticipantID,
+		CreatedByUserID:        row.CreatedByUserID,
+		ReservationNumber:      textPtrFromSQL(row.ReservationNumber),
+		Seat:                   textPtrFromSQL(row.Seat),
+		CheckInURL:             textPtrFromSQL(row.CheckInUrl),
+		BoardingPass:           boardingPassSummary(row.BoardingPassContentType, row.BoardingPassByteSize, row.BoardingPassUploadedAt),
+		CreatedAt:              timeFromTimestamptz(row.CreatedAt),
+		UpdatedAt:              timeFromTimestamptz(row.UpdatedAt),
+	}
 }
 
 func passengersFromRows(rows []db.ListFlightPassengersByFlightRow) []flight.Passenger {
@@ -362,10 +368,6 @@ func passengerListContains(passengers []flight.Passenger, participantID string) 
 
 func flightEndpoint(airportText string, airportCode pgtype.Text, localDate pgtype.Date, localTime pgtype.Time, timeZone string, at pgtype.Timestamptz) flight.FlightEndpoint {
 	return flight.FlightEndpoint{AirportText: airportText, AirportCode: textPtrFromSQL(airportCode), LocalDate: dateString(localDate), LocalTime: clockTimeString(localTime), TimeZone: timeZone, At: timeFromTimestamptz(at)}
-}
-
-func personalDetailFromBoardingPassUpsertRow(row db.UpsertFlightBoardingPassMetadataRow) flight.PersonalDetail {
-	return flight.PersonalDetail{ID: row.ID, FlightID: row.FlightID, TripID: row.TripID, PassengerParticipantID: row.PassengerParticipantID, CreatedByUserID: row.CreatedByUserID, ReservationNumber: textPtrFromSQL(row.ReservationNumber), Seat: textPtrFromSQL(row.Seat), CheckInURL: textPtrFromSQL(row.CheckInUrl), BoardingPass: boardingPassSummary(row.BoardingPassContentType, row.BoardingPassByteSize, row.BoardingPassUploadedAt), CreatedAt: timeFromTimestamptz(row.CreatedAt), UpdatedAt: timeFromTimestamptz(row.UpdatedAt)}
 }
 
 func boardingPassSummary(contentType pgtype.Text, byteSize pgtype.Int4, uploadedAt pgtype.Timestamptz) flight.BoardingPassSummary {

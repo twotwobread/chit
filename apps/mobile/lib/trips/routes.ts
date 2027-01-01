@@ -13,20 +13,6 @@ export const TRIP_COMPATIBILITY_ROUTE_POLICY = {
 
 const TRIP_ROOT_TABS: readonly TripRootTab[] = ['today', 'map', 'itinerary', 'expenses', 'settle'];
 
-export type TripHiddenRouteKind =
-  | 'detail'
-  | 'edit'
-  | 'participants'
-  | 'flights'
-  | 'flightNew'
-  | 'flightDetail'
-  | 'tripExpenseEdit'
-  | 'settlementDetail'
-  | 'day'
-  | 'dayPlaceSearch'
-  | 'dayPlaceNew'
-  | 'dayQuickExpense';
-
 export type TripRouteFallbackInput =
   | { kind: 'rootTab'; tripId: string }
   | { kind: 'detail'; tripId: string }
@@ -125,10 +111,6 @@ export function tripSettlementDetailDeepLink(tripId: string): `ium:///trips/${st
 
 export function tripDetailPath(tripId: string): `/trips/${string}/detail` {
   return `/trips/${tripId}/detail`;
-}
-
-export function tripEditPath(tripId: string): `/trips/${string}/edit` {
-  return `/trips/${tripId}/edit`;
 }
 
 export function tripParticipantsPath(tripId: string): `/trips/${string}/participants` {

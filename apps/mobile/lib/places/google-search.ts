@@ -24,8 +24,6 @@ export const googlePlaceAddFailureMessage = '장소를 추가할 수 없어요. 
 export const googlePlaceSearchDefaultSheetTopInset =
   theme.space[4] + theme.layout.controlHSm + theme.space[2] + theme.space[6];
 
-export type GooglePlaceSearchStatus = 'initial' | 'minQuery' | 'loading' | 'empty' | 'error' | 'notFound' | 'success';
-
 export type GooglePlacePhotoViewModel = {
   token: string;
   widthPx?: number;

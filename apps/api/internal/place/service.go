@@ -700,15 +700,6 @@ func normalizeOptionalMemo(value *string) (*string, error) {
 	return &trimmed, nil
 }
 
-func validTripPlaceType(value string) bool {
-	switch value {
-	case "sights", "food", "lodging", "cafe", "shopping", "transport", "etc":
-		return true
-	default:
-		return false
-	}
-}
-
 func (s *Service) validateTripParticipant(ctx context.Context, userID string, tripID string) error {
 	if _, ok, err := s.repo.GetTripByID(ctx, tripID); err != nil {
 		return err
@@ -887,39 +878,22 @@ func validLocationBias(value SearchLocationBias) bool {
 	return value.Latitude >= -90 && value.Latitude <= 90 && value.Longitude >= -180 && value.Longitude <= 180 && value.RadiusMeters >= 1 && value.RadiusMeters <= 50000
 }
 
-func dateInTripRange(start string, end string, selected time.Time) (bool, error) {
-	_, dayOrder, err := tripRange(start, end, selected)
-	return dayOrder > 0, err
-}
-
 func dayOrderInRange(start string, end string, selected time.Time) (int, error) {
-	_, dayOrder, err := tripRange(start, end, selected)
-	return dayOrder, err
-}
-
-func tripRange(start string, end string, selected time.Time) (time.Time, int, error) {
 	startDate, err := time.Parse(dateLayout, strings.TrimSpace(start))
 	if err != nil {
-		return time.Time{}, 0, err
+		return 0, err
 	}
 	endDate, err := time.Parse(dateLayout, strings.TrimSpace(end))
 	if err != nil {
-		return time.Time{}, 0, err
+		return 0, err
 	}
 	selected = dateOnly(selected)
 	startDate = dateOnly(startDate)
 	endDate = dateOnly(endDate)
 	if selected.Before(startDate) || selected.After(endDate) {
-		return startDate, 0, nil
+		return 0, nil
 	}
-	return startDate, int(selected.Sub(startDate).Hours()/24) + 1, nil
-}
-
-func optionalTripPlaceSummary(value trip.TripPlaceSummary, ok bool) *trip.TripPlaceSummary {
-	if !ok {
-		return nil
-	}
-	return &value
+	return int(selected.Sub(startDate).Hours()/24) + 1, nil
 }
 
 func dateOnly(value time.Time) time.Time {

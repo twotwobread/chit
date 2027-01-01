@@ -15,10 +15,6 @@ export type ProfileCardProps = {
   onEdit?: () => void;
 };
 
-export type StatRowProps = {
-  stats: { value: number | string; label: string }[];
-};
-
 export type SettingsListProps = {
   title?: string;
   children: ReactNode;
@@ -76,23 +72,6 @@ export function ProfileCard({
           <Pencil color={theme.color.textBody} size={17} strokeWidth={2} />
         </Pressable>
       ) : null}
-    </View>
-  );
-}
-
-export function StatRow({ stats }: StatRowProps) {
-  if (stats.length === 0) {
-    return null;
-  }
-
-  return (
-    <View style={styles.statRow}>
-      {stats.map((stat) => (
-        <View key={`${stat.label}-${stat.value}`} style={styles.statTile}>
-          <Text style={styles.statValue}>{stat.value}</Text>
-          <Text style={styles.statLabel}>{stat.label}</Text>
-        </View>
-      ))}
     </View>
   );
 }
@@ -296,33 +275,5 @@ const styles = StyleSheet.create({
   settingsList: {
     maxWidth: theme.layout.cardMaxW,
     width: '100%',
-  },
-  statLabel: {
-    color: theme.color.textMuted,
-    fontFamily: theme.font.family.semibold,
-    fontSize: theme.font.size.caption,
-    fontWeight: theme.font.weight.semibold,
-    marginTop: theme.space[1],
-  },
-  statRow: {
-    flexDirection: 'row',
-    gap: theme.space[3],
-    width: '100%',
-  },
-  statTile: {
-    alignItems: 'center',
-    backgroundColor: theme.color.surface,
-    borderColor: theme.color.borderSubtle,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    flex: 1,
-    paddingVertical: theme.space[4],
-    ...theme.shadow.xs,
-  },
-  statValue: {
-    color: theme.color.primary,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.title,
-    fontWeight: theme.font.weight.bold,
   },
 });
