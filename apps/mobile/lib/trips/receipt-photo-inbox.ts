@@ -1,5 +1,13 @@
 import type { ReceiptOCRTextPart } from './receipt-ocr';
-import type { ExpenseReceiptDraft } from '@i-um/api-contract';
+import {
+  candidateRequest,
+  validateCandidate,
+  type ReceiptReview,
+  type ReceiptCandidate,
+  type ReceiptCandidateInput,
+  type ReceiptSplit,
+} from './receipt-candidates';
+import type { CreateTripExpenseRequest, ExpenseReceiptDraft } from '@i-um/api-contract';
 
 type Store = {
   getItem: (key: string) => Promise<string | null>;
@@ -71,10 +79,27 @@ export function receiptPhotoFailureCopy(reason: ReceiptPhotoFailure | undefined)
 type DraftSink = { add: (draft: ExpenseReceiptDraft) => Promise<unknown> };
 
 const pending = new Map<string, Promise<void>>();
+const confirmations = new Map<string, Promise<void>>();
 const inflight = new Set<string>();
 
 export function newReceiptCaptureId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+}
+
+const photoKeyPrefix = 'chit.receiptPhotos.1.';
+
+export function storedPhotoTrips(keys: readonly string[], user: string): string[] {
+  return keys.flatMap((key) => {
+    if (!key.startsWith(photoKeyPrefix)) return [];
+    try {
+      const scope: unknown = JSON.parse(key.slice(photoKeyPrefix.length));
+      return Array.isArray(scope) && scope.length === 2 && scope[0] === user && typeof scope[1] === 'string' && scope[1]
+        ? [scope[1]]
+        : [];
+    } catch {
+      return [];
+    }
+  });
 }
 
 export function receiptPhotoInbox(
@@ -82,10 +107,14 @@ export function receiptPhotoInbox(
   files: ReceiptPhotoFiles,
   user: string,
   trip: string,
-  { now = Date.now, newId = newReceiptCaptureId }: { now?: () => number; newId?: () => string } = {},
+  {
+    now = Date.now,
+    newId = newReceiptCaptureId,
+    tripName,
+  }: { now?: () => number; newId?: () => string; tripName?: string } = {},
 ) {
   if (!user || !trip) throw new Error('Missing owner');
-  const key = 'chit.receiptPhotos.1.' + JSON.stringify([user, trip]);
+  const key = photoKeyPrefix + JSON.stringify([user, trip]);
 
   function validate(p: ReceiptPhoto) {
     if (
@@ -101,15 +130,32 @@ export function receiptPhotoInbox(
       throw new Error('Invalid photo');
   }
 
-  function change(edit: (all: ReceiptPhoto[]) => ReceiptPhoto[] | Promise<ReceiptPhoto[]>) {
+  function transaction<T>(edit: (state: ReceiptReview) => T | Promise<T>) {
     const result = (pending.get(key) ?? Promise.resolve()).then(async () => {
       const raw = await db.getItem(key);
-      const saved: ReceiptPhoto[] = raw === null ? [] : JSON.parse(raw);
-      if (!Array.isArray(saved)) throw new Error('Invalid inbox');
-      saved.forEach(validate);
-      const next = await edit(saved);
-      if (JSON.stringify(next) !== (raw ?? '[]')) await db.setItem(key, JSON.stringify(next));
-      return next;
+      const saved = raw === null ? [] : JSON.parse(raw);
+      // Existing photo-only inboxes are upgraded on their next edit.
+      const state: ReceiptReview = Array.isArray(saved) ? { photos: saved, candidates: [] } : saved;
+      if (!Array.isArray(state?.photos) || !Array.isArray(state.candidates)) throw new Error('Invalid inbox');
+      state.photos.forEach(validate);
+      for (const c of state.candidates) {
+        validateCandidate(c, state.photos);
+        if (
+          !c.id ||
+          !['pending', 'sending', 'confirmed'].includes(c.status) ||
+          (c.status === 'sending' && (!c.request || c.kind !== 'purchase')) ||
+          (c.status === 'confirmed' && c.kind === 'purchase' && !c.expenseId)
+        )
+          throw new Error('Invalid candidate');
+      }
+      const before = JSON.stringify(state);
+      const value = await edit(state);
+      const after = JSON.stringify(state);
+      if (after !== before) {
+        if (tripName) state.tripName = tripName;
+        await db.setItem(key, JSON.stringify(state));
+      }
+      return value;
     });
     const done = result.then(
       () => {},
@@ -122,6 +168,106 @@ export function receiptPhotoInbox(
     return result;
   }
 
+  const review = () => transaction((state) => state);
+  function change(edit: (photos: ReceiptPhoto[]) => ReceiptPhoto[] | Promise<ReceiptPhoto[]>) {
+    return transaction(async (state) => (state.photos = await edit(state.photos)));
+  }
+
+  function find(state: ReceiptReview, id: string) {
+    const candidate = state.candidates.find((c) => c.id === id);
+    if (!candidate) throw new Error('후보를 다시 열어 주세요.');
+    return candidate;
+  }
+
+  function checkPhotos(state: ReceiptReview, ids: string[]) {
+    if (ids.some((id) => inflight.has(key + '\n' + id) || state.photos.some((p) => p.id === id && p.draft)))
+      throw new Error('분석 중인 사진이에요.');
+  }
+
+  function saveCandidate(input: ReceiptCandidateInput, id?: string) {
+    return transaction((state) => {
+      validateCandidate(input, state.photos);
+      checkPhotos(state, input.photoIds);
+      if (id) {
+        const c = find(state, id);
+        if (c.status !== 'pending') throw new Error('이미 확정 처리한 거래예요.');
+        return Object.assign(c, input);
+      }
+      const candidate: ReceiptCandidate = { ...input, id: newId(), status: 'pending' };
+      state.candidates.push(candidate);
+      return candidate;
+    });
+  }
+
+  function linkPhotos(id: string, photoIds: string[]) {
+    return transaction((state) => {
+      const c = find(state, id);
+      validateCandidate({ ...c, photoIds }, state.photos);
+      checkPhotos(state, photoIds);
+      c.photoIds = photoIds;
+    });
+  }
+
+  function removeCandidate(id: string) {
+    return transaction((state) => {
+      if (find(state, id).status === 'sending') throw new Error('먼저 저장 결과를 확인해 주세요.');
+      state.candidates = state.candidates.filter((c) => c.id !== id);
+    });
+  }
+
+  function confirmCandidate(
+    id: string,
+    split: ReceiptSplit,
+    send: (request: CreateTripExpenseRequest) => Promise<string>,
+  ) {
+    const lock = JSON.stringify([key, id]);
+    const current = confirmations.get(lock);
+    if (current) return current;
+    const promise = confirm(id, split, send).finally(() => confirmations.delete(lock));
+    confirmations.set(lock, promise);
+    return promise;
+  }
+
+  async function confirm(
+    id: string,
+    split: ReceiptSplit,
+    send: (request: CreateTripExpenseRequest) => Promise<string>,
+  ) {
+    const request = await transaction((state) => {
+      const candidate = find(state, id);
+      if (candidate.status === 'confirmed') return;
+      if (candidate.kind === 'topup') {
+        candidate.status = 'confirmed';
+        return;
+      }
+      candidate.request ??= candidateRequest(candidate, split);
+      candidate.status = 'sending';
+      return candidate.request;
+    });
+    if (!request) return;
+    // Freeze the original payload until the server acknowledges this request ID.
+    let expenseId: string;
+    try {
+      expenseId = await send(request);
+    } catch (error) {
+      if (error && typeof error === 'object' && 'status' in error && [400, 422].includes(Number(error.status))) {
+        await transaction((state) => {
+          const candidate = find(state, id);
+          candidate.status = 'pending';
+          delete candidate.request;
+        });
+        throw new Error('결제일과 참여자를 확인한 뒤 다시 확정해 주세요.');
+      }
+      throw error;
+    }
+    await transaction((state) => {
+      const candidate = find(state, id);
+      candidate.expenseId = expenseId;
+      candidate.status = 'confirmed';
+      delete candidate.request;
+    });
+  }
+
   const patch = (id: string, fields: Partial<ReceiptPhoto>) =>
     change((rows) => rows.map((p) => (p.id === id ? { ...p, ...fields } : p)));
 
@@ -129,9 +275,11 @@ export function receiptPhotoInbox(
 
   async function remove(id: string) {
     let uri: string | undefined;
-    const rows = await change((all) => {
+    const rows = await transaction((state) => {
+      if (state.candidates.some((c) => c.photoIds.includes(id))) throw new Error('거래 후보에 연결된 사진이에요.');
+      const all = state.photos;
       uri = all.find((p) => p.id === id)?.uri;
-      return all.filter((p) => p.id !== id);
+      return (state.photos = all.filter((p) => p.id !== id));
     });
     if (uri) await files.discard(uri).catch(() => undefined);
     return rows;
@@ -166,7 +314,9 @@ export function receiptPhotoInbox(
     if (inflight.has(lock)) return { status: 'busy' };
     inflight.add(lock);
     try {
-      const photo = (await list()).find((p) => p.id === id);
+      const state = await review();
+      if (state.candidates.some((c) => c.photoIds.includes(id))) return { status: 'busy' };
+      const photo = state.photos.find((p) => p.id === id);
       if (!photo) return { status: 'missing' };
       if (photo.failure === 'inactive') return { status: 'failed', reason: 'inactive' };
       let draft = photo.draft && Date.parse(photo.draft.expiresAt) > now() ? photo.draft : undefined;
@@ -197,5 +347,5 @@ export function receiptPhotoInbox(
     }
   }
 
-  return { list, add, remove, submit };
+  return { list, add, remove, submit, review, saveCandidate, confirmCandidate, removeCandidate, linkPhotos };
 }
