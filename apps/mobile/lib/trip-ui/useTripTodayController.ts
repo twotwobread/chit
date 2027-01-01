@@ -95,6 +95,8 @@ export type TripTodayState =
       status: 'ready';
       viewModel: TodayExecutionViewModel;
       journey: TodayJourney;
+      /** Raw day schedule for the on-request directions sheet only; never feeds the Today hero/view model. */
+      itinerary: GetDayScheduleItemsResponse;
       spendSummary: TodaySpendSummaryViewModel;
       flightCard: TodayFlightCardViewModel | null;
       quickExpenseSyncSummary: OfflineQuickExpenseSyncSummary;
@@ -221,6 +223,7 @@ export function useTripTodayController() {
         status: 'ready',
         viewModel,
         journey: buildTodayJourney(itinerary, expensesResponse.expenses),
+        itinerary,
         flightCard: todayFlightCard,
         spendSummary: buildTodaySpendSummaryViewModel({
           actionRoute:

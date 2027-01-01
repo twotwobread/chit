@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { Card, ListRow, PrimaryButton, SecondaryButton, theme } from '../../../../lib/design';
@@ -41,6 +41,10 @@ import { tripFlightDetailPath } from '../../../../lib/trips/routes';
 import { formatKoreanDateLabel } from '../../../../lib/trips/korean-date-label';
 import { formatTripDayOrdinal } from '../../../../lib/trips/today-hero';
 import type { TodayJourney } from '../../../../lib/trips/today-journey';
+import { TodayDirectionsJumpSheet } from '../../../../lib/trip-ui/TodayDirectionsJumpSheet';
+import { buildTodayDirectionsJumpRows } from '../../../../lib/trips/today-directions-jump';
+import { getScheduleItems } from '../../../../lib/trips/day-itinerary';
+import type { GetDayScheduleItemsResponse } from '@i-um/api-contract';
 
 export default function TripTodayTabScreen() {
   const { tripId: tripIdParam } = useLocalSearchParams<{ tripId?: string | string[] }>();
@@ -97,6 +101,7 @@ export default function TripTodayTabScreen() {
           onDeleteFailedQuickExpense={(itemId) => void deleteFailedQuickExpense(itemId)}
           onEditFailedQuickExpense={(itemId) => void editFailedQuickExpense(itemId)}
           journey={state.journey}
+          itinerary={state.itinerary}
           pendingItemId={pendingItemId}
           onRetryQuickExpenseSync={(itemId) => void retryQuickExpenseSync(itemId)}
           routePreviewState={routePreviewState}
@@ -183,6 +188,7 @@ function TodayReadyContent({
   actionMessage,
   onAction,
   journey,
+  itinerary,
   pendingItemId,
   failedQuickExpenses,
   onDeleteFailedQuickExpense,
@@ -205,7 +211,9 @@ function TodayReadyContent({
   onEditFailedQuickExpense: (itemId: string) => void;
   onRetryQuickExpenseSync: (itemId?: string) => void;
   journey: TodayJourney;
+  itinerary: GetDayScheduleItemsResponse;
 }) {
+  const [directionsSheetOpen, setDirectionsSheetOpen] = useState(false);
   return (
     <>
       {actionMessage ? (
@@ -252,6 +260,36 @@ function TodayReadyContent({
             viewModel.nextPlace.navigationAction.travelMode,
           )}
         />
+      ) : null}
+      {viewModel.status === 'success' &&
+      getScheduleItems(itinerary).some(
+        (item) => !item.arrivedAt && !item.skippedAt && item.id !== viewModel.nextPlace.itemId,
+      ) ? (
+        <>
+          <Pressable
+            accessibilityHint="남은 일정 목록을 열어요."
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => setDirectionsSheetOpen(true)}
+            style={styles.directionsJumpLink}
+          >
+            <Text style={styles.directionsJumpLinkText}>다른 장소로 길찾기</Text>
+          </Pressable>
+          <TodayDirectionsJumpSheet
+            onClose={() => setDirectionsSheetOpen(false)}
+            onNavigate={(action) => onAction(action)}
+            rows={
+              directionsSheetOpen
+                ? buildTodayDirectionsJumpRows({
+                    scheduleItems: getScheduleItems(itinerary),
+                    provider: viewModel.nextPlace.navigationAction.provider,
+                    travelMode: viewModel.nextPlace.navigationAction.travelMode,
+                  })
+                : []
+            }
+            visible={directionsSheetOpen}
+          />
+        </>
       ) : null}
 
       {viewModel.status === 'emptyItinerary' || viewModel.status === 'recoverNeeded' ? (
@@ -590,6 +628,18 @@ function TodayStatusLandingCard({ viewModel }: { viewModel: TripTodayStatusLandi
 }
 
 const styles = StyleSheet.create({
+  directionsJumpLink: {
+    alignSelf: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: theme.space[3],
+  },
+  directionsJumpLinkText: {
+    fontFamily: theme.font.family.semibold,
+    fontSize: 14,
+    color: theme.color.textMuted,
+    textDecorationLine: 'underline',
+  },
   // Mock 00: 18dp side gutters (TripScreen defaults to 16dp).
   v3Content: { paddingHorizontal: V3_SCREEN_PADDING },
   cardHelper: {
