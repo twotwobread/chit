@@ -6,7 +6,7 @@
 - Parent Epic: #449
 - Status: Ready
 - Created: 2026-08-22
-- Updated: 2026-08-22
+- Updated: 2027-01-01
 
 ## Source
 
@@ -17,17 +17,11 @@
 
 ## Goal
 
-Chit은 **모임의 일정을 관리하고, 지출·정산을 쉽게 끝내며, 지난 일정이 이력으로 남는 앱**으로 전환한다.
+[제품 정체성](../product/identity.md)을 모임과 일정의 관계에 반영한다. 이 문서는 화면 구조와 용어의 기준이다. 도메인 표의 Future 항목은 전환 당시 설계이며 현재 구현 여부는 해당 기능 명세와 코드에서 확인한다.
 
-Brand sentence remains:
+**Event-first + 모임-backed** 구조에서 사용자는 일정부터 만들 수 있다. 기존 모임과 연결하거나 새 모임으로 저장하거나 이번만 함께할 수 있다.
 
-```text
-기록은 정확하게, 기억은 다정하게.
-```
-
-The product direction is **Event-first + 모임-backed**: users start by creating an event/schedule, and Chit links that event to an existing meeting, a newly saved meeting, or a one-off hidden container.
-
-## Product Principle
+## IA Principle
 
 Users should not have to understand or maintain a formal group model before making plans.
 
@@ -37,8 +31,6 @@ Users should not have to understand or maintain a formal group model before maki
 → 필요하면 모임으로 저장
 → 일정·장부·정산이 모임의 이력으로 남음
 ```
-
-This preserves the current lightweight trip creation habit while creating a durable meeting backbone for future group life ledger features.
 
 ## Terminology
 

@@ -9,8 +9,7 @@ test('meeting-centered IA doc defines Event-first meeting-backed direction', () 
   const doc = readRepoFile('docs/features/0450-meeting-centered-ia.md');
 
   assert.match(doc, /Event-first \+ 모임-backed/);
-  assert.match(doc, /기록은 정확하게, 기억은 다정하게\./);
-  assert.match(doc, /모임의 일정을 관리하고, 지출·정산을 쉽게 끝내며, 지난 일정이 이력으로 남는 앱/);
+  assert.ok(doc.includes('../product/identity.md'));
   assert.match(doc, /모임/, 'expected meeting term definition');
   assert.match(doc, /일정\/event/, 'expected event term definition');
   assert.match(doc, /이번만 함께하기/, 'expected one-off container term');
@@ -35,4 +34,16 @@ test('meeting-centered IA doc records stale terminology search plan for follow-u
   assert.match(doc, /trip/);
   assert.match(doc, /event/);
   assert.match(doc, /meeting/);
+});
+
+test('agents, IA and visual guidance resolve to one product identity', () => {
+  const identity = readRepoFile('docs/product/identity.md');
+  const brand = readRepoFile('docs/features/0341-chit-brand-design-system.md');
+  assert.ok(readRepoFile('AGENTS.md').includes('docs/product/identity.md'));
+  assert.ok(brand.includes('../product/identity.md'));
+  assert.match(brand, /기록은 정확하게, 기억은 다정하게\./);
+  assert.match(identity, /다음 목적지/);
+  assert.match(identity, /여행비를 정산/);
+  assert.ok(identity.includes('(roadmap.md)'));
+  assert.ok(readRepoFile('docs/product/roadmap.md').includes('(identity.md)'));
 });

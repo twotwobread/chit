@@ -5,13 +5,13 @@
 - GitHub Issue: not yet assigned
 - Status: Approved for design source of truth
 - Created: 2026-07-19
-- Updated: 2026-08-22
+- Updated: 2027-01-01
 - Source: user-approved Chit redesign discussion and Ledger × Memory mockup review
 - Scope type: Brand/design documentation first; implementation follows in separate slices
 
 ## Goal
 
-Chit을 단순 여행 정산 앱이 아니라 **함께 쓴 돈과 함께한 시간을 한곳에 기록하는 그룹 라이프로그**로 정의한다.
+[Chit의 제품 정체성](../product/identity.md)을 화면에 표현하는 기준이다. 이동 중에는 다음 행동이 먼저 보이고, 정산할 때는 금액과 근거가 읽혀야 한다.
 
 브랜드 중심 문장:
 
@@ -26,13 +26,11 @@ Chit을 단순 여행 정산 앱이 아니라 **함께 쓴 돈과 함께한 시�
 - 앱 아이콘/스플래시/헤더 기본 방향: clean wordmark 또는 clean symbol. Receipt stamp를 앱 아이콘 기본형으로 쓰지 않는다.
 - Receipt, ticket, stamp 모티프는 completion/share/report/invite/memory 같은 시그니처 순간에만 제한적으로 사용한다.
 
-## Positioning
+## Visual priorities
 
-Chit은 모임의 일정, 공동 장부, 정산, 지난 기록을 연결하는 `group life ledger`다.
-
-- Functional value: 모임 일정 관리, 공동 지출 기록, 정산 근거와 송금 제안.
-- Emotional value: 지난 여행과 약속이 그룹의 기록으로 남는다.
-- Product promise: 돈은 명확하게, 기억은 따뜻하게.
+- 오늘 화면에서 다음 목적지와 길찾기 동작을 쉽게 찾을 수 있게 한다.
+- 장부와 정산에서는 통화, 금액, 결제자와 부담자 차이를 선명하게 보여준다.
+- 따뜻한 표현은 여행의 완료, 공유, 회고에 집중한다.
 - Design ratio: 정확함 50% + 따뜻함 35% + 위트 15%.
 
 ## Design Concept: Ledger × Memory
