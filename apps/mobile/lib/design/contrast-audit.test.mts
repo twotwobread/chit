@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import { auditedContrastPairs, contrastRatio, runContrastAudit, type ContrastAuditPair } from './contrast-audit';
@@ -19,6 +20,12 @@ describe('mobile contrast audit', () => {
     const secondaryPairs = auditedContrastPairs.filter((pair) => pair.name.startsWith('secondary text'));
     assert.ok(secondaryPairs.every((pair) => pair.minimumRatio === 4.5));
   });
+  it('keeps the active directions sheet order legible on its white section', () => {
+    const sheet = readFileSync(new URL('../trip-ui/TodayDirectionsJumpSheet.tsx', import.meta.url), 'utf8');
+    assert.match(sheet, /order:\s*\{[^}]*color: theme\.color\.v3\.accent\b/);
+    assert.ok(contrastRatio(theme.color.v3.accent, theme.color.v3.section) >= 4.5);
+  });
+
   it('checks v3 small text against the actual receipt, section, poster and action backgrounds', () => {
     const { v3 } = theme.color;
     for (const [foreground, background] of [

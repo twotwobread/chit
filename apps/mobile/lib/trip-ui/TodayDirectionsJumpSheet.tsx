@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
   order: {
     fontFamily: theme.font.family.semibold,
     fontSize: 16,
-    color: theme.color.primary,
+    color: theme.color.v3.accent,
     minWidth: 24,
     textAlign: 'center',
   },
