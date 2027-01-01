@@ -82,7 +82,7 @@ Stop and recommend a `.harness` provider-policy-backed feature spec/plan when an
 ## Escalation behavior
 
 - Do not silently switch to the heavy flow.
-- Pause before implementation, summarize the evidence, explain why no-spec is risky, and ask whether to use `i-um-feature-spec-plan`.
+- Pause before implementation, summarize the evidence, explain why no-spec is risky, and ask whether to use the spec phases of `.harness/workflows/feature-start.yml`.
 - If the user approves, continue with the `.harness/workflows/feature-start.yml` spec phases in the appropriate worktree; `.harness/policies/default.yml` chooses the provider.
 - If the user declines, narrow the scope, record assumptions/risks, and avoid product/domain decisions beyond the approved scope.
 

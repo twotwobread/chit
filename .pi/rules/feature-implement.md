@@ -32,7 +32,7 @@ Read `docs/decisions/` only when the work changes or revisits product/technical/
 
 ## Readiness gate
 
-Stop and ask, or recommend `i-um-feature-spec-plan`, if:
+Stop and ask, or recommend the spec phases of `.harness/workflows/feature-start.yml`, if:
 
 - Required scope/API/DB/UI decisions are unresolved.
 - Acceptance criteria are not testable.
