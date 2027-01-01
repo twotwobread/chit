@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -74,6 +75,16 @@ func TestReceiptOrphanRestartAndUncertainCommit(t *testing.T) {
 	}
 	defer restarted.Close()
 	objects := &recoveringReceiptStore{}
+	var graceSeconds int64
+	if err := store.pool.QueryRow(ctx, "SELECT extract(epoch FROM next_attempt_at - created_at)::bigint FROM storage_object_deletion_jobs WHERE bucket=$1 AND object_generation='18'", bucket).Scan(&graceSeconds); err != nil {
+		t.Fatal(err)
+	}
+	if time.Duration(graceSeconds)*time.Second != 15*time.Minute {
+		t.Fatalf("unexpected upload grace period: %v seconds", graceSeconds)
+	}
+	if worked, err := restarted.ProcessReceiptCleanup(ctx, bucket, objects); worked || err != nil {
+		t.Fatalf("claimed upload during grace period: worked=%v err=%v", worked, err)
+	}
 	for i := 0; i < 3; i++ {
 		_, err := store.pool.Exec(ctx, "UPDATE storage_object_deletion_jobs SET next_attempt_at=now() WHERE bucket=$1", bucket)
 		if err != nil {
@@ -133,5 +144,38 @@ func TestUnversionedOrphanHeld(t *testing.T) {
 	}
 	if len(objects.calls) != 0 || held != 2 {
 		t.Fatalf("delete calls=%d held=%d", len(objects.calls), held)
+	}
+}
+
+func TestReceiptCleanupPolling(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var polls []time.Duration
+	var elapsed time.Duration
+	runReceiptCleanup(ctx, func() (bool, error) {
+		polls = append(polls, elapsed)
+		switch len(polls) {
+		case 2, 3:
+			return true, nil
+		case 4:
+			return false, errors.New("database unavailable")
+		}
+		return false, nil
+	}, func(delay time.Duration) <-chan time.Time {
+		if delay != 15*time.Minute {
+			t.Fatalf("unexpected wait %v", delay)
+		}
+		elapsed += delay
+		if elapsed >= time.Hour {
+			cancel()
+			return nil
+		}
+		tick := make(chan time.Time, 1)
+		tick <- time.Time{}
+		return tick
+	})
+	want := []time.Duration{0, 15 * time.Minute, 15 * time.Minute, 15 * time.Minute, 30 * time.Minute, 45 * time.Minute}
+	if !slices.Equal(polls, want) {
+		t.Fatalf("polls = %v, want %v", polls, want)
 	}
 }

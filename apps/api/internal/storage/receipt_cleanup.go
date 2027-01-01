@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/google/uuid"
 	"log/slog"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/twotwobread/i-um/apps/api/internal/db"
@@ -83,8 +83,15 @@ func (s *Store) ProcessReceiptCleanup(ctx context.Context, bucket string, store 
 }
 
 func (s *Store) RunReceiptCleanup(ctx context.Context, bucket string, objects trip.ExpenseReceiptObjectStore) {
+	runReceiptCleanup(ctx, func() (bool, error) {
+		return s.ProcessReceiptCleanup(ctx, bucket, objects)
+	}, time.After)
+}
+
+// Poll on startup and drain eligible jobs before allowing a full idle interval.
+func runReceiptCleanup(ctx context.Context, process func() (bool, error), after func(time.Duration) <-chan time.Time) {
 	for ctx.Err() == nil {
-		worked, err := s.ProcessReceiptCleanup(ctx, bucket, objects)
+		worked, err := process()
 		if err != nil && ctx.Err() == nil {
 			slog.Warn("receipt cleanup queue unavailable")
 		}
@@ -94,7 +101,7 @@ func (s *Store) RunReceiptCleanup(ctx context.Context, bucket string, objects tr
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(time.Minute):
+		case <-after(15 * time.Minute):
 		}
 	}
 }
