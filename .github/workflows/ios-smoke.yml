@@ -18,7 +18,7 @@ permissions:
 jobs:
   smoke:
     if: github.event.repository.private == false
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     timeout-minutes: 25
     env:
       EXPO_PUBLIC_API_BASE_URL: http://localhost:8080
@@ -50,7 +50,8 @@ jobs:
           mkdir Expo-Go.app
           tar xzf expo.tar.gz -C Expo-Go.app
           test -s Expo-Go.app/Info.plist
-      - name: Boot iPhone and open Chit
+      - name: Boot iPhone
+        timeout-minutes: 8
         run: |
           mkdir evidence
           xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
@@ -58,12 +59,18 @@ jobs:
             const phones = devices.filter(d => d.name.startsWith("iPhone "))
             console.log((phones.find(d => d.name === "iPhone 16") || phones[0]).udid)')
           echo "UDID=$udid" >> "$GITHUB_ENV"
-          xcrun simctl bootstatus "$udid" -b
-          xcrun simctl install "$udid" "$RUNNER_TEMP/Expo-Go.app"
-          xcrun simctl list devices booted | grep -E '^-- iOS|Booted' | tee evidence/device.txt
+          xcrun simctl bootstatus "$udid" -b > evidence/boot.log
+          xcrun simctl list devices booted | grep -B1 "$udid" | tee evidence/device.txt
+      - name: Install Expo Go
+        timeout-minutes: 4
+        run: xcrun simctl install "$UDID" "$RUNNER_TEMP/Expo-Go.app"
+      - name: Open Chit in Expo Go
+        timeout-minutes: 5
+        shell: bash
+        run: |
           pnpm --filter @i-um/mobile exec expo start --go --localhost --no-dev > evidence/metro.log 2>&1 &
           curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://localhost:8081/status | grep packager-status:running
-          xcrun simctl openurl "$udid" exp://127.0.0.1:8081
+          xcrun simctl openurl "$UDID" exp://127.0.0.1:8081
       - name: Verify login screen
         id: test
         timeout-minutes: 8
@@ -72,6 +79,7 @@ jobs:
           maestro --device "$UDID" test -e APP_ID=host.exp.Exponent --test-output-dir evidence \
             --format junit --output evidence/results.xml .maestro/ios-smoke.yaml 2>&1 | tee evidence/maestro.log
       - name: Capture final screen
+        timeout-minutes: 2
         if: always() && env.UDID != ''
         run: xcrun simctl io "$UDID" screenshot evidence/final.png
       - name: Record result
