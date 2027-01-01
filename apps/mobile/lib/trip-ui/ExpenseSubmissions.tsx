@@ -3,6 +3,7 @@ import { Image, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {
   TripsService,
+  type UpdateExpenseRequest,
   type Expense,
   type ExpenseSubmission,
   type ExpenseSubmissionList,
@@ -12,6 +13,8 @@ import {
 import { runAuthenticatedRequest } from '../auth/client';
 import { isApiStatus } from '../auth/errors';
 import { Card, InlineAction, SecondaryButton, TextInputField, theme } from '../design';
+import { buildSubmissionApproval, previewSubmission } from '../trips/submission-preview';
+import { formatMoney } from '../trips/currencies';
 import { walletRequestId } from '../trips/wallet-ledger';
 
 const labels = { pending: '검토 대기', approved: '승인 완료', rejected: '거절', superseded: '새 답장으로 교체' };
@@ -20,11 +23,21 @@ type Props = {
   list?: ExpenseSubmissionList;
   participants: TripParticipantListItem[];
   review?: ExpenseSubmission;
+  onApprove: (request: UpdateExpenseRequest) => Promise<void>;
   onReview: (r: ExpenseSubmission) => void;
   reload: () => Promise<void>;
   disabled: boolean;
 };
-export function ExpenseSubmissions({ expense, list, participants, review, onReview, reload, disabled }: Props) {
+export function ExpenseSubmissions({
+  expense,
+  list,
+  participants,
+  review,
+  onReview,
+  onApprove,
+  reload,
+  disabled,
+}: Props) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [items, setItems] = useState('');
@@ -201,7 +214,14 @@ export function ExpenseSubmissions({ expense, list, participants, review, onRevi
               )}
               {owner && !review && r.status === 'pending' && r.version === list.version && (
                 <>
-                  <SecondaryButton label="편집기에 불러오기" disabled={locked} onPress={() => onReview(r)} />
+                  <SubmissionApproval
+                    expense={expense}
+                    reply={r}
+                    participants={participants}
+                    disabled={locked}
+                    onApprove={(preview) => void act(() => onApprove(buildSubmissionApproval(expense, r, preview)))}
+                    onReview={() => onReview(r)}
+                  />
                   <InlineAction
                     label="답장 거절"
                     disabled={locked}
@@ -228,5 +248,39 @@ export function ExpenseSubmissions({ expense, list, participants, review, onRevi
         </View>
       )}
     </Card>
+  );
+}
+
+function SubmissionApproval({
+  expense,
+  reply,
+  participants,
+  disabled,
+  onApprove,
+  onReview,
+}: {
+  expense: Expense;
+  reply: ExpenseSubmission;
+  participants: TripParticipantListItem[];
+  disabled: boolean;
+  onApprove: (preview: NonNullable<ReturnType<typeof previewSubmission>>) => void;
+  onReview: () => void;
+}) {
+  const preview = previewSubmission(expense, reply);
+  if (!preview || !expense.payer.participantId)
+    return <SecondaryButton label="편집기에서 검토" disabled={disabled} onPress={onReview} />;
+  return (
+    <>
+      {preview.rows.map((row) => {
+        const before = expense.splits.find((s) => s.participant.participantId === row.participantId)?.amountMinor ?? 0;
+        const name = participants.find((p) => p.participantId === row.participantId)?.displayName ?? '이전 참여자';
+        return (
+          <Text key={row.participantId}>
+            {name} {formatMoney(before, expense.currency)} → {formatMoney(row.amountMinor, expense.currency)}
+          </Text>
+        );
+      })}
+      <SecondaryButton label="승인하고 부담액 반영" disabled={disabled} onPress={() => onApprove(preview)} />
+    </>
   );
 }

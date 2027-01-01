@@ -11,6 +11,7 @@ import {
   TripsService,
   type ExpenseSubmission,
   type ExpenseSubmissionList,
+  type UpdateExpenseRequest,
   type Expense,
   type ExpenseCategory,
   type PaymentMethod,
@@ -444,6 +445,26 @@ export function useExpenseEditController() {
     });
   }
 
+  async function approveReply(request: UpdateExpenseRequest) {
+    if (
+      state.status !== 'success' ||
+      !state.expense.canEditCalculation ||
+      !request.approveSubmissionId ||
+      saving ||
+      deleting
+    )
+      return;
+    setSaving(true);
+    try {
+      const { tripId, id, tripDayId } = state.expense;
+      if (tripDayId) await updateExpense(tripId, tripDayId, id, request);
+      else await updateTripExpense(tripId, id, request);
+      await load();
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function loadReply(reply: ExpenseSubmission) {
     if (
       state.status !== 'success' ||
@@ -482,6 +503,7 @@ export function useExpenseEditController() {
     replyList,
     review,
     loadReply,
+    approveReply,
     amountInput,
     paymentMethod,
     paymentRows,

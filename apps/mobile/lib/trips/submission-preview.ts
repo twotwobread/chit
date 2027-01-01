@@ -1,5 +1,5 @@
-import type { Expense, ExpenseSubmission } from '@i-um/api-contract';
-import { unpackCalculation } from './calculation';
+import type { Expense, ExpenseSubmission, UpdateExpenseRequest } from '@i-um/api-contract';
+import { packCalculation, unpackCalculation } from './calculation';
 import { buildItemSharesPreview } from './item-shares';
 import { buildMixedPreview, formatAmountInput } from './quick-expense';
 
@@ -52,4 +52,37 @@ export function previewSubmission(expense: Expense, reply: ExpenseSubmission) {
   const amounts = buildMixedPreview({ ...updated, currency: expense.currency, amountInput });
   if (!amounts.rows) return;
   return { calculation: { ...calculation, mixed: updated }, rows: amounts.rows };
+}
+
+// Build the approval from the reviewed expense snapshot. Unrelated draft edits
+// in the general editor never become part of a one-tap approval.
+export function buildSubmissionApproval(
+  expense: Expense,
+  reply: ExpenseSubmission,
+  preview: NonNullable<ReturnType<typeof previewSubmission>>,
+): UpdateExpenseRequest {
+  const payerParticipantId = expense.payer.participantId;
+  if (!expense.canEditCalculation || !payerParticipantId || reply.status !== 'pending')
+    throw new Error('이 답장을 승인할 수 없어요.');
+  const splits = preview.rows
+    .filter((row) => row.amountMinor > 0)
+    .map(({ participantId, amountMinor }) => ({ participantId, amountMinor }));
+  const calculation = packCalculation(preview.calculation, {
+    currency: expense.currency,
+    amountMinor: expense.amountMinor,
+    splits,
+  });
+  if (!calculation) throw new Error('계산 근거를 확인할 수 없어요. 편집기에서 부담액을 검토해 주세요.');
+  return {
+    approveSubmissionId: reply.id,
+    amountMinor: expense.amountMinor,
+    payerParticipantId,
+    splitPolicy: 'manual',
+    splits,
+    calculation,
+    title: expense.title,
+    memo: expense.memo,
+    scheduleItemId: expense.scheduleItemId,
+    tripPlaceId: expense.scheduleItemId ? null : (expense.place?.tripPlaceId ?? null),
+  };
 }

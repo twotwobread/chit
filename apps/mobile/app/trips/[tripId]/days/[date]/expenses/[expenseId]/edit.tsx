@@ -43,6 +43,7 @@ function ExpenseEditor() {
     replyList,
     review,
     loadReply,
+    approveReply,
     amountInput,
     tripId,
     selectedTripPlaceId,
@@ -222,6 +223,7 @@ function ExpenseEditor() {
             participants={state.participants}
             review={review}
             onReview={loadReply}
+            onApprove={approveReply}
             reload={load}
             disabled={saving || deleting}
           />
