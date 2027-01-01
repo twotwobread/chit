@@ -15,6 +15,7 @@ check_visibility() {
   [[ $status == 200 ]] || return 1
   python3 -c 'import json, sys; sys.exit(json.load(sys.stdin).get("visibility") != "private")' < "$DOCKER_CONFIG/package.json"
 }
+test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)" = "$GITHUB_SHA"
 check_visibility before
 printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 docker push "$IMAGE:$GITHUB_SHA" | tee "$DOCKER_CONFIG/push.log"
