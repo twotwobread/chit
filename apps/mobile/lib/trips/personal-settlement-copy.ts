@@ -165,13 +165,20 @@ function personalBasis(settlement: GetTripSettlementResponse, id: string): strin
     );
     if (
       ![paidMinor, shareMinor, netMinor].every(Number.isSafeInteger) ||
-      paidMinor < 0 ||
       shareMinor < 0 ||
       paidMinor - shareMinor !== netMinor ||
       incoming !== netMinor
     )
       return [];
-    result.push(`· 부담액 ${formatMoney(shareMinor, currency)} · 결제액 ${formatMoney(paidMinor, currency)}`);
+    const share = formatMoney(shareMinor, currency);
+    if (paidMinor < 0) {
+      const excessRefund = formatMoney(-paidMinor, currency);
+      result.push(
+        `· 부담액 ${share} + 결제액보다 더 돌려받은 금액 ${excessRefund} = 보낼 돈 ${formatMoney(-netMinor, currency)}`,
+      );
+    } else {
+      result.push(`· 부담액 ${share} · 결제액 ${formatMoney(paidMinor, currency)}`);
+    }
   }
   return result;
 }
