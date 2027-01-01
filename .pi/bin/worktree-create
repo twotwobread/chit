@@ -15,16 +15,8 @@ Examples:
 
 Behavior:
   1. Fetches origin and prunes deleted remote refs.
-  2. Lists .worktrees entries.
-  3. Removes clean worktrees whose GitHub PR is MERGED or CLOSED.
-  4. Creates a new worktree from the base ref.
-  5. Runs .pi/bin/worktree-post-create for safe local setup.
-
-Safety:
-  - Dirty worktrees are never removed.
-  - Worktrees with OPEN PRs are never removed.
-  - Worktrees with unknown PR status are never removed.
-  - Local branches are deleted only when merged into origin/develop.
+  2. Creates only the requested worktree and runs .pi/bin/worktree-post-create.
+  3. Leaves other worktrees and branches untouched. For cleanup see .harness/rules/core/worktree.md.
 USAGE
 }
 
@@ -66,92 +58,6 @@ branch_exists() {
 
 remote_branch_exists() {
   git show-ref --verify --quiet "refs/remotes/origin/$1"
-}
-
-cleanup_stale_worktrees() {
-  log 'checking existing worktrees'
-  git worktree list
-
-  mkdir -p .worktrees
-
-  local worktrees=()
-  while IFS= read -r path; do
-    worktrees+=("$path")
-  done < <(find .worktrees -maxdepth 1 -mindepth 1 -type d -print | sort)
-
-  if [ "${#worktrees[@]}" -eq 0 ]; then
-    log 'no .worktrees entries found'
-    return 0
-  fi
-
-  log 'checking .worktrees entries'
-  printf '%s\n' "${worktrees[@]}"
-
-  local wt branch status pr_count pr_state merged_at
-
-  for wt in "${worktrees[@]}"; do
-    if ! git -C "$wt" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-      log "skip $wt: not a git worktree"
-      continue
-    fi
-
-    branch=$(git -C "$wt" branch --show-current)
-    if [ -z "$branch" ]; then
-      log "skip $wt: detached HEAD or unknown branch"
-      continue
-    fi
-
-    status=$(git -C "$wt" status --short)
-    if [ -n "$status" ]; then
-      log "skip $wt ($branch): uncommitted changes"
-      continue
-    fi
-
-    if ! command -v gh >/dev/null 2>&1; then
-      log "skip $wt ($branch): gh is not installed"
-      continue
-    fi
-
-    pr_count=$(gh pr list --head "$branch" --state all --json number --jq 'length' 2>/dev/null || printf 'error')
-    if [ "$pr_count" = "error" ]; then
-      log "skip $wt ($branch): failed to query PR status"
-      continue
-    fi
-
-    if [ "$pr_count" -eq 0 ]; then
-      log "skip $wt ($branch): no matching PR found"
-      continue
-    fi
-
-    if [ "$pr_count" -gt 1 ]; then
-      log "skip $wt ($branch): multiple matching PRs found"
-      continue
-    fi
-
-    pr_state=$(gh pr list --head "$branch" --state all --json state --jq '.[0].state')
-    merged_at=$(gh pr list --head "$branch" --state all --json mergedAt --jq '.[0].mergedAt')
-
-    case "$pr_state" in
-      MERGED|CLOSED)
-        log "remove stale worktree $wt ($branch): PR state=$pr_state mergedAt=$merged_at"
-        run git worktree remove "$wt"
-
-        if git show-ref --verify --quiet "refs/heads/$branch"; then
-          if git merge-base --is-ancestor "$branch" origin/develop; then
-            run git branch -D "$branch"
-          else
-            log "keep local branch $branch: not merged into origin/develop"
-          fi
-        fi
-        ;;
-      OPEN)
-        log "keep $wt ($branch): PR is OPEN"
-        ;;
-      *)
-        log "skip $wt ($branch): unknown PR state=$pr_state"
-        ;;
-    esac
-  done
 }
 
 if [ "$#" -lt 1 ]; then
@@ -245,7 +151,7 @@ cd "$REPO_ROOT"
 log 'fetching origin with prune'
 run git fetch origin --prune
 
-cleanup_stale_worktrees
+run mkdir -p .worktrees
 
 log "creating worktree path=$WORKTREE_PATH branch=$BRANCH base=$BASE_REF"
 
