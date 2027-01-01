@@ -983,6 +983,17 @@ func (q *Queries) GetTripExpenseScheduleItem(ctx context.Context, arg GetTripExp
 	return i, err
 }
 
+const holdOrphanReceipt = `-- name: HoldOrphanReceipt :exec
+UPDATE storage_object_deletion_jobs
+SET status = 'failed', updated_at = now(), last_error = 'immutable receipt generation unavailable'
+WHERE id = $1::uuid
+`
+
+func (q *Queries) HoldOrphanReceipt(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, holdOrphanReceipt, id)
+	return err
+}
+
 const insertEventExpense = `-- name: InsertEventExpense :one
 INSERT INTO expenses (
   trip_id,
@@ -1544,6 +1555,29 @@ func (q *Queries) InsertExpenseSplit(ctx context.Context, arg InsertExpenseSplit
 		&i.SplitOrder,
 	)
 	return i, err
+}
+
+const isReceiptUploadReferenced = `-- name: IsReceiptUploadReferenced :one
+SELECT EXISTS (
+  SELECT 1 FROM expense_receipt_drafts
+  WHERE status IN ('draft', 'used') AND trip_id = $1::uuid
+    AND objects_json @> $2::jsonb
+  UNION ALL
+  SELECT 1 FROM expense_receipts
+  WHERE trip_id = $1::uuid AND objects_json @> $2::jsonb
+) AS referenced
+`
+
+type IsReceiptUploadReferencedParams struct {
+	TripID      pgtype.UUID
+	ObjectMatch []byte
+}
+
+func (q *Queries) IsReceiptUploadReferenced(ctx context.Context, arg IsReceiptUploadReferencedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isReceiptUploadReferenced, arg.TripID, arg.ObjectMatch)
+	var referenced bool
+	err := row.Scan(&referenced)
+	return referenced, err
 }
 
 const listDayExpenseSplitsByExpenseIDs = `-- name: ListDayExpenseSplitsByExpenseIDs :many
@@ -2623,6 +2657,27 @@ func (q *Queries) LockExpenseReceiptForUpdate(ctx context.Context, arg LockExpen
 	return i, err
 }
 
+const lockNextOrphanReceipt = `-- name: LockNextOrphanReceipt :one
+SELECT id, object_key, object_generation
+FROM storage_object_deletion_jobs
+WHERE bucket = $1 AND starts_with(object_key, 'expense-receipts/trips/')
+  AND reason = 'orphaned_upload' AND status = 'pending' AND next_attempt_at <= now()
+ORDER BY next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
+`
+
+type LockNextOrphanReceiptRow struct {
+	ID               pgtype.UUID
+	ObjectKey        string
+	ObjectGeneration pgtype.Text
+}
+
+func (q *Queries) LockNextOrphanReceipt(ctx context.Context, bucket string) (LockNextOrphanReceiptRow, error) {
+	row := q.db.QueryRow(ctx, lockNextOrphanReceipt, bucket)
+	var i LockNextOrphanReceiptRow
+	err := row.Scan(&i.ID, &i.ObjectKey, &i.ObjectGeneration)
+	return i, err
+}
+
 const markExpenseReceiptDraftUsed = `-- name: MarkExpenseReceiptDraftUsed :exec
 UPDATE expense_receipt_drafts
 SET status = 'used',
@@ -2649,6 +2704,55 @@ func (q *Queries) MarkExpenseReceiptDraftUsed(ctx context.Context, arg MarkExpen
 		arg.TripID,
 		arg.CreatedByUserID,
 	)
+	return err
+}
+
+const releaseReceiptUpload = `-- name: ReleaseReceiptUpload :execrows
+DELETE FROM storage_object_deletion_jobs
+WHERE bucket = $1 AND object_key = $2
+  AND object_generation IS NOT DISTINCT FROM $3::text
+  AND reason = 'orphaned_upload' AND status = 'pending' AND attempts = 0 AND next_attempt_at > now()
+`
+
+type ReleaseReceiptUploadParams struct {
+	Bucket     string
+	ObjectKey  string
+	Generation pgtype.Text
+}
+
+func (q *Queries) ReleaseReceiptUpload(ctx context.Context, arg ReleaseReceiptUploadParams) (int64, error) {
+	result, err := q.db.Exec(ctx, releaseReceiptUpload, arg.Bucket, arg.ObjectKey, arg.Generation)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const retryOrphanReceipt = `-- name: RetryOrphanReceipt :exec
+UPDATE storage_object_deletion_jobs
+SET attempts = attempts + 1, next_attempt_at = now() + interval '1 minute' * LEAST(60, attempts + 1),
+    updated_at = now(), last_error = 'receipt deletion failed'
+WHERE id = $1::uuid
+`
+
+func (q *Queries) RetryOrphanReceipt(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, retryOrphanReceipt, id)
+	return err
+}
+
+const stageReceiptUpload = `-- name: StageReceiptUpload :exec
+INSERT INTO storage_object_deletion_jobs (bucket, object_key, object_generation, reason, next_attempt_at)
+VALUES ($1, $2, $3, 'orphaned_upload', now() + interval '15 minutes')
+`
+
+type StageReceiptUploadParams struct {
+	Bucket     string
+	ObjectKey  string
+	Generation pgtype.Text
+}
+
+func (q *Queries) StageReceiptUpload(ctx context.Context, arg StageReceiptUploadParams) error {
+	_, err := q.db.Exec(ctx, stageReceiptUpload, arg.Bucket, arg.ObjectKey, arg.Generation)
 	return err
 }
 

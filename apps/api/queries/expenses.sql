@@ -1182,3 +1182,41 @@ WHERE e.event_id = sqlc.arg(event_id)::uuid
   AND e.anchor_type = 'event'
   AND e.include_in_settlement = true
 ORDER BY e.currency ASC, e.created_at ASC, e.id ASC, es.split_order ASC;
+
+-- name: StageReceiptUpload :exec
+INSERT INTO storage_object_deletion_jobs (bucket, object_key, object_generation, reason, next_attempt_at)
+VALUES (sqlc.arg(bucket), sqlc.arg(object_key), sqlc.narg(generation), 'orphaned_upload', now() + interval '15 minutes');
+
+-- name: ReleaseReceiptUpload :execrows
+DELETE FROM storage_object_deletion_jobs
+WHERE bucket = sqlc.arg(bucket) AND object_key = sqlc.arg(object_key)
+  AND object_generation IS NOT DISTINCT FROM sqlc.narg(generation)::text
+  AND reason = 'orphaned_upload' AND status = 'pending' AND attempts = 0 AND next_attempt_at > now();
+
+-- name: LockNextOrphanReceipt :one
+SELECT id, object_key, object_generation
+FROM storage_object_deletion_jobs
+WHERE bucket = sqlc.arg(bucket) AND starts_with(object_key, 'expense-receipts/trips/')
+  AND reason = 'orphaned_upload' AND status = 'pending' AND next_attempt_at <= now()
+ORDER BY next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED;
+
+-- name: IsReceiptUploadReferenced :one
+SELECT EXISTS (
+  SELECT 1 FROM expense_receipt_drafts
+  WHERE status IN ('draft', 'used') AND trip_id = sqlc.arg(trip_id)::uuid
+    AND objects_json @> sqlc.arg(object_match)::jsonb
+  UNION ALL
+  SELECT 1 FROM expense_receipts
+  WHERE trip_id = sqlc.arg(trip_id)::uuid AND objects_json @> sqlc.arg(object_match)::jsonb
+) AS referenced;
+
+-- name: RetryOrphanReceipt :exec
+UPDATE storage_object_deletion_jobs
+SET attempts = attempts + 1, next_attempt_at = now() + interval '1 minute' * LEAST(60, attempts + 1),
+    updated_at = now(), last_error = 'receipt deletion failed'
+WHERE id = sqlc.arg(id)::uuid;
+
+-- name: HoldOrphanReceipt :exec
+UPDATE storage_object_deletion_jobs
+SET status = 'failed', updated_at = now(), last_error = 'immutable receipt generation unavailable'
+WHERE id = sqlc.arg(id)::uuid;

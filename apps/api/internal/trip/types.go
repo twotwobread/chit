@@ -858,6 +858,7 @@ type CreateExpenseReceiptDraftInput struct {
 }
 
 type CreateExpenseReceiptDraftRecord struct {
+	StagedUploads   bool
 	TripID          string
 	CreatedByUserID string
 	CaptureMode     ReceiptCaptureMode
@@ -893,6 +894,8 @@ type ReceiptModelProvider interface {
 }
 
 type ExpenseReceiptDraftRepository interface {
+	StageReceiptUpload(context.Context, ExpenseReceiptObject) error
+	ReleaseReceiptUpload(context.Context, ExpenseReceiptObject) error
 	CreateExpenseReceiptDraft(ctx context.Context, record CreateExpenseReceiptDraftRecord) (CreateExpenseReceiptDraftResult, error)
 }
 

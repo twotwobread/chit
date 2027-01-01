@@ -144,7 +144,7 @@ func run() error {
 
 	config := server.ConfigFromEnv()
 	objectStorage := objectStorageConfigFromEnv()
-	var boardingBucket string
+	var boardingBucket, receiptBucket string
 	switch provider := objectStorageProvider(objectStorage); provider {
 	case "", "gcs":
 		boardingPassGCS := boardingPassGCSConfigFromEnv()
@@ -164,6 +164,7 @@ func run() error {
 				return err
 			}
 			defer receiptStore.Close()
+			receiptBucket = expenseReceiptGCS.Bucket
 			config.ExpenseReceiptObjectStore = receiptStore
 		}
 	case "minio", "s3":
@@ -180,6 +181,7 @@ func run() error {
 			return err
 		}
 		defer sharedStore.Close()
+		receiptBucket = objectStorage.Bucket
 		boardingBucket = objectStorage.Bucket
 		config.BoardingPassObjectStore = flight.NewObjectStorageBoardingPassObjectStore(sharedStore)
 		config.ExpenseReceiptObjectStore = trip.NewObjectStorageExpenseReceiptObjectStore(sharedStore)
@@ -187,6 +189,15 @@ func run() error {
 		return fmt.Errorf("unsupported OBJECT_STORAGE_PROVIDER %q", provider)
 	}
 
+	if config.ExpenseReceiptObjectStore != nil {
+		workerCtx, cancelWorker := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			store.RunReceiptCleanup(workerCtx, receiptBucket, config.ExpenseReceiptObjectStore)
+		}()
+		defer func() { cancelWorker(); <-done }()
+	}
 	if config.BoardingPassObjectStore != nil {
 		workerCtx, cancelWorker := context.WithCancel(ctx)
 		done := make(chan struct{})

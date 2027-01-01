@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -85,12 +86,12 @@ func (s *Service) CreateExpenseReceiptDraft(ctx context.Context, userID string, 
 	for _, image := range images {
 		objectKey, err := newExpenseReceiptObjectKey(tripID, "drafts", image.Role)
 		if err != nil {
-			cleanupUncommittedUploads(ctx, s.receiptObjectStore, storedObjects)
+			cleanupUncommittedUploads(ctx, repo, s.receiptObjectStore, storedObjects)
 			return CreateExpenseReceiptDraftResult{}, err
 		}
 		stored, err := s.receiptObjectStore.UploadExpenseReceipt(ctx, objectKey, image.ContentType, image.Data)
 		if err != nil {
-			cleanupUncommittedUploads(ctx, s.receiptObjectStore, storedObjects)
+			cleanupUncommittedUploads(ctx, repo, s.receiptObjectStore, storedObjects)
 			if err == ErrStorageUnavailable {
 				return CreateExpenseReceiptDraftResult{}, ErrStorageUnavailable
 			}
@@ -103,20 +104,28 @@ func (s *Service) CreateExpenseReceiptDraft(ctx context.Context, userID string, 
 		stored.ContentType = image.ContentType
 		stored.ByteSize = len(image.Data)
 		storedObjects = append(storedObjects, stored)
+		stageCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		err = repo.StageReceiptUpload(stageCtx, stored)
+		cancel()
+		if err != nil {
+			cleanupUncommittedUploads(ctx, repo, s.receiptObjectStore, storedObjects)
+			return CreateExpenseReceiptDraftResult{}, err
+		}
 	}
 
 	ocrText := formatReceiptOCRText(input.CaptureMode, textParts)
 	extraction, err := s.receiptModelProvider.ExtractExpenseReceiptDraft(ctx, ocrText)
 	if err != nil {
-		cleanupUncommittedUploads(ctx, s.receiptObjectStore, storedObjects)
+		cleanupUncommittedUploads(ctx, repo, s.receiptObjectStore, storedObjects)
 		return CreateExpenseReceiptDraftResult{}, normalizeReceiptProviderError(err)
 	}
 	if err := validateExpenseReceiptExtraction(extraction); err != nil {
-		cleanupUncommittedUploads(ctx, s.receiptObjectStore, storedObjects)
+		cleanupUncommittedUploads(ctx, repo, s.receiptObjectStore, storedObjects)
 		return CreateExpenseReceiptDraftResult{}, err
 	}
 
 	result, err := repo.CreateExpenseReceiptDraft(ctx, CreateExpenseReceiptDraftRecord{
+		StagedUploads:   true,
 		TripID:          tripID,
 		CreatedByUserID: userID,
 		CaptureMode:     input.CaptureMode,
@@ -125,7 +134,7 @@ func (s *Service) CreateExpenseReceiptDraft(ctx context.Context, userID string, 
 		ExpiresAt:       s.now().UTC().Add(expenseReceiptDraftTTL),
 	})
 	if err != nil {
-		deleteExpenseReceiptObjects(ctx, s.receiptObjectStore, storedObjects)
+		// A committed draft consumes its staged jobs atomically. The worker owns rollback cleanup.
 		return CreateExpenseReceiptDraftResult{}, err
 	}
 	return result, nil
@@ -479,26 +488,34 @@ func normalizeReceiptProviderError(err error) error {
 	}
 }
 
+var ErrReceiptGenerationUnavailable = errors.New("immutable receipt generation unavailable")
+
+// Unversioned keys and S3's mutable null version can now point to a replacement.
+func DeleteOrphanReceipt(ctx context.Context, store ExpenseReceiptObjectStore, object ExpenseReceiptObject) error {
+	generation := strings.TrimSpace(object.Generation)
+	if generation == "" || generation == "null" {
+		return ErrReceiptGenerationUnavailable
+	}
+	return store.DeleteObject(ctx, object)
+}
+
 // Only use before handing the draft to the repository. A failed database
 // call may have committed and must not trigger detached deletion.
-func cleanupUncommittedUploads(ctx context.Context, store ExpenseReceiptObjectStore, objects []ExpenseReceiptObject) {
+func cleanupUncommittedUploads(ctx context.Context, repo ExpenseReceiptDraftRepository, store ExpenseReceiptObjectStore, objects []ExpenseReceiptObject) {
 	for _, object := range objects {
 		// Bound each object separately so a stalled delete cannot starve the second photo.
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-		err := store.DeleteObject(cleanup, object)
-		if err != nil && cleanup.Err() == nil {
-			err = store.DeleteObject(cleanup, object)
+		err := DeleteOrphanReceipt(cleanup, store, object)
+		if err != nil && !errors.Is(err, ErrReceiptGenerationUnavailable) && cleanup.Err() == nil {
+			err = DeleteOrphanReceipt(cleanup, store, object)
+		}
+		if err == nil {
+			err = repo.ReleaseReceiptUpload(cleanup, object)
 		}
 		cancel()
 		if err != nil {
 			slog.Warn("receipt draft upload cleanup failed", "bytes", object.ByteSize)
 		}
-	}
-}
-
-func deleteExpenseReceiptObjects(ctx context.Context, store ExpenseReceiptObjectStore, objects []ExpenseReceiptObject) {
-	for _, object := range objects {
-		_ = store.DeleteObject(ctx, object)
 	}
 }
 

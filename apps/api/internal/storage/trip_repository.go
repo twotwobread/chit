@@ -4362,7 +4362,24 @@ func (s *Store) CreateExpenseReceiptDraft(ctx context.Context, record trip.Creat
 	if err != nil {
 		return trip.CreateExpenseReceiptDraftResult{}, err
 	}
-	row, err := s.queries.InsertExpenseReceiptDraft(ctx, db.InsertExpenseReceiptDraftParams{
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return trip.CreateExpenseReceiptDraftResult{}, err
+	}
+	defer tx.Rollback(ctx)
+	q := s.queries.WithTx(tx)
+	if record.StagedUploads {
+		for _, object := range record.Objects {
+			n, err := q.ReleaseReceiptUpload(ctx, receiptReleaseParams(object))
+			if err != nil {
+				return trip.CreateExpenseReceiptDraftResult{}, err
+			}
+			if n != 1 {
+				return trip.CreateExpenseReceiptDraftResult{}, trip.ErrStorageUnavailable
+			}
+		}
+	}
+	row, err := q.InsertExpenseReceiptDraft(ctx, db.InsertExpenseReceiptDraftParams{
 		TripID:          mustUUID(record.TripID),
 		CreatedByUserID: mustUUID(record.CreatedByUserID),
 		CaptureMode:     string(record.CaptureMode),
@@ -4377,6 +4394,9 @@ func (s *Store) CreateExpenseReceiptDraft(ctx context.Context, record trip.Creat
 		ExpiresAt:       timestamptzValue(record.ExpiresAt),
 	})
 	if err != nil {
+		return trip.CreateExpenseReceiptDraftResult{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return trip.CreateExpenseReceiptDraftResult{}, err
 	}
 	return trip.CreateExpenseReceiptDraftResult{Draft: trip.ExpenseReceiptDraft{
