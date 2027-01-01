@@ -1,5 +1,5 @@
 ---
-name: i-um-local-env
+name: chit-local-env
 description: Chit 로컬 환경변수 설정을 값 노출 없이 준비하고 점검한다. 로컬 API 연동 키 누락, 환경 설정 계획, 안전한 설정 반영 요청에 사용한다. 승인된 chit_local_env 도구를 사용하며 보호 파일 원문 접근 권한을 부여하지 않는다.
 ---
 

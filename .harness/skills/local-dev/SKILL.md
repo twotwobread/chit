@@ -1,5 +1,5 @@
 ---
-name: i-um-local-dev
+name: chit-local-dev
 description: Chit 로컬 API를 설정값 노출 없이 start/status/stop한다. 로컬 서버 실행·상태·종료 요청에 사용하며 등록된 chit_local_dev와 사용자 UI 승인만 이용한다.
 ---
 

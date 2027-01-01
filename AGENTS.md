@@ -54,8 +54,8 @@ This repository uses `.harness` as the source of truth for agent workflows, cont
 - Before edits, select one isolated worktree per developer and PR via `.harness/rules/core/worktree.md`. Reuse it through fixes and verification.
 - Feature/bugfix/debug: follow `.harness/workflows/feature-start.yml` with its contracts and policy-selected providers. For spec/plan-only requests, stop after the requested artifact and required reviews.
 - Docs/rules cleanup: follow `.harness/workflows/docs-cleanup.yml` and `.harness/rules/phase/docs-cleanup.rules.md`.
-- PR lifecycle: use the current agent's `i-um-pr-lifecycle` adapter, generated from `.harness/skills/pr-lifecycle/SKILL.md`.
-- Staging/internal deploy: use the current agent's `i-um-staging-deploy` adapter, generated from `.harness/skills/staging-deploy/SKILL.md`.
+- PR lifecycle: follow `.harness/workflows/pr-lifecycle.yml` and `.harness/rules/phase/pr-lifecycle.rules.md`.
+- Staging/internal deploy: use the current agent's `chit-staging-deploy` adapter, generated from `.harness/skills/staging-deploy/SKILL.md`.
 
 ## Run policy summary
 

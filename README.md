@@ -169,7 +169,7 @@ Chit 전용 환경 설정 도구는 누락된 Places·Routes·OpenAI 키와 로�
 
 #### Pi 에이전트에서 사용
 
-검토된 `.pi/extensions/chit-local-env.ts`를 프로젝트 확장으로 로드합니다. **Pi TUI**의 기존 세션은 작업이 끝난 뒤 `/reload`합니다. **Paseo/RPC 채팅에서는 TUI 내장 `/reload`가 일반 프롬프트로 전달될 수 있으므로**, 같은 worktree에서 새 Pi 에이전트 프로세스를 시작하거나 호스트가 제공하는 세션 재시작 기능을 사용합니다. 새 worktree나 daemon 재시작은 필요하지 않습니다. 로드 후 `로컬 환경 설정을 확인해줘` 또는 `/skill:i-um-local-env`로 요청하세요. 도구가 보이지 않는다고 에이전트가 CLI로 대신 접근해서는 안 됩니다.
+검토된 `.pi/extensions/chit-local-env.ts`를 프로젝트 확장으로 로드합니다. **Pi TUI**의 기존 세션은 작업이 끝난 뒤 `/reload`합니다. **Paseo/RPC 채팅에서는 TUI 내장 `/reload`가 일반 프롬프트로 전달될 수 있으므로**, 같은 worktree에서 새 Pi 에이전트 프로세스를 시작하거나 호스트가 제공하는 세션 재시작 기능을 사용합니다. 새 worktree나 daemon 재시작은 필요하지 않습니다. 로드 후 `로컬 환경 설정을 확인해줘` 또는 `/skill:chit-local-env`로 요청하세요. 도구가 보이지 않는다고 에이전트가 CLI로 대신 접근해서는 안 됩니다.
 
 - 에이전트는 공개 `.env.example`과 코드로 변수 의미를 이해하고, `chit_local_env`에 `action: check | plan | apply`만 지정합니다.
 - 모든 호출은 파일을 읽기 전에 **대상과 읽기 범위에 대한 UI 승인**을 받습니다. `check` 승인은 GCP 인증/출처 메타데이터 조회도 포함하며 payload는 조회하지 않습니다.
@@ -213,7 +213,7 @@ node scripts/local-env.mjs apply
 - `check` 성공은 payload 읽기 권한·키 유효성·Google/OpenAI 기능 성공을 의미하지 않습니다. 오류 원문은 의도적으로 숨깁니다. 파일 교체 후 디렉터리 동기화 실패는 별도 경고로 표시합니다.
 - 자동 검증은 `node --test scripts/local-env*.test.mjs`의 가짜 공급자/승인 UI/임시 파일 기반입니다. 실제 root 적용·GCP payload 권한·Pi/Paseo 승인 UI·사용자 터미널 흐름·기능 smoke는 별도 수동 검증 대상입니다.
 
-에이전트 지침은 `.harness/skills/local-env/SKILL.md`에서 관리합니다. Pi에서는 어댑터 반영 및 reload 후 `/skill:i-um-local-env`로 안내받을 수 있습니다. 스킬은 접근 권한을 부여하지 않습니다. 이 도구는 우선 Chit 전용이며, 검증된 공통 처리와 프로젝트 매핑의 향후 분리는 [설계 기록](docs/features/secure-local-env.md)에 정리합니다.
+에이전트 지침은 `.harness/skills/local-env/SKILL.md`에서 관리합니다. Pi에서는 어댑터 반영 및 reload 후 `/skill:chit-local-env`로 안내받을 수 있습니다. 스킬은 접근 권한을 부여하지 않습니다. 이 도구는 우선 Chit 전용이며, 검증된 공통 처리와 프로젝트 매핑의 향후 분리는 [설계 기록](docs/features/secure-local-env.md)에 정리합니다.
 
 ### 설정을 함께 로드하는 local:dev
 
