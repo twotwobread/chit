@@ -1868,8 +1868,18 @@ JOIN trip_participants tp ON tp.trip_id = t.id
 LEFT JOIN events e ON e.trip_id = t.id
 LEFT JOIN meetings m ON m.id = e.meeting_id
 WHERE tp.user_id = $1::uuid
+  AND ($2::uuid IS NULL OR (
+    m.id = $2::uuid AND EXISTS (
+      SELECT 1 FROM meeting_members mm WHERE mm.meeting_id = m.id AND mm.user_id = tp.user_id
+    )
+  ))
 ORDER BY tp.joined_at DESC, t.created_at DESC, t.id DESC
 `
+
+type ListTripsByParticipantUserParams struct {
+	UserID    pgtype.UUID
+	MeetingID pgtype.UUID
+}
 
 type ListTripsByParticipantUserRow struct {
 	ID                string
@@ -1889,8 +1899,8 @@ type ListTripsByParticipantUserRow struct {
 	MeetingVisibility string
 }
 
-func (q *Queries) ListTripsByParticipantUser(ctx context.Context, dollar_1 pgtype.UUID) ([]ListTripsByParticipantUserRow, error) {
-	rows, err := q.db.Query(ctx, listTripsByParticipantUser, dollar_1)
+func (q *Queries) ListTripsByParticipantUser(ctx context.Context, arg ListTripsByParticipantUserParams) ([]ListTripsByParticipantUserRow, error) {
+	rows, err := q.db.Query(ctx, listTripsByParticipantUser, arg.UserID, arg.MeetingID)
 	if err != nil {
 		return nil, err
 	}

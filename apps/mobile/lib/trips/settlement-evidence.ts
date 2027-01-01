@@ -1,3 +1,4 @@
+import { expensePayerName } from './expense-payments';
 import type { DayExpenseListItem } from '@i-um/api-contract';
 
 import { formatMoney } from './quick-expense';
@@ -8,7 +9,8 @@ export function buildExpenseEvidence(expense: DayExpenseListItem) {
     title: expense.displayTitle.trim() || expense.place?.name.trim() || '지출',
     amountLabel: formatMoney(expense.amountMinor, expense.currency),
     payerId: expense.payer.participantId,
-    payerName: expense.payer.displayName.trim() || '참여자',
+    payerName: expensePayerName(expense),
+    ...(expense.payments && { paymentIds: expense.payments.map((p) => p.participantId) }),
     shareRows: [...expense.splits]
       .sort((a, b) => a.splitOrder - b.splitOrder)
       .map((split) => ({
@@ -26,6 +28,7 @@ export function selectSettlementEvidence(rows: SettlementEvidence[], participant
   const ids = new Set(participantIds.filter((id): id is string => id !== null));
   return rows.filter(
     (row) =>
+      row.paymentIds?.some((id) => ids.has(id)) ||
       (row.payerId !== null && ids.has(row.payerId)) ||
       row.shareRows.some(
         (split) => split.participantId !== null && ids.has(split.participantId) && split.amountMinor > 0,
@@ -39,6 +42,7 @@ export function excludedExpenseKind(expense: DayExpenseListItem) {
 }
 
 export function isPersonalExpense(expense: DayExpenseListItem) {
+  if (expense.payments && new Set(expense.payments.map((p) => p.participantId)).size > 1) return false;
   const id = expense.payer.participantId;
   return id !== null && expense.splits.length > 0 && expense.splits.every((s) => s.participant.participantId === id);
 }

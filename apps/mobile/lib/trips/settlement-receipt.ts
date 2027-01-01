@@ -1,3 +1,4 @@
+import { expensePayerName } from './expense-payments';
 import type {
   DayExpenseListItem,
   GetTripSettlementResponse,
@@ -167,7 +168,7 @@ function buildCurrencySection(
               title: expenseTitle(expense),
               dateLabel: shortDate(expense.expenseDate),
               amountLabel: formatMoney(expense.amountMinor, expense.currency),
-              payerName: displayName(expense.payer.displayName),
+              payerName: expensePayerName(expense),
               kindLabel: excludedExpenseKind(expense),
               settledAmountLabel: formatMoney(0, expense.currency),
             })),
@@ -200,10 +201,6 @@ function compareExpenses(left: DayExpenseListItem, right: DayExpenseListItem): n
 
 function expenseTitle(expense: DayExpenseListItem): string {
   return expense.displayTitle.trim() || expense.place?.name.trim() || '지출';
-}
-
-function displayName(value: string): string {
-  return value.trim() || '참여자';
 }
 
 function shortDate(value: string): string {

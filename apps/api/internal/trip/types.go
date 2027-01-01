@@ -104,6 +104,7 @@ type CreateManualTripPlaceInput struct {
 }
 
 type CreateQuickExpenseInput struct {
+	Payments            []ExpensePaymentPart `json:"payments,omitempty"`
 	PaymentMethod       *string
 	WalletSource        *string
 	RequestID           *string
@@ -125,6 +126,7 @@ type CreateQuickExpenseInput struct {
 }
 
 type CreateTripExpenseInput struct {
+	Payments            []ExpensePaymentPart `json:"payments,omitempty"`
 	PaymentMethod       *string
 	WalletSource        *string
 	RequestID           *string
@@ -165,6 +167,7 @@ type CreateEventExpenseInput struct {
 type UpdateEventExpenseInput = CreateEventExpenseInput
 
 type UpdateExpenseInput struct {
+	Payments            []ExpensePaymentPart `json:"payments,omitempty"`
 	PaymentMethod       *string
 	AmountMinor         int64
 	Currency            *string
@@ -180,6 +183,14 @@ type UpdateExpenseInput struct {
 	TripPlaceID         *string
 	IncludeInSettlement *bool
 	Calculation         *string
+}
+
+type ExpensePaymentPart struct {
+	DisplayName   *string `json:"displayName,omitempty"`
+	ParticipantID string
+	PaymentMethod string
+	AmountMinor   int64
+	WalletSource  *string
 }
 
 type ManualExpenseSplitInput struct {
@@ -346,6 +357,7 @@ type CreateManualTripPlaceRecord struct {
 }
 
 type CreateQuickExpenseRecord struct {
+	Payments            []ExpensePaymentPart `json:"payments,omitempty"`
 	PaymentMethod       *string
 	WalletSource        *string
 	RequestID           *string
@@ -370,6 +382,7 @@ type CreateQuickExpenseRecord struct {
 }
 
 type CreateTripExpenseRecord struct {
+	Payments            []ExpensePaymentPart `json:"payments,omitempty"`
 	PaymentMethod       *string
 	WalletSource        *string
 	RequestID           *string
@@ -413,6 +426,7 @@ type EventExpenseRecord struct {
 }
 
 type UpdateExpenseRecord struct {
+	Payments            []ExpensePaymentPart `json:"payments,omitempty"`
 	PaymentMethod       *string
 	TripID              string
 	TripDayID           string
@@ -928,6 +942,7 @@ type ExpenseSplit struct {
 }
 
 type Expense struct {
+	Payments            []ExpensePaymentPart `json:"payments,omitempty"`
 	CanEditCalculation  *bool
 	PaymentMethod       *string
 	WalletSource        *string
@@ -994,6 +1009,7 @@ type DayExpenseSplitListItem struct {
 }
 
 type DayExpenseListItem struct {
+	Payments            []ExpensePaymentPart `json:"payments,omitempty"`
 	PaymentMethod       *string
 	WalletSource        *string
 	ID                  string
@@ -1117,7 +1133,15 @@ type SettlementParticipantInput struct {
 	JoinedAt      time.Time
 }
 
+type SettlementPaymentInput struct {
+	ParticipantID   *string
+	DisplayName     string
+	ParticipantLive bool
+	AmountMinor     int64
+}
+
 type SettlementExpenseInput struct {
+	Payments              []SettlementPaymentInput
 	ExpenseID             string
 	Currency              string
 	AmountMinor           int64
@@ -1168,7 +1192,7 @@ type Repository interface {
 	ListTripParticipantPreviewNames(ctx context.Context, tripID string) ([]string, error)
 	GetCurrentTripParticipantID(ctx context.Context, tripID string, userID string) (string, bool, error)
 	ListTripParticipants(ctx context.Context, tripID string) ([]ParticipantListItem, error)
-	ListTripsByParticipantUser(ctx context.Context, userID string) ([]ListItem, error)
+	ListTripsByParticipantUser(ctx context.Context, userID, meetingID string) ([]ListItem, error)
 	ListActiveTripDaysByTrip(ctx context.Context, tripID string) ([]TripDay, error)
 	GetActiveTripDayByTripAndID(ctx context.Context, tripID string, tripDayID string) (TripDay, bool, error)
 	GetTripPlaceSummaryByTripAndPlace(ctx context.Context, tripID string, tripPlaceID string) (TripPlaceSummary, bool, error)

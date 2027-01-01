@@ -8858,7 +8858,7 @@ func (b *fakeAuthBackend) hasDayLodgingPlace(tripID string, placeID string) bool
 	return false
 }
 
-func (b *fakeAuthBackend) ListTripsByParticipantUser(_ context.Context, userID string) ([]tripdomain.ListItem, error) {
+func (b *fakeAuthBackend) ListTripsByParticipantUser(_ context.Context, userID, meetingID string) ([]tripdomain.ListItem, error) {
 	b.listTripsUserID = userID
 	if b.listedTrips != nil {
 		return b.listedTrips, nil

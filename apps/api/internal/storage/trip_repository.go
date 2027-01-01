@@ -1017,8 +1017,8 @@ func tripParticipantListItemsFromRows(rows []db.ListTripParticipantsByTripIDRow)
 	return participants
 }
 
-func (s *Store) ListTripsByParticipantUser(ctx context.Context, userID string) ([]trip.ListItem, error) {
-	rows, err := s.queries.ListTripsByParticipantUser(ctx, mustUUID(userID))
+func (s *Store) ListTripsByParticipantUser(ctx context.Context, userID, meetingID string) ([]trip.ListItem, error) {
+	rows, err := s.queries.ListTripsByParticipantUser(ctx, db.ListTripsByParticipantUserParams{UserID: mustUUID(userID), MeetingID: optionalUUID(meetingID)})
 	if err != nil {
 		return nil, err
 	}
@@ -1395,10 +1395,15 @@ func (s *Store) ListDayExpensesByTripDay(ctx context.Context, tripID string, tri
 		return nil, err
 	}
 	appendDayExpenseSplits(expenses, expenseIndexByID, splitRows)
+	parts, err := paymentPartsByExpense(ctx, s.queries, expenseIDs)
+	if err != nil {
+		return nil, err
+	}
 	calculations, err := ownedExpenseCalculations(ctx, s.queries, trip.ExpenseActor(ctx), expenseIDs)
 	if err != nil {
 		return nil, err
 	}
+	applyDayPaymentParts(expenses, parts)
 	applyDayExpenseCalculations(expenses, calculations)
 	return expenses, nil
 }
@@ -1490,12 +1495,18 @@ func (s *Store) ListTripExpenses(ctx context.Context, tripID string, searchQuery
 		}
 		result.Days[location.dayIndex].Expenses[location.expenseIndex].Splits = append(result.Days[location.dayIndex].Expenses[location.expenseIndex].Splits, split)
 	}
+	parts, err := paymentPartsByExpense(ctx, s.queries, expenseIDs)
+	if err != nil {
+		return trip.ListTripExpensesResult{}, err
+	}
 	calculations, err := ownedExpenseCalculations(ctx, s.queries, trip.ExpenseActor(ctx), expenseIDs)
 	if err != nil {
 		return trip.ListTripExpensesResult{}, err
 	}
+	applyDayPaymentParts(result.TripExpenses, parts)
 	applyDayExpenseCalculations(result.TripExpenses, calculations)
 	for i := range result.Days {
+		applyDayPaymentParts(result.Days[i].Expenses, parts)
 		applyDayExpenseCalculations(result.Days[i].Expenses, calculations)
 	}
 	return result, nil
@@ -1539,7 +1550,14 @@ func (s *Store) GetTripSettlementInput(ctx context.Context, tripID string) (trip
 	for _, row := range settlementRows {
 		expenseIndex, ok := expenseIndexByID[row.ExpenseID]
 		if !ok {
+			var payments []trip.SettlementPaymentInput
+			if row.PaymentParts != "" {
+				if err := json.Unmarshal([]byte(row.PaymentParts), &payments); err != nil {
+					return trip.SettlementInput{}, err
+				}
+			}
 			expenses = append(expenses, trip.SettlementExpenseInput{
+				Payments:             payments,
 				ExpenseID:            row.ExpenseID,
 				Currency:             row.Currency,
 				AmountMinor:          row.ExpenseAmountMinor,
@@ -1775,7 +1793,14 @@ func (s *Store) GetTripSettlementInputs(ctx context.Context, tripIDs []string) (
 		expenseKey := row.TripID + ":" + row.ExpenseID
 		expenseIndex, ok := expenseIndexByKey[expenseKey]
 		if !ok {
+			var payments []trip.SettlementPaymentInput
+			if row.PaymentParts != "" {
+				if err := json.Unmarshal([]byte(row.PaymentParts), &payments); err != nil {
+					return nil, err
+				}
+			}
 			input.Expenses = append(input.Expenses, trip.SettlementExpenseInput{
+				Payments:             payments,
 				ExpenseID:            row.ExpenseID,
 				Currency:             row.Currency,
 				AmountMinor:          row.ExpenseAmountMinor,
@@ -1826,6 +1851,11 @@ func (s *Store) GetExpenseByTripDayAndID(ctx context.Context, tripID string, tri
 	expense.Splits = splits
 	mayEdit := expenseRow.WalletOwner != "" && expenseRow.WalletOwner == trip.ExpenseActor(ctx)
 	expense.CanEditCalculation = &mayEdit
+	parts, err := paymentPartsByExpense(ctx, s.queries, []pgtype.UUID{mustUUID(expenseID)})
+	if err != nil {
+		return trip.Expense{}, false, err
+	}
+	expense.Payments = parts[expenseID]
 	if expense.Calculation, err = ownedExpenseCalculation(ctx, s.queries, trip.ExpenseActor(ctx), expenseID); err != nil {
 		return trip.Expense{}, false, err
 	}
@@ -1852,6 +1882,11 @@ func (s *Store) GetTripExpenseByID(ctx context.Context, tripID string, expenseID
 	expense.Splits = splits
 	mayEdit := expenseRow.WalletOwner != "" && expenseRow.WalletOwner == trip.ExpenseActor(ctx)
 	expense.CanEditCalculation = &mayEdit
+	parts, err := paymentPartsByExpense(ctx, s.queries, []pgtype.UUID{mustUUID(expenseID)})
+	if err != nil {
+		return trip.Expense{}, false, err
+	}
+	expense.Payments = parts[expenseID]
 	if expense.Calculation, err = ownedExpenseCalculation(ctx, s.queries, trip.ExpenseActor(ctx), expenseID); err != nil {
 		return trip.Expense{}, false, err
 	}
@@ -1959,6 +1994,7 @@ func (s *Store) UpdateExpense(ctx context.Context, record trip.UpdateExpenseReco
 	}
 
 	updatedRow, err := qtx.UpdateExpense(ctx, db.UpdateExpenseParams{
+		MixedPayment:        len(record.Payments) > 0,
 		AnchorType:          anchorType,
 		ScheduleItemID:      scheduleItemID,
 		TripPlaceID:         tripPlaceID,
@@ -2015,6 +2051,10 @@ func (s *Store) UpdateExpense(ctx context.Context, record trip.UpdateExpenseReco
 		})
 	}
 
+	payments, err := updatePaymentParts(ctx, qtx, record, beforeRow.WalletOwner, beforeRow.WalletSource, beforeRow.ExpenseKind)
+	if err != nil {
+		return trip.Expense{}, err
+	}
 	calculation, err := applyExpenseCalculationUpdate(ctx, qtx, record.ExpenseID, beforeRow.WalletOwner, beforeArithmetic, expenseArithmeticFromSplitRecords(updatedRow.AmountMinor, updatedRow.Currency, splitRecords), record.Calculation)
 	if err != nil {
 		return trip.Expense{}, err
@@ -2027,6 +2067,7 @@ func (s *Store) UpdateExpense(ctx context.Context, record trip.UpdateExpenseReco
 	expense := expenseFromUpdateRow(updatedRow)
 	expense.Splits = splits
 	expense.Calculation = calculation
+	expense.Payments = payments
 	return expense, nil
 }
 
@@ -2110,6 +2151,7 @@ func (s *Store) UpdateTripExpense(ctx context.Context, record trip.UpdateExpense
 	}
 
 	updatedRow, err := qtx.UpdateTripExpense(ctx, db.UpdateTripExpenseParams{
+		MixedPayment:        len(record.Payments) > 0,
 		Title:               nullableText(record.Title),
 		TripPlaceID:         tripPlaceID,
 		PlaceName:           placeName,
@@ -2163,6 +2205,10 @@ func (s *Store) UpdateTripExpense(ctx context.Context, record trip.UpdateExpense
 		})
 	}
 
+	payments, err := updatePaymentParts(ctx, qtx, record, beforeRow.WalletOwner, beforeRow.WalletSource, beforeRow.ExpenseKind)
+	if err != nil {
+		return trip.Expense{}, err
+	}
 	calculation, err := applyExpenseCalculationUpdate(ctx, qtx, record.ExpenseID, beforeRow.WalletOwner, beforeArithmetic, expenseArithmeticFromSplitRecords(updatedRow.AmountMinor, updatedRow.Currency, splitRecords), record.Calculation)
 	if err != nil {
 		return trip.Expense{}, err
@@ -2175,6 +2221,7 @@ func (s *Store) UpdateTripExpense(ctx context.Context, record trip.UpdateExpense
 	expense := expenseFromUpdateTripRow(updatedRow)
 	expense.Splits = splits
 	expense.Calculation = calculation
+	expense.Payments = payments
 	return expense, nil
 }
 
@@ -2450,13 +2497,14 @@ func (s *Store) CreateQuickExpense(ctx context.Context, record trip.CreateQuickE
 
 	notificationParticipants := notificationParticipantsFromTripParticipants(allParticipants)
 	if err := createExpenseCreatedNotifications(ctx, tx, qtx, expenseCreatedNotificationInput{
-		TripID:           expenseRow.TripID,
-		ExpenseID:        expenseRow.ID,
-		CreatorUserID:    record.CreatedBy,
-		ActorDisplayName: notificationActorDisplayName(record.CreatedBy, notificationParticipants),
-		ExpenseTitle:     expenseDisplayTitle(expenseRow.Title, expenseRow.PlaceName),
-		AmountMinor:      expenseRow.AmountMinor,
-		Currency:         expenseRow.Currency,
+		PaymentParticipants: paymentNotificationParticipants(record.Payments, notificationParticipants),
+		TripID:              expenseRow.TripID,
+		ExpenseID:           expenseRow.ID,
+		CreatorUserID:       record.CreatedBy,
+		ActorDisplayName:    notificationActorDisplayName(record.CreatedBy, notificationParticipants),
+		ExpenseTitle:        expenseDisplayTitle(expenseRow.Title, expenseRow.PlaceName),
+		AmountMinor:         expenseRow.AmountMinor,
+		Currency:            expenseRow.Currency,
 		Payer: notification.ExpenseCreatedParticipant{
 			ParticipantID: payerRow.ID,
 			UserID:        payerRow.UserID,
@@ -2491,6 +2539,9 @@ func (s *Store) CreateQuickExpense(ctx context.Context, record trip.CreateQuickE
 		IncludeInSettlement: expenseRow.IncludeInSettlement,
 		Receipt:             receipt,
 		CreatedAt:           expenseRow.CreatedAt.Time,
+	}
+	if expense.Payments, err = savePaymentParts(ctx, qtx, expenseRow.ID, record.Payments); err != nil {
+		return trip.CreateQuickExpenseResult{}, err
 	}
 	if expense.Calculation, err = insertExpenseCalculation(ctx, qtx, expenseRow.ID, record.CreatedBy, record.Calculation); err != nil {
 		return trip.CreateQuickExpenseResult{}, err
@@ -2684,13 +2735,14 @@ func (s *Store) CreateTripExpense(ctx context.Context, record trip.CreateTripExp
 
 	notificationParticipants := notificationParticipantsFromTripParticipants(allParticipants)
 	if err := createExpenseCreatedNotifications(ctx, tx, qtx, expenseCreatedNotificationInput{
-		TripID:           expenseRow.TripID,
-		ExpenseID:        expenseRow.ID,
-		CreatorUserID:    record.CreatedBy,
-		ActorDisplayName: notificationActorDisplayName(record.CreatedBy, notificationParticipants),
-		ExpenseTitle:     expenseDisplayTitle(expenseRow.Title, expenseRow.PlaceName),
-		AmountMinor:      expenseRow.AmountMinor,
-		Currency:         expenseRow.Currency,
+		PaymentParticipants: paymentNotificationParticipants(record.Payments, notificationParticipants),
+		TripID:              expenseRow.TripID,
+		ExpenseID:           expenseRow.ID,
+		CreatorUserID:       record.CreatedBy,
+		ActorDisplayName:    notificationActorDisplayName(record.CreatedBy, notificationParticipants),
+		ExpenseTitle:        expenseDisplayTitle(expenseRow.Title, expenseRow.PlaceName),
+		AmountMinor:         expenseRow.AmountMinor,
+		Currency:            expenseRow.Currency,
 		Payer: notification.ExpenseCreatedParticipant{
 			ParticipantID: payerRow.ID,
 			UserID:        payerRow.UserID,
@@ -2703,6 +2755,9 @@ func (s *Store) CreateTripExpense(ctx context.Context, record trip.CreateTripExp
 
 	expense := expenseFromInsertRow(expenseRow, splits, placeSource)
 	expense.Receipt = receipt
+	if expense.Payments, err = savePaymentParts(ctx, qtx, expenseRow.ID, record.Payments); err != nil {
+		return trip.CreateTripExpenseResult{}, err
+	}
 	if expense.Calculation, err = insertExpenseCalculation(ctx, qtx, expenseRow.ID, record.CreatedBy, record.Calculation); err != nil {
 		return trip.CreateTripExpenseResult{}, err
 	}

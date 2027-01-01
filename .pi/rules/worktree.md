@@ -10,36 +10,29 @@ edit the source file, then run:
 pnpm harness:sync
 -->
 
-# Worktree Rule
+# Worktree ownership
 
-Use when creating or selecting a worktree for feature/doc/issue PR work. Feature spec/plan drafting counts as feature work; triaged bugfix/small implementation PRs use the same worktree policy.
+Keep the main checkout on develop for management. Give each independent developer task one branch, one linked worktree and one PR. Keep the spec and implementation together. Reuse that workspace for fixes. One writer per path. A separate verifier checks the pinned commit without modifying the developer's files. Isolate test ports, databases and build outputs when running in parallel.
 
-## Rules
+## Start
 
-- Use `.pi/bin/worktree-create`; do not call `git worktree add` directly.
-- One worktree per PR/MR.
-- A feature PR contains its `docs/features/*` spec/plan and implementation on the same branch.
-- Do not create a separate docs/spec branch for a feature spec unless the user explicitly requests a docs-only PR.
-- Worktrees must live under repository root `.worktrees/`.
-- Do not create sibling-directory worktrees.
-- Do not remove worktrees with uncommitted changes, open PR/MR, or unknown PR/MR state.
-- Keep the repository root on `develop`; use it for sync/management only.
-- Feature/doc branches belong in `.worktrees/*`; resolve rebase/conflicts inside the feature worktree.
+From the main checkout, fetch origin and compare Git worktrees, active Paseo workspaces (including background), agents and open PRs. Never move unrelated edits. Resume a matching task before creating anything. For new Paseo work use the original Chit checkout, with no per-task clone:
 
-## Standard commands
-
-Feature or issue work, including spec/plan first:
-
-```bash
-.pi/bin/worktree-create F042 short-name
+```sh
+git fetch origin develop
+git worktree list
+paseo workspace ls --background --json
+paseo workspace create --path "$PWD" --isolation worktree --mode branch-off \
+  --base origin/develop --new-branch feature/F-042-example \
+  --worktree-slug f042-example --title "Chit #42" --background --json
 ```
 
-Docs/process work only, not feature specs:
+Substitute the task's branch, slug and title. Record workspaceId, returned cwd, owner, branch, base SHA and PR in the handoff. Assign the developer that exact cwd. Verify Git status, branch, common Git directory against the main checkout and run `pnpm harness:check-worktree-isolation` there. Never copy secrets. Paseo paths do not inherit the legacy helper's environment link.
 
-```bash
-.pi/bin/worktree-create docs short-name \
-  --branch docs/short-name \
-  --path docs-short-name
-```
+Outside Paseo or when the local environment link is required, use `.pi/bin/worktree-create F042 example` under the main checkout (.worktrees/). For docs use `.pi/bin/worktree-create docs example --branch docs/example --path docs-example`. Never invoke git worktree add directly.
 
-After creation, continue all edits and verification inside that worktree.
+## Finish and recover
+
+After merge and post-merge CI, and on recovery, reconcile recorded IDs with Git and Paseo. Confirm merged PR and inclusion in origin/develop, no open PR on that branch, no active owner, and exact path, branch and HEAD. Preserve handoffs and evidence outside the worktree. Check tracked, untracked and ignored files. Defer on unknown state, edits, unpreserved local data or pending verification. Never archive the root or another task.
+
+From the main checkout run `paseo workspace archive <workspaceId> --json` for the finished workspace. Recheck both lists. If the linked checkout remains, recheck ownership and cleanliness and run `git worktree remove <exact-path>` without force. For Git-only workspaces use that same removal after checks. Record the outcome or reason for deferral and retry on recovery. Issue status alone does not prove a workspace is safe to remove.

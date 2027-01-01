@@ -72,6 +72,7 @@ export type { ExpenseCategory } from './models/ExpenseCategory';
 export type { ExpenseDisplaySource } from './models/ExpenseDisplaySource';
 export type { ExpenseKind } from './models/ExpenseKind';
 export type { ExpenseParticipantDisplay } from './models/ExpenseParticipantDisplay';
+export type { ExpensePaymentPart } from './models/ExpensePaymentPart';
 export type { ExpensePlaceDisplay } from './models/ExpensePlaceDisplay';
 export type { ExpenseReceiptConfidence } from './models/ExpenseReceiptConfidence';
 export type { ExpenseReceiptDraft } from './models/ExpenseReceiptDraft';

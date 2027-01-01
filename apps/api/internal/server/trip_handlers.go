@@ -34,7 +34,7 @@ func (s apiServer) ListTrips(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, listTripsResponseToOpenAPI(trips))
 }
 
-func (s apiServer) GetMySettlementSummary(w http.ResponseWriter, r *http.Request) {
+func (s apiServer) GetMySettlementSummary(w http.ResponseWriter, r *http.Request, params openapi.GetMySettlementSummaryParams) {
 	if s.auth == nil || s.trips == nil {
 		writeError(w, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "settlement summary is not configured", nil)
 		return
@@ -45,7 +45,11 @@ func (s apiServer) GetMySettlementSummary(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	result, err := s.trips.GetMySettlementSummary(r.Context(), authContext.UserID)
+	var meetingID string
+	if params.MeetingId != nil {
+		meetingID = params.MeetingId.String()
+	}
+	result, err := s.trips.GetMySettlementSummary(r.Context(), authContext.UserID, meetingID)
 	if err != nil {
 		writeMySettlementSummaryError(w, err)
 		return
@@ -508,6 +512,7 @@ func (s apiServer) CreateTripExpense(w http.ResponseWriter, r *http.Request, tri
 		AmountMinor:         body.AmountMinor,
 		Currency:            optionalCurrencyFromOpenAPI(body.Currency),
 		ExpenseCategory:     optionalExpenseCategoryFromOpenAPI(body.ExpenseCategory),
+		Payments:            expensePaymentsFromOpenAPI(body.Payments),
 		PaymentMethod:       (*string)(body.PaymentMethod),
 		WalletSource:        (*string)(body.WalletSource),
 		RequestID:           body.RequestId,
@@ -672,6 +677,7 @@ func (s apiServer) UpdateTripExpense(w http.ResponseWriter, r *http.Request, tri
 		AmountMinor:         body.AmountMinor,
 		Currency:            optionalCurrencyFromOpenAPI(body.Currency),
 		ExpenseCategory:     optionalExpenseCategoryFromOpenAPI(body.ExpenseCategory),
+		Payments:            expensePaymentsFromOpenAPI(body.Payments),
 		PaymentMethod:       (*string)(body.PaymentMethod),
 		ExpenseKind:         optionalExpenseKindPtrFromOpenAPI(body.ExpenseKind),
 		PayerParticipantID:  body.PayerParticipantId,
@@ -742,6 +748,7 @@ func (s apiServer) UpdateExpense(w http.ResponseWriter, r *http.Request, tripId 
 		AmountMinor:         body.AmountMinor,
 		Currency:            optionalCurrencyFromOpenAPI(body.Currency),
 		ExpenseCategory:     optionalExpenseCategoryFromOpenAPI(body.ExpenseCategory),
+		Payments:            expensePaymentsFromOpenAPI(body.Payments),
 		PaymentMethod:       (*string)(body.PaymentMethod),
 		ExpenseKind:         optionalExpenseKindPtrFromOpenAPI(body.ExpenseKind),
 		PayerParticipantID:  body.PayerParticipantId,
@@ -800,6 +807,7 @@ func (s apiServer) CreateQuickExpense(w http.ResponseWriter, r *http.Request, tr
 		AmountMinor:         body.AmountMinor,
 		Currency:            optionalCurrencyFromOpenAPI(body.Currency),
 		ExpenseCategory:     optionalExpenseCategoryFromOpenAPI(body.ExpenseCategory),
+		Payments:            expensePaymentsFromOpenAPI(body.Payments),
 		PaymentMethod:       (*string)(body.PaymentMethod),
 		WalletSource:        (*string)(body.WalletSource),
 		RequestID:           body.RequestId,

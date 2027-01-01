@@ -1,3 +1,4 @@
+import { ExpensePaymentParts } from '../../../../../../lib/trip-ui/ExpensePaymentParts';
 import { useCallback, useEffect, useRef } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { TripWalletCapture } from '../../../../../../lib/trip-ui/TripWalletCapture';
@@ -55,6 +56,10 @@ function QuickExpenseEntry() {
     completeSavedExpense,
     createReceiptPlaceCandidate,
     errors,
+    paymentRows,
+    changePaymentRows,
+    ownerUserId,
+    allowMixed,
     paymentMethod,
     setPaymentMethod,
     expenseCategory,
@@ -251,6 +256,20 @@ function QuickExpenseEntry() {
             }
             amountInput={amountInput}
             errors={errors}
+            mixedPayments={paymentRows.length > 0}
+            paymentParts={
+              allowMixed ? (
+                <ExpensePaymentParts
+                  rows={paymentRows}
+                  onChange={changePaymentRows}
+                  primary={payerParticipantId}
+                  ownerUserId={ownerUserId}
+                  singleMethod={paymentMethod}
+                  disabled={saving}
+                  participants={state.participants}
+                />
+              ) : null
+            }
             paymentMethod={paymentMethod}
             onPaymentMethodChange={setPaymentMethod}
             expenseCategory={expenseCategory}

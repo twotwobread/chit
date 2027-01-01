@@ -38,6 +38,7 @@ export type FullExpenseDraftScope = {
 };
 
 export type FullExpenseDraft = {
+  paymentRows?: import('./expense-payments').PaymentDraft[];
   calculation?: import('./calculation').Calculation;
   context: FullExpenseContext;
   paymentMethod?: PaymentMethod;

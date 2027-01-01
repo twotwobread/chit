@@ -24,30 +24,6 @@ const skillMappings = [
     ],
   },
   {
-    source: '.harness/skills/feature-start/SKILL.md',
-    targets: [
-      '.pi/skills/i-um-feature-start/SKILL.md',
-      '.claude/skills/i-um-feature-start/SKILL.md',
-      '.agents/skills/i-um-feature-start/SKILL.md',
-    ],
-  },
-  {
-    source: '.harness/skills/feature-spec-plan/SKILL.md',
-    targets: [
-      '.pi/skills/i-um-feature-spec-plan/SKILL.md',
-      '.claude/skills/i-um-feature-spec-plan/SKILL.md',
-      '.agents/skills/i-um-feature-spec-plan/SKILL.md',
-    ],
-  },
-  {
-    source: '.harness/skills/docs-cleanup/SKILL.md',
-    targets: [
-      '.pi/skills/i-um-docs-cleanup/SKILL.md',
-      '.claude/skills/i-um-docs-cleanup/SKILL.md',
-      '.agents/skills/i-um-docs-cleanup/SKILL.md',
-    ],
-  },
-  {
     source: '.harness/skills/pr-lifecycle/SKILL.md',
     targets: [
       '.pi/skills/i-um-pr-lifecycle/SKILL.md',

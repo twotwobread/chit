@@ -35,7 +35,14 @@ async function gitOptional(repoRoot, args) {
   }
 }
 
-export async function checkWorktreeIsolation({ repoRoot = defaultRepoRoot } = {}) {
+async function listPaseoWorkspaces() {
+  const { stdout } = await execFileAsync('paseo', ['workspace', 'ls', '--background', '--json'], {
+    timeout: 30000,
+  });
+  return JSON.parse(stdout);
+}
+
+export async function checkWorktreeIsolation({ repoRoot = defaultRepoRoot, listWorkspaces = listPaseoWorkspaces } = {}) {
   const absoluteRepoRoot = path.resolve(repoRoot);
   let toplevel;
   let gitDir;
@@ -67,10 +74,20 @@ export async function checkWorktreeIsolation({ repoRoot = defaultRepoRoot } = {}
     const mainRepoRoot = path.basename(gitCommonDirReal) === '.git' ? path.dirname(gitCommonDirReal) : null;
     const expectedWorktreesRoot = mainRepoRoot ? path.join(mainRepoRoot, '.worktrees') : null;
     if (!expectedWorktreesRoot || !isInsideDirectory(toplevelReal, expectedWorktreesRoot)) {
+      try {
+        const registered = (await listWorkspaces()).some(
+          (entry) => entry.isolation === 'worktree' && entry.workspaceId && entry.cwd === toplevelReal,
+        );
+        if (registered) {
+          return { ok: true, errors: [], mode: 'paseo-worktree', worktreePath: toplevelReal };
+        }
+      } catch {
+        // An unavailable daemon or malformed response cannot establish ownership.
+      }
       return {
         ok: false,
         errors: [
-          `Linked worktrees for this repository must live under ${expectedWorktreesRoot ?? '<repo>/.worktrees'}.`,
+          `Linked worktrees for this repository must live under ${expectedWorktreesRoot ?? '<repo>/.worktrees'} or be registered as a Paseo worktree.`,
           `Current worktree path: ${toplevelReal}`,
         ],
         mode: 'linked-worktree-outside-policy',
@@ -89,8 +106,8 @@ export async function checkWorktreeIsolation({ repoRoot = defaultRepoRoot } = {}
   const branch = await gitOptional(absoluteRepoRoot, ['branch', '--show-current']);
   const status = await gitOptional(absoluteRepoRoot, ['status', '--porcelain']);
   const errors = [
-    `Feature-start work must run in an isolated .worktrees workspace; current checkout is not an isolated .worktrees workspace: ${toplevelReal}`,
-    'Create or select one with `.pi/bin/worktree-create` before writing run artifacts, specs, plans, or implementation files.',
+    `Feature-start work must run in a linked worktree; current checkout is not an isolated .worktrees workspace or Paseo worktree: ${toplevelReal}`,
+    'Create or select one with `paseo workspace create --isolation worktree` or `.pi/bin/worktree-create` before writing run artifacts, specs, plans, or implementation files.',
   ];
   if (branch) {
     errors.push(`Current branch: ${branch}`);

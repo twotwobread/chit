@@ -611,6 +611,9 @@ type CreateQuickExpenseRequest struct {
 	PayerParticipantId string         `json:"payerParticipantId"`
 	PaymentMethod      *PaymentMethod `json:"paymentMethod,omitempty"`
 
+	// Payments Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
+	Payments *[]ExpensePaymentPart `json:"payments,omitempty"`
+
 	// ReceiptDraftId Optional reviewed receipt draft to promote as the saved expense receipt. Must belong to the same trip and authenticated user.
 	ReceiptDraftId *string `json:"receiptDraftId"`
 
@@ -668,6 +671,9 @@ type CreateTripExpenseRequest struct {
 	ParticipantIds     *[]string      `json:"participantIds,omitempty"`
 	PayerParticipantId string         `json:"payerParticipantId"`
 	PaymentMethod      *PaymentMethod `json:"paymentMethod,omitempty"`
+
+	// Payments Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
+	Payments *[]ExpensePaymentPart `json:"payments,omitempty"`
 
 	// ReceiptDraftId Optional reviewed receipt draft to promote as the saved expense receipt. Must belong to the same trip and authenticated user.
 	ReceiptDraftId *string `json:"receiptDraftId"`
@@ -772,9 +778,12 @@ type DayExpenseListItem struct {
 	IncludeInSettlement bool                      `json:"includeInSettlement"`
 	Payer               ExpenseParticipantDisplay `json:"payer"`
 	PaymentMethod       *PaymentMethod            `json:"paymentMethod,omitempty"`
-	Place               *ExpensePlaceDisplay      `json:"place"`
-	Receipt             ExpenseReceiptSummary     `json:"receipt"`
-	ScheduleItemId      *string                   `json:"scheduleItemId"`
+
+	// Payments Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
+	Payments       *[]ExpensePaymentPart `json:"payments,omitempty"`
+	Place          *ExpensePlaceDisplay  `json:"place"`
+	Receipt        ExpenseReceiptSummary `json:"receipt"`
+	ScheduleItemId *string               `json:"scheduleItemId"`
 
 	// SplitPolicy Persisted split policy for current quick expenses.
 	SplitPolicy  ExpenseSplitPolicy        `json:"splitPolicy"`
@@ -920,8 +929,11 @@ type Expense struct {
 	Memo                *string                   `json:"memo"`
 	Payer               ExpenseParticipantDisplay `json:"payer"`
 	PaymentMethod       *PaymentMethod            `json:"paymentMethod,omitempty"`
-	Place               *ExpensePlaceDisplay      `json:"place"`
-	Receipt             ExpenseReceiptSummary     `json:"receipt"`
+
+	// Payments Ordered personal contributions in the expense currency. The first participant matches the primary payer. A mixed creation requires requestId. The total must equal amountMinor.
+	Payments *[]ExpensePaymentPart `json:"payments,omitempty"`
+	Place    *ExpensePlaceDisplay  `json:"place"`
+	Receipt  ExpenseReceiptSummary `json:"receipt"`
 
 	// ScheduleItemId Source schedule item. Present for schedule-item expenses; may become null if later detached to trip-level.
 	ScheduleItemId *string `json:"scheduleItemId"`
@@ -962,6 +974,17 @@ type ExpenseParticipantDisplay struct {
 
 	// Source Display value source for diagnostics and tests. Do not render this as user-visible copy.
 	Source ExpenseDisplaySource `json:"source"`
+}
+
+// ExpensePaymentPart defines model for ExpensePaymentPart.
+type ExpensePaymentPart struct {
+	AmountMinor int64 `json:"amountMinor"`
+
+	// DisplayName Payer name for saved contributions.
+	DisplayName   *string       `json:"displayName,omitempty"`
+	ParticipantId string        `json:"participantId"`
+	PaymentMethod PaymentMethod `json:"paymentMethod"`
+	WalletSource  *WalletSource `json:"walletSource,omitempty"`
 }
 
 // ExpensePlaceDisplay defines model for ExpensePlaceDisplay.
@@ -2063,6 +2086,9 @@ type UpdateExpenseRequest struct {
 	PayerParticipantId string         `json:"payerParticipantId"`
 	PaymentMethod      *PaymentMethod `json:"paymentMethod,omitempty"`
 
+	// Payments Ordered personal contributions in the expense currency. The first participant matches the primary payer. Omission keeps existing contributions. An empty array restores a single payer and removes the linked part debits. For multiple payments the total must equal amountMinor.
+	Payments *[]ExpensePaymentPart `json:"payments,omitempty"`
+
 	// ScheduleItemId Same-day schedule item to link, or null to use tripPlaceId or clear the schedule link. When present, its place is authoritative.
 	ScheduleItemId *string `json:"scheduleItemId"`
 
@@ -2228,6 +2254,12 @@ type CloseLedgerJSONBody struct {
 type ListNotificationsParams struct {
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetMySettlementSummaryParams defines parameters for GetMySettlementSummary.
+type GetMySettlementSummaryParams struct {
+	// MeetingId Limit results to trips in this meeting where the caller is a meeting member and trip participant.
+	MeetingId *openapi_types.UUID `form:"meetingId,omitempty" json:"meetingId,omitempty"`
 }
 
 // ListMyUpcomingOutingsParams defines parameters for ListMyUpcomingOutings.
@@ -2479,7 +2511,7 @@ type ServerInterface interface {
 	MarkSettlementSent(w http.ResponseWriter, r *http.Request, requestId string)
 	// Return current user's settlement summary
 	// (GET /me/settlement-summary)
-	GetMySettlementSummary(w http.ResponseWriter, r *http.Request)
+	GetMySettlementSummary(w http.ResponseWriter, r *http.Request, params GetMySettlementSummaryParams)
 
 	// (GET /me/upcoming-outings)
 	ListMyUpcomingOutings(w http.ResponseWriter, r *http.Request, params ListMyUpcomingOutingsParams)
@@ -2861,7 +2893,7 @@ func (_ Unimplemented) MarkSettlementSent(w http.ResponseWriter, r *http.Request
 
 // Return current user's settlement summary
 // (GET /me/settlement-summary)
-func (_ Unimplemented) GetMySettlementSummary(w http.ResponseWriter, r *http.Request) {
+func (_ Unimplemented) GetMySettlementSummary(w http.ResponseWriter, r *http.Request, params GetMySettlementSummaryParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4066,14 +4098,27 @@ func (siw *ServerInterfaceWrapper) MarkSettlementSent(w http.ResponseWriter, r *
 // GetMySettlementSummary operation middleware
 func (siw *ServerInterfaceWrapper) GetMySettlementSummary(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+
 	ctx := r.Context()
 
 	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
 
 	r = r.WithContext(ctx)
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMySettlementSummaryParams
+
+	// ------------- Optional query parameter "meetingId" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "meetingId", r.URL.Query(), &params.MeetingId)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "meetingId", Err: err})
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetMySettlementSummary(w, r)
+		siw.Handler.GetMySettlementSummary(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

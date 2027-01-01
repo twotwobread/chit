@@ -49,6 +49,32 @@ func walletPayment(source, method, key *string) (*string, error) {
 	return &cash, nil
 }
 
+func validateExpensePayments(parts []ExpensePaymentPart, total int64, primary string, method *string) error {
+	if parts == nil {
+		return nil
+	}
+	if len(parts) < 2 || len(parts) > 64 || parts[0].ParticipantID != primary || method != nil {
+		return ErrValidation
+	}
+	remaining := total
+	for _, part := range parts {
+		if !isUUID(part.ParticipantID) || part.AmountMinor <= 0 || part.AmountMinor > remaining {
+			return ErrValidation
+		}
+		if part.PaymentMethod != "card" && part.PaymentMethod != "cash" && part.PaymentMethod != "pay" {
+			return ErrValidation
+		}
+		if part.WalletSource != nil && (*part.WalletSource != "personal" || part.PaymentMethod != "cash") {
+			return ErrValidation
+		}
+		remaining -= part.AmountMinor
+	}
+	if remaining != 0 {
+		return ErrValidation
+	}
+	return nil
+}
+
 func (s *Service) WalletBalances(ctx context.Context, user, id string) ([]WalletBalance, error) {
 	id, err := s.authorizedTrip(ctx, user, id)
 	if err != nil {
