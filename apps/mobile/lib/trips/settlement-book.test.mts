@@ -78,3 +78,19 @@ test('공금 지출과 음수 잔액은 선택해야 포함하며 개인 지갑�
   assert.match(xml, />-0.23</);
   assert.doesNotMatch(xml, /개인 식사|928.13/);
 });
+test('공금 입금과 이체를 지출과 구별하고 시점이 다른 지출과 잔액은 거부한다', () => {
+  const list = [expense, { ...expense, includeInSettlement: false, id: 'f', walletSource: 'fund' }];
+  const fund = {
+    currency: 'USD',
+    fundMinor: -23,
+    fundDepositMinor: 70,
+    fundTransferMinor: 10,
+    fundAdjustmentMinor: -2,
+  };
+  const xml = settlementBook(settlement, list, [], [fund]);
+  assert.match(xml, /공금 입금/);
+  assert.match(xml, /개인 지갑에서 이체/);
+  assert.match(xml, /잔액 조정/);
+  assert.throws(() => settlementBook(settlement, list, [], [{ ...fund, fundMinor: 0 }]));
+  assert.throws(() => settlementBook(settlement, list, [], []));
+});

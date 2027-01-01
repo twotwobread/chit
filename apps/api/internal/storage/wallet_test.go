@@ -49,7 +49,7 @@ func TestWalletLedgerIntegration(t *testing.T) {
 		t.Helper()
 		rows, err := api.WalletBalances(ctx, user, id)
 		check(err)
-		if len(rows) != 1 || rows[0] != (trip.WalletBalance{Currency: "JPY", PersonalMinor: personal, FundMinor: fund}) {
+		if len(rows) != 1 || rows[0].Currency != "JPY" || rows[0].PersonalMinor != personal || rows[0].FundMinor != fund || rows[0].FundTransferMinor != 20 {
 			t.Fatalf("balances %+v", rows)
 		}
 	}
@@ -170,6 +170,11 @@ func TestWalletLedgerIntegration(t *testing.T) {
 	check(<-done)
 	check(<-done)
 	balances(owner, 0, -23)
+	breakdown, err := api.WalletBalances(ctx, owner, id)
+	check(err)
+	if breakdown[0].FundDepositMinor != 5 || breakdown[0].FundAdjustmentMinor != -2 {
+		t.Fatal("incorrect fund breakdown")
+	}
 	exec(`DELETE FROM trip_participants WHERE trip_id=$1 AND user_id=$2`, id, member)
 	if _, err := api.WalletBalances(ctx, member, id); !errors.Is(err, trip.ErrForbidden) {
 		t.Fatalf("former member balance access %v", err)

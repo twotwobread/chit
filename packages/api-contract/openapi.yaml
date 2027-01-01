@@ -5556,6 +5556,9 @@ components:
       properties:
         currency: {$ref: '#/components/schemas/SupportedCurrency'}
         personalMinor: {type: integer, format: int64}
+        fundDepositMinor: {type: integer, format: int64}
+        fundTransferMinor: {type: integer, format: int64}
+        fundAdjustmentMinor: {type: integer, format: int64}
         fundMinor: {type: integer, format: int64}
     WalletTransaction:
       type: object

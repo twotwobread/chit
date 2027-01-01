@@ -35,20 +35,43 @@ function sheet(name: string, header: string[], rows: Row[]) {
 function requireMatch(ok: boolean) {
   if (!ok) throw new Error('Settlement details do not match');
 }
+export type FundSnapshot = Omit<import('@i-um/api-contract').WalletBalance, 'personalMinor'>;
 export function settlementBook(
   settlement: GetTripSettlementResponse,
   expenses: DayExpenseListItem[],
   selected: readonly string[] = [],
-  fund?: readonly { currency: SupportedCurrency; fundMinor: number }[],
+  fund?: readonly FundSnapshot[],
 ) {
   const fundRows: Row[] = [];
   if (fund) {
     const paid = expenses.filter((e) => e.walletSource === 'fund');
-    for (const e of paid)
-      fundRows.push([e.expenseDate, e.displayTitle, e.currency, value(e.amountMinor, e.currency), '']);
+    const currencies = new Set(fund.map((b) => b.currency));
+    requireMatch(currencies.size === fund.length && paid.every((e) => currencies.has(e.currency)));
     for (const balance of fund) {
-      if (balance.fundMinor !== 0 || paid.some((e) => e.currency === balance.currency))
-        fundRows.push(['', '조회 시점 잔액', balance.currency, '', value(balance.fundMinor, balance.currency)]);
+      const {
+        currency,
+        fundMinor,
+        fundDepositMinor: deposit,
+        fundTransferMinor: transfer,
+        fundAdjustmentMinor: adjust,
+      } = balance;
+      const debits = paid.filter((e) => e.currency === currency);
+      if (deposit !== undefined || transfer !== undefined || adjust !== undefined) {
+        if (deposit === undefined || transfer === undefined || adjust === undefined)
+          throw new Error('Incomplete fund balance');
+        const spent = debits.reduce((sum, e) => sum + BigInt(e.amountMinor), 0n);
+        requireMatch(BigInt(deposit) + BigInt(transfer) + BigInt(adjust) - spent === BigInt(fundMinor));
+        for (const [label, minor] of [
+          ['공금 입금', deposit],
+          ['개인 지갑에서 이체', transfer],
+          ['잔액 조정', adjust],
+        ] as const) {
+          if (minor) fundRows.push(['', label, currency, value(minor, currency), '', '']);
+        }
+      }
+      for (const e of debits)
+        fundRows.push([e.expenseDate, e.displayTitle, currency, '', value(e.amountMinor, currency), '']);
+      fundRows.push(['', '조회 시점 잔액', currency, '', '', value(fundMinor, currency)]);
     }
   }
   const included = expenses
@@ -206,7 +229,7 @@ export function settlementBook(
       : '') +
     (items.length ? sheet('품목', ['결제일', '지출명', '내역', '참여자와 수량', '통화', '금액', '배분'], items) : '') +
     (proofs.length ? sheet('증빙 목록', ['결제일', '지출명', '통화', '금액', '증빙'], proofs) : '') +
-    (fundRows.length ? sheet('공금', ['결제일', '지출명', '통화', '공금 지출', '잔액'], fundRows) : '') +
+    (fundRows.length ? sheet('공금', ['결제일', '내역', '통화', '입금·조정', '공금 지출', '잔액'], fundRows) : '') +
     '</Workbook>'
   );
 }

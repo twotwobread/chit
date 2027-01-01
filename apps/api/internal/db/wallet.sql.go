@@ -13,19 +13,22 @@ import (
 
 const listWalletBalances = `-- name: ListWalletBalances :many
 WITH entries AS (
- SELECT t.currency,
+ SELECT t.currency, t.kind,
  CASE WHEN t.actor=$1::uuid AND t.wallet_source='personal'
       THEN CASE WHEN t.kind='transfer' THEN -t.amount_minor ELSE t.amount_minor END ELSE 0 END AS personal,
  CASE WHEN t.wallet_source='fund' OR t.kind='transfer' THEN t.amount_minor ELSE 0 END AS fund
  FROM wallet_transactions t
  WHERE t.trip_id=$2::uuid AND (t.actor=$1::uuid OR t.wallet_source='fund' OR t.kind='transfer')
  UNION ALL
- SELECT e.currency, CASE WHEN e.wallet_source='personal' THEN -e.amount_minor ELSE 0 END,
+ SELECT e.currency, 'expense'::text, CASE WHEN e.wallet_source='personal' THEN -e.amount_minor ELSE 0 END,
  CASE WHEN e.wallet_source='fund' THEN -e.amount_minor ELSE 0 END
  FROM expenses e WHERE e.trip_id=$2::uuid AND
  (e.wallet_source='fund' OR (e.wallet_source='personal' AND e.created_by=$1::uuid))
 )
-SELECT currency, sum(personal)::bigint AS personal_minor, sum(fund)::bigint AS fund_minor
+SELECT currency, sum(personal)::bigint AS personal_minor, sum(fund)::bigint AS fund_minor,
+ sum(CASE WHEN kind='deposit' THEN fund ELSE 0 END)::bigint AS fund_deposit_minor,
+ sum(CASE WHEN kind='transfer' THEN fund ELSE 0 END)::bigint AS fund_transfer_minor,
+ sum(CASE WHEN kind='adjust' THEN fund ELSE 0 END)::bigint AS fund_adjustment_minor
 FROM entries GROUP BY currency ORDER BY currency
 `
 
@@ -35,9 +38,12 @@ type ListWalletBalancesParams struct {
 }
 
 type ListWalletBalancesRow struct {
-	Currency      string
-	PersonalMinor int64
-	FundMinor     int64
+	Currency            string
+	PersonalMinor       int64
+	FundMinor           int64
+	FundDepositMinor    int64
+	FundTransferMinor   int64
+	FundAdjustmentMinor int64
 }
 
 func (q *Queries) ListWalletBalances(ctx context.Context, arg ListWalletBalancesParams) ([]ListWalletBalancesRow, error) {
@@ -49,7 +55,14 @@ func (q *Queries) ListWalletBalances(ctx context.Context, arg ListWalletBalances
 	var items []ListWalletBalancesRow
 	for rows.Next() {
 		var i ListWalletBalancesRow
-		if err := rows.Scan(&i.Currency, &i.PersonalMinor, &i.FundMinor); err != nil {
+		if err := rows.Scan(
+			&i.Currency,
+			&i.PersonalMinor,
+			&i.FundMinor,
+			&i.FundDepositMinor,
+			&i.FundTransferMinor,
+			&i.FundAdjustmentMinor,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

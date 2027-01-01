@@ -15,9 +15,12 @@ type WalletTransaction struct {
 }
 
 type WalletBalance struct {
-	Currency      string `json:"currency"`
-	PersonalMinor int64  `json:"personalMinor"`
-	FundMinor     int64  `json:"fundMinor"`
+	FundAdjustmentMinor int64  `json:"fundAdjustmentMinor"`
+	FundTransferMinor   int64  `json:"fundTransferMinor"`
+	FundDepositMinor    int64  `json:"fundDepositMinor"`
+	Currency            string `json:"currency"`
+	PersonalMinor       int64  `json:"personalMinor"`
+	FundMinor           int64  `json:"fundMinor"`
 }
 
 type walletRepository interface {

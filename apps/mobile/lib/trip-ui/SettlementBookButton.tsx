@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Platform, Share, Text } from 'react-native';
 import * as Files from 'expo-file-system/legacy';
 import type { DayExpenseListItem, GetTripSettlementResponse } from '@i-um/api-contract';
-import { settlementBook } from '../trips/settlement-book';
+import { settlementBook, type FundSnapshot } from '../trips/settlement-book';
 import { V3Button, V3Label } from './SecondaryScreenRows';
 
 export type BookData = { tripId: string; settlement: GetTripSettlementResponse; expenses: DayExpenseListItem[] };
@@ -15,7 +15,7 @@ export function SettlementBookButton({ data }: { data: BookData }) {
   const [selection, select] = useState<{ data: BookData; ids: string[] }>({ data, ids: [] });
   const selected = selection.data.expenses === data.expenses ? selection.ids : [];
   const [busy, setBusy] = useState(false);
-  const [fund, setFund] = useState<Pick<import('@i-um/api-contract').WalletBalance, 'currency' | 'fundMinor'>[]>();
+  const [fund, setFund] = useState<FundSnapshot[]>();
   async function toggleFund() {
     if (fund) {
       setFund(undefined);
@@ -27,9 +27,20 @@ export function SettlementBookButton({ data }: { data: BookData }) {
       const { balances } = await getTripWallet(data.tripId);
       const rows = balances
         .filter(
-          (b) => b.fundMinor !== 0 || data.expenses.some((e) => e.walletSource === 'fund' && e.currency === b.currency),
+          (b) =>
+            b.fundMinor !== 0 ||
+            !!b.fundDepositMinor ||
+            !!b.fundTransferMinor ||
+            !!b.fundAdjustmentMinor ||
+            data.expenses.some((e) => e.walletSource === 'fund' && e.currency === b.currency),
         )
-        .map(({ currency, fundMinor }) => ({ currency, fundMinor }));
+        .map(({ currency, fundMinor, fundDepositMinor, fundTransferMinor, fundAdjustmentMinor }) => ({
+          currency,
+          fundMinor,
+          fundDepositMinor,
+          fundTransferMinor,
+          fundAdjustmentMinor,
+        }));
       if (rows.length) setFund(rows);
       else setStatus('표시할 공금 내역이 없어요.');
     } catch {
@@ -103,7 +114,7 @@ export function SettlementBookButton({ data }: { data: BookData }) {
         disabled={busy}
         selected={!!fund}
         onPress={() => void toggleFund()}
-        label="공금 지출명과 현재 잔액 포함"
+        label="공금 입금·이체·조정과 지출명, 잔액 포함"
       />
       {fund?.map((b) => (
         <V3Label key={b.currency}>

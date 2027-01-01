@@ -2189,9 +2189,12 @@ type UserNotificationListItem struct {
 
 // WalletBalance defines model for WalletBalance.
 type WalletBalance struct {
-	Currency      SupportedCurrency `json:"currency"`
-	FundMinor     int64             `json:"fundMinor"`
-	PersonalMinor int64             `json:"personalMinor"`
+	Currency            SupportedCurrency `json:"currency"`
+	FundAdjustmentMinor *int64            `json:"fundAdjustmentMinor,omitempty"`
+	FundDepositMinor    *int64            `json:"fundDepositMinor,omitempty"`
+	FundMinor           int64             `json:"fundMinor"`
+	FundTransferMinor   *int64            `json:"fundTransferMinor,omitempty"`
+	PersonalMinor       int64             `json:"personalMinor"`
 }
 
 // WalletSource defines model for WalletSource.
