@@ -1,8 +1,10 @@
+import { Fragment, useState } from 'react';
+import { fundReview } from '../trips/fund-review';
+import { ProofCopy } from './ProofCopy';
 import { getTripWallet } from '../trips/wallet-api';
 import { formatMoney } from '../trips/currencies';
 import { unpackCalculation, reasons } from '../trips/calculation';
 import { ChoiceChip } from '../design';
-import { useState } from 'react';
 import { Platform, Share, Text } from 'react-native';
 import * as Files from 'expo-file-system/legacy';
 import type { DayExpenseListItem, GetTripSettlementResponse } from '@i-um/api-contract';
@@ -29,13 +31,15 @@ export function SettlementBookButton({ data }: { data: BookData }) {
         .filter(
           (b) =>
             b.fundMinor !== 0 ||
+            !!b.fundEntries?.length ||
             !!b.fundDepositMinor ||
             !!b.fundTransferMinor ||
             !!b.fundAdjustmentMinor ||
             data.expenses.some((e) => e.walletSource === 'fund' && e.currency === b.currency),
         )
-        .map(({ currency, fundMinor, fundDepositMinor, fundTransferMinor, fundAdjustmentMinor }) => ({
+        .map(({ currency, fundEntries, fundMinor, fundDepositMinor, fundTransferMinor, fundAdjustmentMinor }) => ({
           currency,
+          fundEntries,
           fundMinor,
           fundDepositMinor,
           fundTransferMinor,
@@ -85,12 +89,14 @@ export function SettlementBookButton({ data }: { data: BookData }) {
   }
   return (
     <>
-      <V3Label>정산 대상 지출명과 모든 참여자의 이름·부담액이 포함돼요. 메모와 영수증 원본은 제외해요.</V3Label>
+      <V3Label>
+        기본 정산표에는 참여자 이름·부담액과 지출 번호가 들어가요. 지출명을 공개하려면 아래에서 선택하세요.
+      </V3Label>
       {data.expenses
         .filter((e) => e.includeInSettlement)
         .map((e) => {
           const { fx, mixed } = unpackCalculation(e.calculation, e) ?? {};
-          if (!fx && !mixed && !e.refunds?.length && !e.receipt?.exists) return null;
+
           const details = [
             e.refunds?.length && `환불 ${e.refunds.length}건`,
             fx && [fx.amount, fx.currency, reasons[fx.basis]].join(' '),
@@ -104,7 +110,7 @@ export function SettlementBookButton({ data }: { data: BookData }) {
           return (
             <ChoiceChip
               key={e.id}
-              label={e.displayTitle + ' · ' + details + ' 포함'}
+              label={[e.displayTitle, details].filter(Boolean).join(' · ') + ' 포함'}
               selected={active}
               disabled={busy}
               onPress={() => select({ data, ids: active ? selected.filter((id) => id !== e.id) : [...selected, e.id] })}
@@ -117,12 +123,31 @@ export function SettlementBookButton({ data }: { data: BookData }) {
         onPress={() => void toggleFund()}
         label="공금 입금·이체·조정과 지출명, 잔액 포함"
       />
-      {fund?.map((b) => (
-        <V3Label key={b.currency}>
-          {b.currency} · {formatMoney(b.fundMinor, b.currency)}
-        </V3Label>
-      ))}
-      <V3Button label="엑셀 정산표 저장 (.xml)" tone="plain" disabled={busy} onPress={() => void save()} />
+      {fund?.map((b) => {
+        const review = fundReview(b, data.expenses);
+        return (
+          <Fragment key={b.currency}>
+            <V3Label>
+              {b.currency} · 잔돈 {formatMoney(b.fundMinor, b.currency)} ·{' '}
+              {review.difference === undefined
+                ? '개별 거래 검산 불가'
+                : '차이(원장 − 잔액) ' + formatMoney(review.difference, b.currency)}
+            </V3Label>
+            {review.rows.map((row, i) => (
+              <V3Label key={i}>
+                {row.when} · {row.label} · {formatMoney(row.minor, b.currency)}
+              </V3Label>
+            ))}
+          </Fragment>
+        );
+      })}
+      <ProofCopy key={data.tripId} />
+      <V3Button
+        label="엑셀 정산표 저장 (.xml)"
+        tone="plain"
+        disabled={busy || (!fund && !data.expenses.some((e) => e.includeInSettlement))}
+        onPress={() => void save()}
+      />
       {status ? <Text accessibilityLiveRegion="polite">{status}</Text> : null}
     </>
   );
