@@ -78,7 +78,7 @@ describe('trip place bookmark helpers', () => {
       typeHint: '교통',
       latitude: 34.4347,
       longitude: 135.244,
-      metadataLabels: ['교통', '찜한 장소'],
+      metadataLabels: ['교통', '가고 싶은 곳'],
     });
   });
 });

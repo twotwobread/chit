@@ -27,7 +27,8 @@ test('root trip cards avoid retired dark graphite aliases and use Ledger Memory 
 });
 
 test('My archive shares its headline size with the home album and leaves settlement to the ledger tab', () => {
-  assert.match(read('../trip-ui/MyPageStyles.ts'), /title:[\s\S]*?fontSize: theme\.font\.size\.headline/);
+  // v3: My Page section titles use the shared Jua h2 (V3SectionHeader) from the approved 360dp mock.
+  assert.match(read('../trip-ui/MyPageParts.tsx'), /<V3SectionHeader[\s\S]*?title="지난 여행"/);
   assert.match(read('../home-ui/ScheduleAlbum.tsx'), /headingText:[^}]*theme\.font\.size\.headline/);
   assert.doesNotMatch(read('../trip-ui/useMyPageController.ts'), /getMySettlementSummary/);
 });
@@ -44,7 +45,11 @@ test('failed profile refresh after refocus releases a pending archive to its ret
 test('archive opens the itinerary and keeps information reachable in both populated and empty itineraries', () => {
   assert.match(read('../trip-ui/MyPageParts.tsx'), /router\.push\(tripItineraryPath\(trip\.id\)\)/);
   const itinerary = read('../../app/trips/[tripId]/(tabs)/itinerary.tsx');
-  assert.match(itinerary, /label="여행 정보"[\s\S]*?tripDetailPath\(tripId\)/);
+  // v3: populated days reach trip info from the date heading link (announced as "여행 정보 보기").
+  assert.match(
+    itinerary,
+    /accessibilityLabel: '여행 정보 보기',\s*label: '여행 정보 ›',\s*onPress: \(\) => router\.push\(tripDetailPath\(tripId\)\)/,
+  );
   assert.match(itinerary, /label: '여행 정보 보기'[\s\S]*?tripDetailPath\(tripId\)/);
 });
 

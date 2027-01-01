@@ -1,5 +1,6 @@
+import { supportedCurrencies } from '../../lib/trips/currencies';
 import { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react-native';
+import { CalendarDays, Luggage, X } from 'lucide-react-native';
 import { SearchField } from '../../lib/design/patterns/search-field';
 import { BlurView } from 'expo-blur';
 import {
@@ -52,6 +53,17 @@ import {
 import { getMeeting, listMeetings } from '../../lib/trips/meeting-api';
 import { createTrip, searchDestinations } from '../../lib/trips/trip-api';
 import { ConfirmationModal } from '../../lib/trip-ui/ConfirmationModal';
+import {
+  IconTile,
+  iconTileColor,
+  V3_ICON_SIZE,
+  V3Card,
+  V3Label,
+  V3ListRow,
+  V3Poster,
+  v3PosterIconColor,
+  V3Title,
+} from '../../lib/trip-ui/SecondaryScreenRows';
 import { KeyboardAwareFormScrollView } from '../../lib/trip-ui/KeyboardAwareFormScrollView';
 import { StickyActionFooter, useStickyActionFooterLayout } from '../../lib/trip-ui/StickyActionFooter';
 import { TripDateRangeCalendar } from '../../lib/trip-ui/TripDateRangeCalendar';
@@ -94,7 +106,7 @@ type FormState = {
   defaultTravelMode: TripDefaultTravelMode;
 };
 
-const currencies: SupportedCurrency[] = ['KRW', 'JPY', 'USD', 'EUR'];
+const currencies: SupportedCurrency[] = supportedCurrencies;
 const yearOptionCount = 10;
 
 const initialForm: FormState = {
@@ -642,7 +654,7 @@ export function TripCreationForm({
           <View style={{ flex: 1 }}>
             <PrimaryButton
               disabled={submitting}
-              label={isReviewStep ? '여행 만들기' : '다음'}
+              label={isReviewStep ? '여행 만들기' : creationStep === 'eventType' ? '여행 정보 입력하기' : '다음'}
               loading={submitting}
               loadingLabel="여행 만드는 중..."
               onPress={isReviewStep ? () => void submit() : goNext}
@@ -660,26 +672,35 @@ type EventTypeStepProps = {
 
 function EventTypeStep({ submitting }: EventTypeStepProps) {
   return (
-    <View style={styles.stepStack}>
-      <SectionCard
-        helper="지금은 여행 일정 만들기를 먼저 열고, 약속 만들기는 다음 slice에서 확장해요."
-        title="무엇을 할까요?"
+    <View style={styles.eventTypeStack}>
+      <V3Label>일정 만들기</V3Label>
+      <V3Title>어떤 일정을 만들까요?</V3Title>
+      <View
+        accessibilityLabel="여행, 선택됨. 일정부터 장부와 정산까지 함께 관리해요."
+        accessibilityRole="radio"
+        accessibilityState={{ checked: true, disabled: submitting }}
+        accessible
       >
-        <SelectableListRow
-          actionLabel="선택됨"
-          disabled={submitting}
-          onPress={() => undefined}
-          selected
-          subtitle="일정·지도·장부·정산이 함께 열리는 여행 이벤트"
-          title="여행"
+        <V3Poster
+          caption="일정부터 장부와 정산까지 함께 관리해요."
+          icon={<Luggage color={v3PosterIconColor} size={46} strokeWidth={1.8} />}
+        >
+          여행
+        </V3Poster>
+      </View>
+      <V3Card>
+        <V3ListRow
+          accessibilityLabel="약속, 준비 중. 가벼운 만남을 위한 일정"
+          caption="가벼운 만남을 위한 일정"
+          icon={
+            <IconTile tone="gold">
+              <CalendarDays color={iconTileColor('gold')} size={V3_ICON_SIZE} strokeWidth={2} />
+            </IconTile>
+          }
+          label="약속"
+          trailing="준비 중"
         />
-        <SelectableListRow
-          actionLabel="준비 중"
-          disabled
-          subtitle="가벼운 약속 만들기는 후속 이슈에서 연결돼요."
-          title="약속"
-        />
-      </SectionCard>
+      </V3Card>
     </View>
   );
 }
@@ -1124,6 +1145,12 @@ function validateSettings(form: Pick<FormState, 'defaultCurrency' | 'defaultTrav
 }
 
 const styles = StyleSheet.create({
+  // Wizard scroll padding is 12dp; the approved 360dp mock puts this step on the 18dp v3 grid.
+  eventTypeStack: {
+    gap: 12,
+    paddingHorizontal: 6,
+    paddingTop: 6,
+  },
   reviewHint: { marginTop: 'auto', textAlign: 'center' },
   buttonOnlyFooter: { backgroundColor: 'transparent', borderTopWidth: 0, shadowOpacity: 0, elevation: 0 },
   pinnedHeader: {

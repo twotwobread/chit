@@ -14,6 +14,7 @@ import {
   getInviteAcceptErrorViewModel,
   getInviteActionErrorMessage,
   getKakaoShareFailureMessage,
+  inviteRouteToken,
   isInviteTokenFormatValid,
   toInviteAcceptViewModel,
   toInviteViewModel,
@@ -73,17 +74,14 @@ test('copy and share helpers use Chit invite copy and inviteUrl rather than the 
   assert.equal(buildInviteCopyText(input.inviteUrl), input.inviteUrl);
 
   const kakaoPayload = buildKakaoInviteTemplate(input);
-  assert.equal(kakaoPayload.text, `일정 초대가 왔어요.\n제주 여행\n칫에서 함께 일정을 확인해요.\n${input.inviteUrl}`);
+  assert.equal(kakaoPayload.text, `일정 초대가 왔어요.\n칫에서 함께 일정을 확인해요.\n${input.inviteUrl}`);
   assert.equal(kakaoPayload.link.mobileWebUrl, input.inviteUrl);
   assert.equal(kakaoPayload.buttons?.[0]?.title, '칫에서 참여하기');
   assert.equal(kakaoPayload.buttons?.[0]?.link.webUrl, input.inviteUrl);
 
   const fallbackPayload = buildFallbackShareContent(input);
   assert.equal(fallbackPayload.title, '칫 일정 초대');
-  assert.equal(
-    fallbackPayload.message,
-    `일정 초대가 왔어요.\n제주 여행\n칫에서 함께 일정을 확인해요.\n${input.inviteUrl}`,
-  );
+  assert.equal(fallbackPayload.message, `일정 초대가 왔어요.\n칫에서 함께 일정을 확인해요.\n${input.inviteUrl}`);
   assert.equal(fallbackPayload.url, input.inviteUrl);
 });
 
@@ -98,10 +96,7 @@ test('Kakao installed-app callback carries the invite token back to the invite r
   assert.deepEqual(kakaoPayload.buttons?.[0]?.link.iosExecutionParams, expectedExecutionParams);
   assert.deepEqual(kakaoPayload.buttons?.[0]?.link.androidExecutionParams, expectedExecutionParams);
   assert.equal(toKakaoInviteRedirectPath({ inviteToken: validInviteToken }), `/invite/${validInviteToken}`);
-  assert.equal(
-    toKakaoInviteRedirectPath({ inviteToken: [validInviteToken, 'ignored'] }),
-    `/invite/${validInviteToken}`,
-  );
+  assert.equal(toKakaoInviteRedirectPath({ inviteToken: [validInviteToken, 'ignored'] }), null);
   assert.equal(toKakaoInviteRedirectPath({ inviteToken: 'short' }), null);
 });
 
@@ -180,15 +175,21 @@ test('invite accept login and invalid helpers expose required CTA copy', () => {
   assert.deepEqual(buildInviteLoginRequiredViewModel(), {
     kind: 'loginRequired',
     title: '로그인이 필요합니다.',
-    message: '로그인하면 이 초대 링크로 돌아와요.',
+    message: '로그인하면 자동으로 참여를 시도해요. 이어지지 않으면 초대 링크를 다시 열어주세요.',
     primaryAction: 'login',
     primaryLabel: '로그인하기',
     secondaryAction: 'home',
     secondaryLabel: '홈으로',
   });
   assert.equal(buildInviteAuthRequiredViewModel().title, '다시 로그인해주세요.');
-  assert.equal(buildInviteAuthRequiredViewModel().message, '로그인하면 이 초대 링크로 돌아와요.');
-  assert.equal(buildInviteInvalidViewModel().message, '링크가 잘못되었거나 더 이상 사용할 수 없어요.');
+  assert.equal(
+    buildInviteAuthRequiredViewModel().message,
+    '로그인하면 자동으로 참여를 시도해요. 이어지지 않으면 초대 링크를 다시 열어주세요.',
+  );
+  assert.equal(
+    buildInviteInvalidViewModel().message,
+    '받은 초대 링크를 다시 열어주세요. 계속 열리지 않으면 주최자에게 새 링크를 요청해주세요.',
+  );
 });
 
 test('invite accept API errors map to expired invalid auth and retryable states', () => {
@@ -210,4 +211,33 @@ test('invite accept API errors map to expired invalid auth and retryable states'
   );
   assert.equal(getInviteAcceptErrorViewModel({ code: 'INVALID_REFRESH_TOKEN' }).kind, 'authRequired');
   assert.equal(getInviteAcceptErrorViewModel(new Error('network')).kind, 'retryableError');
+});
+
+test('only one canonical invite route parameter may start acceptance', () => {
+  assert.equal(inviteRouteToken({ token: validInviteToken }), validInviteToken);
+  for (const params of [
+    { token: [validInviteToken] },
+    { token: validInviteToken, next: '/' },
+    { token: ` ${validInviteToken}` },
+  ]) {
+    assert.equal(inviteRouteToken(params), null);
+  }
+});
+
+test('share preparation rejects malformed URLs and mismatched bearer tokens', () => {
+  for (const inviteUrl of [
+    'not-a-link',
+    `custom://host/invite/${validInviteToken}`,
+    inviteResponse.invite.inviteUrl + '?next=/',
+    inviteResponse.invite.inviteUrl + 'x',
+  ]) {
+    assert.throws(() => toInviteViewModel({ ...inviteResponse, invite: { ...inviteResponse.invite, inviteUrl } }));
+  }
+});
+
+test('permission denial offers a new invitation without disclosing trip data', () => {
+  const result = getInviteAcceptErrorViewModel({ status: 403, message: '비밀 일정' });
+  assert.equal(result.primaryAction, 'home');
+  assert.match(result.message, /새 링크/);
+  assert.doesNotMatch(JSON.stringify(result), /비밀 일정/);
 });

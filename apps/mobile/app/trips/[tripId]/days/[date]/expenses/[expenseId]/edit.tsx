@@ -25,6 +25,7 @@ import { styles } from '../../../../../../../lib/trip-ui/ExpenseEditScreenStyles
 import { useExpenseEditController } from '../../../../../../../lib/trip-ui/useExpenseEditController';
 
 import { TripExpenseWriteGate } from '../../../../../../../lib/trip-ui/TripExpenseWriteGate';
+import { ExpensePlacePicker } from '../../../../../../../lib/trip-ui/ExpensePlacePicker';
 
 export default function ExpenseEditScreen() {
   return (
@@ -37,9 +38,14 @@ export default function ExpenseEditScreen() {
 function ExpenseEditor() {
   const {
     amountInput,
+    tripId,
+    selectedTripPlaceId,
+    selectTripPlace,
     confirmDelete,
     deleting,
     errors,
+    paymentMethod,
+    setPaymentMethod,
     expenseCategory,
     formMessage,
     goBack,
@@ -53,6 +59,8 @@ function ExpenseEditor() {
     selectExpenseCategory,
     selectItem,
     selectTripDay,
+    calculation,
+    setCalculation,
     setAmountInput,
     setIncludeInSettlement,
     setMemoInput,
@@ -193,10 +201,26 @@ function ExpenseEditor() {
         ) : null}
 
         {state.status === 'success' && viewModel ? (
+          <ExpensePlacePicker
+            key={tripId}
+            tripId={tripId ?? ''}
+            selectedId={selectedTripPlaceId}
+            hasSchedule={Boolean(viewModel.selectedItem)}
+            disabled={saving || deleting}
+            onSelect={selectTripPlace}
+          />
+        ) : null}
+        {state.status === 'success' && viewModel ? (
           <ExpenseEditForm
+            evidence={state.expense.canEditCalculation ? { calculation, onCalculation: setCalculation } : undefined}
             amountInput={amountInput}
             deleting={deleting}
             errors={errors}
+            paymentMethod={paymentMethod}
+            onPaymentMethodChange={setPaymentMethod}
+            walletLinked={!!state.expense.walletSource}
+            personalWallet={state.expense.walletSource === 'personal'}
+            allowUnspecified={!state.expense.paymentMethod}
             expenseCategory={expenseCategory}
             formMessage={formMessage}
             includeInSettlement={includeInSettlement}

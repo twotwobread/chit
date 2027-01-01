@@ -232,11 +232,50 @@ test('builds category browser filtering selected category', () => {
       ['transport', '교통', false],
     ],
   );
-  assert.equal(viewModel.selectedCategorySummary.amountLabel, '84,000원');
-  assert.equal(viewModel.selectedCategorySummary.expenseCountLabel, '1건');
-  assert.equal(viewModel.selectedCategorySummary.percentageLabel, '77.8%');
+  assert.equal(viewModel.selectedCategorySummaries[0].amountLabel, '84,000원');
+  assert.equal(viewModel.selectedCategorySummaries[0].expenseCountLabel, '1건');
+  assert.equal(viewModel.selectedCategorySummaries[0].percentageLabel, '77.8%');
   assert.deepEqual(
     viewModel.rows.map((row) => [row.id, row.categoryLabel, row.contextLabel]),
     [['food-a', '식당', '1일차']],
+  );
+});
+
+test('keeps the report entry reachable when the ledger contains an undated expense', () => {
+  const dashboard = buildExpenseDashboardViewModel({
+    tripId: 'trip-a',
+    days: [tripDay()],
+    response: response({ tripExpenses: [expense({ id: 'dated' }), expense({ id: 'undated', expenseDate: null! })] }),
+  });
+  assert.equal(dashboard.status, 'success');
+  assert.deepEqual(
+    dashboard.recentRows.map((row) => [row.id, row.dateLabel]),
+    [
+      ['dated', '07.10'],
+      ['undated', '결제일 미입력'],
+    ],
+  );
+});
+test('카테고리 상세의 금액과 비율은 통화별로 계산한다', () => {
+  const view = buildExpenseCategoryBrowserViewModel({
+    tripId: 'trip-a',
+    days: [],
+    selectedCategory: 'food',
+    response: response({
+      tripExpenses: [
+        expense({ currency: 'THB', amountMinor: 1500, expenseCategory: 'food' }),
+        expense({ currency: 'THB', amountMinor: 500, expenseCategory: 'transport' }),
+        expense({ currency: 'VND', amountMinor: 10000, expenseCategory: 'food' }),
+      ],
+    }),
+  });
+  assert.equal(view.status, 'success');
+  if (view.status !== 'success') return;
+  assert.deepEqual(
+    view.selectedCategorySummaries.map((row) => [row.amountLabel, row.percentageLabel]),
+    [
+      ['THB 15.00', '75%'],
+      ['10,000동', '100%'],
+    ],
   );
 });

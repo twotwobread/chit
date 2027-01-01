@@ -33,7 +33,8 @@ test('detailed expense entry uses direct input as the primary entry action and r
 });
 
 test('quick/today expense opens the manual form first because receipt capture is available inside it', () => {
-  assert.match(entryPartsSource, /const initialEntryMode = receiptDraft \|\| mode === 'today' \? 'manual' : 'choice';/);
+  assert.match(entryPartsSource, /receiptDraft \|\| mode === 'today'/);
+  assert.match(entryPartsSource, /amountInput \|\| titleInput \|\| memoInput/);
   assert.match(entryPartsSource, /useState<'choice' \| 'manual'>\(initialEntryMode\)/);
 });
 

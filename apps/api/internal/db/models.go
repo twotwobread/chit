@@ -101,6 +101,16 @@ type Expense struct {
 	CreatedBy               pgtype.UUID
 	CreatedAt               pgtype.Timestamptz
 	UpdatedAt               pgtype.Timestamptz
+	PaymentMethod           pgtype.Text
+	WalletSource            pgtype.Text
+}
+
+type ExpenseCalculation struct {
+	ExpenseID   pgtype.UUID
+	OwnerUserID pgtype.UUID
+	Calculation string
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
 }
 
 type ExpenseReceipt struct {
@@ -290,6 +300,12 @@ type SettlementRequest struct {
 	CreatedAt    pgtype.Timestamptz
 }
 
+type SettlementTransferProgress struct {
+	RequestID   pgtype.UUID
+	SentAt      pgtype.Timestamptz
+	ConfirmedAt pgtype.Timestamptz
+}
+
 type StorageObjectDeletionJob struct {
 	ID               pgtype.UUID
 	Bucket           string
@@ -427,4 +443,22 @@ type UserPushToken struct {
 	InvalidatedAt    pgtype.Timestamptz
 	CreatedAt        pgtype.Timestamptz
 	UpdatedAt        pgtype.Timestamptz
+}
+
+type WalletExpenseRequest struct {
+	TripID    pgtype.UUID
+	Actor     pgtype.UUID
+	RequestID string
+	Payload   []byte
+	Response  []byte
+}
+
+type WalletTransaction struct {
+	TripID       pgtype.UUID
+	Actor        pgtype.UUID
+	RequestID    string
+	Kind         string
+	WalletSource string
+	Currency     string
+	AmountMinor  int64
 }

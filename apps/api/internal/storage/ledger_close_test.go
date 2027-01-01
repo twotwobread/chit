@@ -84,6 +84,52 @@ func TestCreatorClosesOutingLedger(t *testing.T) {
 			t.Fatalf("requests=%+v err=%v", r, err)
 		}
 	}
+	t.Run("transfer confirmation", func(t *testing.T) {
+		requests, err := s.PersonalRequests(ctx, member)
+		if err != nil || len(requests) != 1 || requests[0].Status != "pending" {
+			t.Fatalf("initial requests: %+v, %v", requests, err)
+		}
+		requestID := requests[0].ID
+		for _, c := range []struct {
+			user, action string
+			want         error
+		}{
+			{owner, "confirmed", trip.ErrLedgerConflict},
+			{member, "confirmed", trip.ErrForbidden},
+			{owner, "sent", trip.ErrForbidden},
+			{uuid.NewString(), "sent", trip.ErrNotFound},
+		} {
+			if err := s.UpdateTransfer(ctx, c.user, requestID, c.action); !errors.Is(err, c.want) {
+				t.Fatalf("%s: got %v, want %v", c.action, err, c.want)
+			}
+		}
+		sent, confirmed := make(chan error, 1), make(chan error, 1)
+		go func() { sent <- s.UpdateTransfer(ctx, member, requestID, "sent") }()
+		go func() { confirmed <- s.UpdateTransfer(ctx, owner, requestID, "confirmed") }()
+		if err := <-sent; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-confirmed; err != nil && !errors.Is(err, trip.ErrLedgerConflict) {
+			t.Fatal(err)
+		}
+		for range 2 {
+			go func() { done <- s.UpdateTransfer(ctx, owner, requestID, "confirmed") }()
+		}
+		for range 2 {
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.UpdateTransfer(ctx, member, requestID, "sent"); err != nil {
+			t.Fatal(err)
+		}
+		for _, user := range []string{owner, member} {
+			rows, err := s.PersonalRequests(ctx, user)
+			if err != nil || len(rows) != 1 || rows[0].Status != "confirmed" || rows[0].AmountMinor != 12000 {
+				t.Fatalf("final: %+v %v", rows, err)
+			}
+		}
+	})
 	if _, err = s.CreateEventExpense(ctx, record); !lockedError(err) {
 		t.Fatalf("insert: %v", err)
 	}

@@ -6,8 +6,10 @@ import type { ExpenseCategory } from './ExpenseCategory';
 import type { ExpenseKind } from './ExpenseKind';
 import type { ExpenseSplitPolicy } from './ExpenseSplitPolicy';
 import type { ManualExpenseSplitInput } from './ManualExpenseSplitInput';
+import type { PaymentMethod } from './PaymentMethod';
 import type { SupportedCurrency } from './SupportedCurrency';
 export type UpdateExpenseRequest = {
+    paymentMethod?: PaymentMethod;
     amountMinor: number;
     /**
      * Required current trip participant who paid the expense.
@@ -54,4 +56,8 @@ export type UpdateExpenseRequest = {
      * When provided, updates whether the expense is included in final settlement calculations. Omit to keep the existing value.
      */
     includeInSettlement?: boolean;
+    /**
+     * Optional private calculation input, stored as opaque text and never used for settlement arithmetic. Only the original author may send it; other users get 403. A non-blank value replaces the stored calculation and a blank string clears it. When omitted, the stored calculation is kept on edits that leave amountMinor, currency, and splits unchanged (for example title-only edits) and cleared when any of them change.
+     */
+    calculation?: string;
 };

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strings"
@@ -84,12 +85,12 @@ func (s *Service) CreateExpenseReceiptDraft(ctx context.Context, userID string, 
 	for _, image := range images {
 		objectKey, err := newExpenseReceiptObjectKey(tripID, "drafts", image.Role)
 		if err != nil {
-			deleteExpenseReceiptObjects(ctx, s.receiptObjectStore, storedObjects)
+			cleanupUncommittedUploads(ctx, s.receiptObjectStore, storedObjects)
 			return CreateExpenseReceiptDraftResult{}, err
 		}
 		stored, err := s.receiptObjectStore.UploadExpenseReceipt(ctx, objectKey, image.ContentType, image.Data)
 		if err != nil {
-			deleteExpenseReceiptObjects(ctx, s.receiptObjectStore, storedObjects)
+			cleanupUncommittedUploads(ctx, s.receiptObjectStore, storedObjects)
 			if err == ErrStorageUnavailable {
 				return CreateExpenseReceiptDraftResult{}, ErrStorageUnavailable
 			}
@@ -107,11 +108,11 @@ func (s *Service) CreateExpenseReceiptDraft(ctx context.Context, userID string, 
 	ocrText := formatReceiptOCRText(input.CaptureMode, textParts)
 	extraction, err := s.receiptModelProvider.ExtractExpenseReceiptDraft(ctx, ocrText)
 	if err != nil {
-		deleteExpenseReceiptObjects(ctx, s.receiptObjectStore, storedObjects)
+		cleanupUncommittedUploads(ctx, s.receiptObjectStore, storedObjects)
 		return CreateExpenseReceiptDraftResult{}, normalizeReceiptProviderError(err)
 	}
 	if err := validateExpenseReceiptExtraction(extraction); err != nil {
-		deleteExpenseReceiptObjects(ctx, s.receiptObjectStore, storedObjects)
+		cleanupUncommittedUploads(ctx, s.receiptObjectStore, storedObjects)
 		return CreateExpenseReceiptDraftResult{}, err
 	}
 
@@ -475,6 +476,23 @@ func normalizeReceiptProviderError(err error) error {
 		return err
 	default:
 		return ErrReceiptProviderUnavailable
+	}
+}
+
+// Only use before handing the draft to the repository. A failed database
+// call may have committed and must not trigger detached deletion.
+func cleanupUncommittedUploads(ctx context.Context, store ExpenseReceiptObjectStore, objects []ExpenseReceiptObject) {
+	for _, object := range objects {
+		// Bound each object separately so a stalled delete cannot starve the second photo.
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		err := store.DeleteObject(cleanup, object)
+		if err != nil && cleanup.Err() == nil {
+			err = store.DeleteObject(cleanup, object)
+		}
+		cancel()
+		if err != nil {
+			slog.Warn("receipt draft upload cleanup failed", "bytes", object.ByteSize)
+		}
 	}
 }
 

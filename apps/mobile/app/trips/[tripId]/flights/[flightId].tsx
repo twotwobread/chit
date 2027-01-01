@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import {
   ApiError,
   type FlightDetail,
@@ -9,7 +10,10 @@ import {
   type TripParticipantListItem,
 } from '@i-um/api-contract';
 
-import { Card, PrimaryButton, SecondaryButton, theme } from '../../../../lib/design';
+import { Lock, Pencil, Plane, UserRound } from 'lucide-react-native';
+
+import { getStoredAuthUser } from '../../../../lib/auth/client';
+import { theme } from '../../../../lib/design';
 import {
   FlightUploadError,
   addTripFlightPassengers,
@@ -32,8 +36,28 @@ import {
   toggleFlightPassengerSelection,
   validateAddFlightPassengers,
 } from '../../../../lib/flights/passengers';
-import { buildFlightCardViewModel, flightDetailPrivacyNotice } from '../../../../lib/flights/view-model';
-import { TripScreen, TripScreenHeader, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
+import {
+  FLIGHT_PRIVATE_MEMO_MAX_LENGTH,
+  flightPrivateMemoKey,
+  loadFlightPrivateMemo,
+  saveFlightPrivateMemo,
+} from '../../../../lib/flights/private-memo';
+import { buildFlightCardViewModel } from '../../../../lib/flights/view-model';
+import {
+  IconTile,
+  iconTileColor,
+  V3_ICON_SIZE,
+  V3Button,
+  V3Card,
+  V3Label,
+  V3ListRow,
+  V3SectionHeader,
+  V3Title,
+  v3ScrollContentStyle,
+} from '../../../../lib/trip-ui/SecondaryScreenRows';
+import { TripScreen, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
+import { formatKoreanDateLabel } from '../../../../lib/trips/korean-date-label';
+import { tripParticipantsPath } from '../../../../lib/trips/routes';
 import { listTripParticipants } from '../../../../lib/trips/trip-api';
 
 export default function FlightDetailScreen() {
@@ -64,6 +88,55 @@ export default function FlightDetailScreen() {
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [personalOpen, setPersonalOpen] = useState(false);
+  const [memoKey, setMemoKey] = useState<string | null>(null);
+  const [memoDraft, setMemoDraft] = useState('');
+  const [memoSaving, setMemoSaving] = useState(false);
+
+  // Device-only memo: the flight API has no memo field, so it is never uploaded or shared.
+  useEffect(() => {
+    let active = true;
+    if (!tripId || !flightId) {
+      return;
+    }
+    void getStoredAuthUser()
+      .then(async (user) => {
+        const key = flightPrivateMemoKey({ userId: user.id, tripId, flightId });
+        if (!active || !key) {
+          return;
+        }
+        setMemoKey(key);
+        const memo = await loadFlightPrivateMemo(AsyncStorage, key);
+        if (active) {
+          setMemoDraft(memo);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setMemoKey(null);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [flightId, tripId]);
+
+  const saveMemo = useCallback(async () => {
+    if (!memoKey || memoSaving) {
+      return;
+    }
+    setMemoSaving(true);
+    setFeedback(null);
+    try {
+      const saved = await saveFlightPrivateMemo(AsyncStorage, memoKey, memoDraft);
+      setMemoDraft(saved ?? '');
+      setFeedback(saved ? '메모를 이 기기에 저장했어요.' : '메모를 지웠어요.');
+    } catch {
+      setFeedback('메모를 저장할 수 없어요. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setMemoSaving(false);
+    }
+  }, [memoDraft, memoKey, memoSaving]);
 
   const loadParticipants = useCallback(async () => {
     if (!tripId) {
@@ -335,21 +408,47 @@ export default function FlightDetailScreen() {
       : [];
 
   return (
-    <TripScreen keyboardAware>
-      <TripScreenHeader helper={flightDetailPrivacyNotice(isPassenger)} title={card.title} />
-      <Card>
-        <Text style={styles.route}>{card.routeLabel}</Text>
-        <Text style={styles.helper}>{card.timeLabel}</Text>
-        <Text style={styles.helper}>탑승자 {card.passengerLabel}</Text>
-      </Card>
+    <TripScreen keyboardAware contentContainerStyle={[v3ScrollContentStyle, styles.screenContent]}>
+      <V3Label>{formatKoreanDateLabel(state.flight.departure.localDate)}</V3Label>
+      <V3Title>{card.title}</V3Title>
 
-      <Card>
-        <Text style={styles.sectionTitle}>공유 항공편 정보</Text>
-        <Text style={styles.helper}>일정 참여자는 누구나 편명, 공항, 날짜와 시간을 수정할 수 있어요.</Text>
+      <V3Card>
+        <View accessibilityLabel={card.timeLabel} accessible style={styles.ticketRow}>
+          <View style={styles.ticket}>
+            <Text style={styles.ticketText}>{endpointAirportLabel(state.flight.departure)}</Text>
+            <Text style={styles.ticketText}>{state.flight.departure.localTime}</Text>
+          </View>
+          <View style={[styles.ticket, styles.ticketPlane]}>
+            <View style={styles.ticketPlaneIcon}>
+              <Plane color={theme.color.v3.ticketIcon} size={42} strokeWidth={1.8} />
+            </View>
+          </View>
+          <View style={styles.ticket}>
+            <Text style={styles.ticketText}>{endpointAirportLabel(state.flight.arrival)}</Text>
+            <Text style={styles.ticketText}>{state.flight.arrival.localTime}</Text>
+            {state.flight.arrival.localDate !== state.flight.departure.localDate ? (
+              <Text style={styles.ticketDate}>{formatKoreanDateLabel(state.flight.arrival.localDate)}</Text>
+            ) : null}
+          </View>
+        </View>
+        <View style={styles.ticketDash} />
         {!editSharedOpen || !editDraft ? (
-          <SecondaryButton disabled={updatingShared} label="공유 항공편 정보 수정" onPress={openSharedEdit} />
+          <V3ListRow
+            accessibilityHint="일정 참여자는 누구나 편명, 공항, 날짜와 시간을 수정할 수 있어요."
+            disabled={updatingShared}
+            disclosure="navigate"
+            icon={
+              <IconTile>
+                <Pencil color={iconTileColor('coral')} size={V3_ICON_SIZE} strokeWidth={2} />
+              </IconTile>
+            }
+            label="공유 항공편 수정"
+            onPress={openSharedEdit}
+          />
         ) : (
-          <>
+          <View style={styles.cardForm}>
+            <Text style={styles.sectionTitle}>공유 항공편 수정</Text>
+            <Text style={styles.helper}>일정 참여자는 누구나 편명, 공항, 날짜와 시간을 수정할 수 있어요.</Text>
             <LabeledInput
               editable={!updatingShared}
               label="표시 이름"
@@ -440,39 +539,71 @@ export default function FlightDetailScreen() {
               placeholder="America/Los_Angeles"
               value={editDraft.arrivalTimeZone}
             />
-            <SecondaryButton
-              disabled={updatingShared}
-              label="닫기"
-              onPress={() => {
-                setEditSharedOpen(false);
-                setEditDraft(flightDetailToEditFormValues(state.flight));
-              }}
-            />
-            <PrimaryButton
+            <V3Button
               disabled={updatingShared}
               label="공유 정보 저장"
               loading={updatingShared}
               loadingLabel="저장 중"
               onPress={saveSharedEdit}
             />
-          </>
+            <V3Button
+              disabled={updatingShared}
+              label="닫기"
+              onPress={() => {
+                setEditSharedOpen(false);
+                setEditDraft(flightDetailToEditFormValues(state.flight));
+              }}
+              style={styles.tightButton}
+              tone="plain"
+            />
+          </View>
         )}
-      </Card>
+      </V3Card>
 
-      <Card>
-        <Text style={styles.sectionTitle}>탑승자 추가</Text>
-        <Text style={styles.helper}>현재 일정 참여자 중 아직 이 항공편 탑승자가 아닌 사람을 추가할 수 있어요.</Text>
-        {!addPassengersOpen ? (
-          <SecondaryButton disabled={addingPassengers} label="탑승자 추가" onPress={openAddPassengers} />
+      <V3SectionHeader
+        action={
+          addPassengersOpen
+            ? undefined
+            : {
+                accessibilityLabel: '탑승자 추가하기',
+                disabled: addingPassengers,
+                label: '추가하기',
+                onPress: openAddPassengers,
+              }
+        }
+        title={`탑승자 ${state.flight.passengers.length}명`}
+      />
+      <V3Card>
+        {state.flight.passengers.length === 0 ? (
+          <V3ListRow caption="추가하기로 일정 참여자를 탑승자로 넣을 수 있어요." label="탑승자 미지정" />
         ) : (
-          <>
+          state.flight.passengers.map((passenger) => (
+            <V3ListRow
+              accessibilityHint="여행 참여자 목록을 열어요."
+              caption="탑승자"
+              disclosure={tripId ? 'navigate' : undefined}
+              icon={
+                <IconTile tone="mint">
+                  <UserRound color={iconTileColor('mint')} size={V3_ICON_SIZE} strokeWidth={2} />
+                </IconTile>
+              }
+              key={passenger.participantId}
+              label={passenger.displayName.trim() || '탑승자'}
+              onPress={tripId ? () => router.push(tripParticipantsPath(tripId)) : undefined}
+            />
+          ))
+        )}
+        {addPassengersOpen ? (
+          <View style={styles.cardForm}>
+            <Text style={styles.sectionTitle}>탑승자 추가</Text>
+            <Text style={styles.helper}>현재 일정 참여자 중 아직 이 항공편 탑승자가 아닌 사람을 추가할 수 있어요.</Text>
             {participantsState.status === 'loading' ? (
               <Text style={styles.helper}>참여자 목록을 불러오는 중이에요.</Text>
             ) : null}
             {participantsState.status === 'error' ? (
               <>
                 <Text style={styles.helper}>{participantsState.message}</Text>
-                <SecondaryButton disabled={addingPassengers} label="다시 시도" onPress={loadParticipants} />
+                <V3Button disabled={addingPassengers} label="다시 시도" onPress={loadParticipants} tone="plain" />
               </>
             ) : null}
             {participantsState.status === 'success' ? (
@@ -508,102 +639,171 @@ export default function FlightDetailScreen() {
                     </Pressable>
                   ))
                 )}
-                <SecondaryButton
-                  disabled={addingPassengers}
-                  label="닫기"
-                  onPress={() => {
-                    setAddPassengersOpen(false);
-                    setSelectedPassengerIds([]);
-                  }}
-                />
-                <PrimaryButton
+                <V3Button
                   disabled={!canSubmitAddFlightPassengers(selectedPassengerIds, addingPassengers)}
                   label="선택한 탑승자 추가"
                   loading={addingPassengers}
                   loadingLabel="추가 중"
                   onPress={saveAddPassengers}
                 />
+                <V3Button
+                  disabled={addingPassengers}
+                  label="닫기"
+                  onPress={() => {
+                    setAddPassengersOpen(false);
+                    setSelectedPassengerIds([]);
+                  }}
+                  style={styles.tightButton}
+                  tone="plain"
+                />
               </>
             ) : null}
-          </>
-        )}
-      </Card>
+          </View>
+        ) : null}
+      </V3Card>
 
       {feedback ? <Text style={styles.feedback}>{feedback}</Text> : null}
 
+      <V3SectionHeader title="나만 보는 정보" />
       {isPassenger ? (
-        <Card>
-          <Text style={styles.sectionTitle}>내 항공권 정보</Text>
-          <LabeledInput
-            label="예약번호"
-            onChangeText={(value) => setDraft((current) => ({ ...current, reservationNumber: value }))}
-            placeholder="예: ABC123"
-            value={draft.reservationNumber}
+        <V3Card>
+          <V3ListRow
+            accessibilityHint="예약번호, 좌석, 체크인 링크, 탑승권과 메모를 관리해요."
+            caption="메모도 나에게만 보여요."
+            disclosure={personalOpen ? 'collapse' : 'expand'}
+            icon={
+              <IconTile tone="gold">
+                <Lock color={iconTileColor('gold')} size={V3_ICON_SIZE} strokeWidth={2} />
+              </IconTile>
+            }
+            label="예약번호와 좌석"
+            onPress={() => setPersonalOpen((open) => !open)}
           />
-          <LabeledInput
-            label="좌석"
-            onChangeText={(value) => setDraft((current) => ({ ...current, seat: value }))}
-            placeholder="예: 12A"
-            value={draft.seat}
-          />
-          <LabeledInput
-            autoCapitalize="none"
-            label="체크인 링크"
-            onChangeText={(value) => setDraft((current) => ({ ...current, checkInUrl: value }))}
-            placeholder="https://..."
-            value={draft.checkInUrl}
-          />
-          <PrimaryButton disabled={saving} label="저장" loading={saving} loadingLabel="저장 중" onPress={save} />
-          <View style={styles.divider} />
-          <Text style={styles.sectionTitle}>탑승권 이미지</Text>
-          <Text style={styles.helper}>
-            {boardingPass?.exists
-              ? `${boardingPass.contentType ?? '이미지'} · ${boardingPass.byteSize ?? 0} bytes`
-              : '아직 탑승권 이미지가 없어요.'}
-          </Text>
-          {boardingPass?.exists ? (
-            <>
-              <SecondaryButton
-                disabled={opening}
-                label={opening ? '여는 중...' : '탑승권 열기'}
-                onPress={openBoardingPass}
+          {personalOpen ? (
+            <View style={styles.cardForm}>
+              <Text style={styles.sectionTitle}>내 항공권 정보</Text>
+              <LabeledInput
+                label="예약번호"
+                onChangeText={(value) => setDraft((current) => ({ ...current, reservationNumber: value }))}
+                placeholder="예: ABC123"
+                value={draft.reservationNumber}
               />
-              <SecondaryButton
-                disabled={uploading}
-                label={uploading ? '교체 중...' : '탑승권 교체'}
-                onPress={uploadBoardingPass}
+              <LabeledInput
+                label="좌석"
+                onChangeText={(value) => setDraft((current) => ({ ...current, seat: value }))}
+                placeholder="예: 12A"
+                value={draft.seat}
               />
-              <SecondaryButton
-                disabled={deleting}
-                label={deleting ? '삭제 중...' : '탑승권 삭제'}
-                onPress={deleteBoardingPass}
+              <LabeledInput
+                autoCapitalize="none"
+                label="체크인 링크"
+                onChangeText={(value) => setDraft((current) => ({ ...current, checkInUrl: value }))}
+                placeholder="https://..."
+                value={draft.checkInUrl}
               />
-            </>
-          ) : (
-            <SecondaryButton
-              disabled={uploading}
-              label={uploading ? '올리는 중...' : '탑승권 추가'}
-              onPress={uploadBoardingPass}
-            />
-          )}
-        </Card>
+              <V3Button disabled={saving} label="저장" loading={saving} loadingLabel="저장 중" onPress={save} />
+
+              <Text style={styles.sectionTitle}>메모</Text>
+              <LabeledInput
+                accessibilityHint="이 메모는 서버로 보내지 않고 이 기기에만 저장돼요."
+                editable={Boolean(memoKey)}
+                label="메모"
+                maxLength={FLIGHT_PRIVATE_MEMO_MAX_LENGTH}
+                multiline
+                onChangeText={setMemoDraft}
+                placeholder="예: 수하물 1개, 라운지 이용"
+                style={styles.memoInput}
+                textAlignVertical="top"
+                value={memoDraft}
+              />
+              <Text style={styles.helper}>
+                {memoKey
+                  ? '이 기기에만 저장돼요. 다른 탑승자에게 보이지 않아요.'
+                  : '로그인 정보를 확인한 뒤 메모를 쓸 수 있어요.'}
+              </Text>
+              <V3Button
+                disabled={!memoKey || memoSaving}
+                label="메모 저장"
+                loading={memoSaving}
+                loadingLabel="저장 중"
+                onPress={saveMemo}
+                style={styles.tightButton}
+                tone="pale"
+              />
+
+              <Text style={styles.sectionTitle}>탑승권 이미지</Text>
+              <Text style={styles.helper}>
+                {boardingPass?.exists
+                  ? `${boardingPass.contentType ?? '이미지'} · ${boardingPass.byteSize ?? 0} bytes`
+                  : '아직 탑승권 이미지가 없어요.'}
+              </Text>
+              {boardingPass?.exists ? (
+                <>
+                  <V3Button
+                    disabled={opening}
+                    label={opening ? '여는 중...' : '탑승권 열기'}
+                    onPress={openBoardingPass}
+                    tone="pale"
+                  />
+                  <V3Button
+                    disabled={uploading}
+                    label={uploading ? '교체 중...' : '탑승권 교체'}
+                    onPress={uploadBoardingPass}
+                    style={styles.tightButton}
+                    tone="plain"
+                  />
+                  <V3Button
+                    disabled={deleting}
+                    label={deleting ? '삭제 중...' : '탑승권 삭제'}
+                    onPress={deleteBoardingPass}
+                    style={styles.tightButton}
+                    tone="plain"
+                  />
+                </>
+              ) : (
+                <V3Button
+                  disabled={uploading}
+                  label={uploading ? '올리는 중...' : '탑승권 추가'}
+                  onPress={uploadBoardingPass}
+                  tone="pale"
+                />
+              )}
+            </View>
+          ) : null}
+        </V3Card>
       ) : (
-        <Card>
-          <Text style={styles.sectionTitle}>개인 정보 비공개</Text>
-          <Text style={styles.helper}>이 항공편의 다른 탑승자 예약번호, 좌석, 탑승권은 표시되지 않아요.</Text>
-        </Card>
+        <V3Card>
+          <V3ListRow
+            caption="이 항공편의 다른 탑승자 예약번호, 좌석, 탑승권은 표시되지 않아요."
+            icon={
+              <IconTile tone="gold">
+                <Lock color={iconTileColor('gold')} size={V3_ICON_SIZE} strokeWidth={2} />
+              </IconTile>
+            }
+            label="개인 정보 비공개"
+          />
+        </V3Card>
       )}
     </TripScreen>
   );
 }
 
-function LabeledInput({ label, ...inputProps }: { label: string } & ComponentProps<typeof TextInput>) {
+function LabeledInput({ label, style, ...inputProps }: { label: string } & ComponentProps<typeof TextInput>) {
   return (
     <View style={styles.inputGroup}>
       <Text style={styles.inputLabel}>{label}</Text>
-      <TextInput placeholderTextColor={theme.color.textMuted} style={styles.input} {...inputProps} />
+      <TextInput
+        accessibilityLabel={label}
+        placeholderTextColor={theme.color.v3.muted}
+        style={[styles.input, style]}
+        {...inputProps}
+      />
     </View>
   );
+}
+
+function endpointAirportLabel(endpoint: FlightDetail['departure']): string {
+  return endpoint.airportText.trim() || endpoint.airportCode?.trim() || '공항';
 }
 
 function personalDetailToDraft(detail: MyFlightPersonalDetail | null | undefined) {
@@ -708,95 +908,134 @@ function uploadErrorMessage(error: unknown): string {
 }
 
 const styles = StyleSheet.create({
-  addPassengerName: {
-    color: theme.color.textStrong,
+  screenContent: {
+    alignItems: 'stretch',
+  },
+  ticketRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    paddingBottom: 18,
+    paddingTop: 22,
+  },
+  ticket: {
+    alignItems: 'center',
+    flex: 1,
+    gap: 4,
+  },
+  ticketText: {
+    color: theme.color.v3.ink,
     fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.body,
+    fontVariant: ['tabular-nums'],
+    fontSize: 22,
+    fontWeight: theme.font.weight.bold,
+    textAlign: 'center',
+  },
+  ticketDate: {
+    color: theme.color.v3.muted,
+    fontFamily: theme.font.family.bold,
+    fontSize: 12,
+    fontWeight: theme.font.weight.bold,
+    textAlign: 'center',
+  },
+  ticketPlane: {
+    justifyContent: 'center',
+  },
+  ticketPlaneIcon: {
+    transform: [{ rotate: '45deg' }],
+  },
+  ticketDash: {
+    borderColor: theme.color.v3.dash,
+    borderStyle: 'dashed',
+    borderTopWidth: 2,
+    marginBottom: 4,
+  },
+  cardForm: {
+    gap: 12,
+    paddingBottom: 8,
+    paddingTop: 4,
+  },
+  tightButton: {
+    marginTop: -12,
+  },
+  addPassengerName: {
+    color: theme.color.v3.ink,
+    fontFamily: theme.font.family.bold,
+    fontSize: 16,
     fontWeight: theme.font.weight.bold,
   },
   addPassengerRow: {
     alignItems: 'center',
-    borderColor: theme.color.borderSubtle,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
+    backgroundColor: theme.color.v3.button.plain.bg,
+    borderRadius: 15,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    minHeight: theme.layout.controlH,
-    paddingHorizontal: theme.space[4],
-    paddingVertical: theme.space[3],
+    minHeight: 50,
+    paddingHorizontal: 16,
   },
   addPassengerRowSelected: {
-    backgroundColor: theme.color.surfaceSoft,
-    borderColor: theme.color.uiAccent,
+    backgroundColor: theme.color.v3.mint.bg,
   },
   addPassengerState: {
-    color: theme.color.textMuted,
+    color: theme.color.v3.muted,
     fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.caption,
+    fontSize: 14,
     fontWeight: theme.font.weight.bold,
   },
   addPassengerStateSelected: {
-    color: theme.color.uiAccent,
+    color: theme.color.v3.mint.fg,
   },
   disabled: {
     opacity: 0.5,
   },
   pressed: {
-    backgroundColor: theme.color.surfaceSoft,
-  },
-  divider: {
-    backgroundColor: theme.color.borderSubtle,
-    height: 1,
-    width: '100%',
+    opacity: 0.75,
   },
   feedback: {
-    color: theme.color.uiAccent,
+    color: theme.color.v3.mint.fg,
     fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.body,
+    fontSize: 14,
     fontWeight: theme.font.weight.bold,
+    textAlign: 'center',
   },
   helper: {
-    color: theme.color.textMuted,
+    color: theme.color.v3.muted,
     fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.body,
-    lineHeight: theme.font.size.body * theme.font.leading.normal,
+    fontSize: 14,
+    lineHeight: 20,
   },
   input: {
-    backgroundColor: theme.color.surfaceSunken,
-    borderColor: theme.color.borderDefault,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    color: theme.color.textStrong,
+    backgroundColor: theme.color.v3.button.plain.bg,
+    borderRadius: 15,
+    color: theme.color.v3.ink,
     fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.body,
-    minHeight: theme.layout.controlH,
-    paddingHorizontal: theme.space[4],
+    fontSize: 16,
+    minHeight: 50,
+    paddingHorizontal: 16,
+  },
+  memoInput: {
+    minHeight: 96,
+    paddingTop: 14,
   },
   inputGroup: {
-    gap: theme.space[2],
+    gap: 6,
   },
   inputLabel: {
-    color: theme.color.textBody,
+    color: theme.color.v3.ink,
     fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.body,
-    fontWeight: theme.font.weight.bold,
-  },
-  route: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.subhead,
+    fontSize: 14,
     fontWeight: theme.font.weight.bold,
   },
   sectionTitle: {
-    color: theme.color.textStrong,
+    color: theme.color.v3.ink,
     fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.subhead,
+    fontSize: 16,
     fontWeight: theme.font.weight.bold,
+    marginTop: 4,
   },
   subsectionTitle: {
-    color: theme.color.textBody,
+    color: theme.color.v3.accent,
     fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.body,
+    fontSize: 14,
     fontWeight: theme.font.weight.bold,
   },
 });

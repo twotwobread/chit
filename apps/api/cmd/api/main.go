@@ -144,6 +144,7 @@ func run() error {
 
 	config := server.ConfigFromEnv()
 	objectStorage := objectStorageConfigFromEnv()
+	var boardingBucket string
 	switch provider := objectStorageProvider(objectStorage); provider {
 	case "", "gcs":
 		boardingPassGCS := boardingPassGCSConfigFromEnv()
@@ -153,6 +154,7 @@ func run() error {
 				return err
 			}
 			defer boardingPassStore.Close()
+			boardingBucket = boardingPassGCS.Bucket
 			config.BoardingPassObjectStore = boardingPassStore
 		}
 		expenseReceiptGCS := expenseReceiptGCSConfigFromEnv()
@@ -178,10 +180,21 @@ func run() error {
 			return err
 		}
 		defer sharedStore.Close()
+		boardingBucket = objectStorage.Bucket
 		config.BoardingPassObjectStore = flight.NewObjectStorageBoardingPassObjectStore(sharedStore)
 		config.ExpenseReceiptObjectStore = trip.NewObjectStorageExpenseReceiptObjectStore(sharedStore)
 	default:
 		return fmt.Errorf("unsupported OBJECT_STORAGE_PROVIDER %q", provider)
+	}
+
+	if config.BoardingPassObjectStore != nil {
+		workerCtx, cancelWorker := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			store.RunBoardingCleanup(workerCtx, boardingBucket, config.BoardingPassObjectStore)
+		}()
+		defer func() { cancelWorker(); <-done }()
 	}
 
 	addr := apiListenAddress(os.Getenv("API_LISTEN_HOST"), os.Getenv("PORT"))

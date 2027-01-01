@@ -195,5 +195,5 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.pill,
   },
   button: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 11, fontWeight: '600' },
+  label: { fontSize: theme.font.size.caption, fontFamily: theme.font.family.bold, textAlign: 'center' },
 });

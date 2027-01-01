@@ -1,14 +1,24 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SettingRow, SettingsList } from '../lib/account-ui/AccountRows';
-import { Avatar, BrandStamp, EmptyState, ErrorState, ScreenBackground, SkeletonCard } from '../lib/design';
+import { Bell, Info, UserRound } from 'lucide-react-native';
+import { EmptyState, ErrorState, ScreenBackground, SkeletonCard } from '../lib/design';
 import { dockClearance } from '../lib/navigation/floating-dock-layout';
 import { getRootScreenContentTopPadding } from '../lib/navigation/root-screen-layout';
 import { AppInfoLegalRows, MyTripsSection } from '../lib/trip-ui/MyPageParts';
+import {
+  IconTile,
+  iconTileColor,
+  V3_ICON_SIZE,
+  V3Card,
+  V3ListRow,
+  V3SectionHeader,
+  V3Title,
+} from '../lib/trip-ui/SecondaryScreenRows';
 import { styles } from '../lib/trip-ui/MyPageStyles';
 import { useMyPageController } from '../lib/trip-ui/useMyPageController';
+import { WishlistNotes } from '../lib/trip-ui/WishlistNotes';
 
 export default function MyPageScreen() {
   const insets = useSafeAreaInsets();
@@ -23,10 +33,7 @@ export default function MyPageScreen() {
         ]}
       >
         <View style={styles.column}>
-          <BrandStamp size="md" />
-          <Text accessibilityRole="header" style={styles.title}>
-            마이페이지
-          </Text>
+          <V3Title>마이페이지</V3Title>
           {state.status === 'loading' && <SkeletonCard title="마이페이지를 불러오는 중..." />}
           {state.status === 'needsLogin' && (
             <EmptyState
@@ -44,33 +51,46 @@ export default function MyPageScreen() {
           )}
           {state.status === 'ready' && (
             <>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/account')}
-                style={({ pressed }) => [styles.profile, pressed && styles.pressed]}
-              >
-                <Avatar name={state.me.user.displayName} size={44} />
-                <View style={styles.grow}>
-                  <Text style={styles.name}>{state.me.user.displayName.trim() || '이름 없음'}</Text>
-                  {!!state.me.user.email && <Text style={styles.meta}>{state.me.user.email}</Text>}
-                </View>
-                <Text style={styles.link}>계정 관리</Text>
-              </Pressable>
+              <V3Card>
+                <V3ListRow
+                  accessibilityHint="계정 관리 화면으로 이동해요."
+                  disclosure="navigate"
+                  icon={
+                    <IconTile>
+                      <UserRound color={iconTileColor('coral')} size={V3_ICON_SIZE} strokeWidth={2} />
+                    </IconTile>
+                  }
+                  label={state.me.user.displayName.trim() || '이름 없음'}
+                  caption="계정 관리"
+                  onPress={() => router.push('/account')}
+                />
+              </V3Card>
               <MyTripsSection state={tripState} onRetry={loadTrips} />
-              <View style={styles.section}>
-                <Text accessibilityRole="header" style={styles.title}>
-                  설정
-                </Text>
-                <SettingsList>
-                  <SettingRow first label="알림" onPress={() => router.push('/notifications')} />
-                  <SettingRow
-                    label="앱 정보"
-                    affordance={appInfo ? '접기' : '펼치기'}
-                    onPress={() => setAppInfo((v) => !v)}
-                  />
-                  {appInfo && <AppInfoLegalRows state={legalLinkState} onOpen={openLegalLinkRow} />}
-                </SettingsList>
-              </View>
+              <WishlistNotes mode="manage" />
+              <V3SectionHeader title="설정" />
+              <V3Card>
+                <V3ListRow
+                  disclosure="navigate"
+                  icon={
+                    <IconTile tone="gold">
+                      <Bell color={iconTileColor('gold')} size={V3_ICON_SIZE} strokeWidth={2} />
+                    </IconTile>
+                  }
+                  label="알림"
+                  onPress={() => router.push('/notifications')}
+                />
+                <V3ListRow
+                  disclosure={appInfo ? 'collapse' : 'expand'}
+                  icon={
+                    <IconTile tone="blue">
+                      <Info color={iconTileColor('blue')} size={V3_ICON_SIZE} strokeWidth={2} />
+                    </IconTile>
+                  }
+                  label="앱 정보"
+                  onPress={() => setAppInfo((v) => !v)}
+                />
+                {appInfo && <AppInfoLegalRows state={legalLinkState} onOpen={openLegalLinkRow} />}
+              </V3Card>
             </>
           )}
         </View>

@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { Wallet } from 'lucide-react-native';
+import { ChitIcon } from '../design/ChitIcon';
 import { theme } from '../design';
 import { useWalletSwipe } from './useWalletSwipe';
 
@@ -23,7 +23,7 @@ export function TripWalletHandle({ onOpen }: { onOpen: () => void }) {
               stroke={theme.color.borderDefault}
             />
           </Svg>
-          <Wallet size={19} strokeWidth={1.8} color={theme.color.textBody} />
+          <ChitIcon name="wallet" size={22} />
         </View>
       </Pressable>
     </View>

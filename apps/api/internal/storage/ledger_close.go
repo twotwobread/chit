@@ -109,7 +109,46 @@ func (s *Store) PersonalRequests(ctx context.Context, user string) ([]trip.Perso
 	}
 	out := make([]trip.PersonalRequest, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, trip.PersonalRequest{ID: r.ID, EventID: r.EventID, EventTitle: r.EventTitle, TripID: r.TripID, Sending: r.Sending, Counterpart: r.Counterpart, Currency: r.Currency, AmountMinor: r.AmountMinor})
+		out = append(out, trip.PersonalRequest{Status: r.Status, ID: r.ID, EventID: r.EventID, EventTitle: r.EventTitle, TripID: r.TripID, Sending: r.Sending, Counterpart: r.Counterpart, Currency: r.Currency, AmountMinor: r.AmountMinor})
 	}
 	return out, nil
+}
+
+func (s *Store) UpdateTransfer(ctx context.Context, user, id, action string) error {
+	// READ COMMITTED gives the status query a fresh snapshot after acquiring the lock.
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.queries.WithTx(tx)
+	requestID := mustUUID(id)
+	sending, err := q.LockPersonalTransfer(ctx, db.LockPersonalTransferParams{UserID: mustUUID(user), RequestID: requestID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return trip.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	status, err := q.PersonalTransferStatus(ctx, requestID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		status = "pending"
+	} else if err != nil {
+		return err
+	}
+	next, err := trip.TransferTransition(status, sending, action)
+	if err != nil {
+		return err
+	}
+	if next != status {
+		if next == "sent" {
+			err = q.RecordTransferSent(ctx, requestID)
+		} else {
+			err = q.RecordTransferConfirmed(ctx, requestID)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
 }

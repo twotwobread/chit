@@ -1,3 +1,5 @@
+import { allocateMixedSplit } from './mixed-split';
+import { currencyNames, formatMoney, isZeroDecimalCurrency } from './currencies';
 import type { Href } from 'expo-router';
 
 import type {
@@ -8,6 +10,7 @@ import type {
   ExpenseSplit,
   GetDayScheduleItemsResponse,
   ExpenseCategory,
+  PaymentMethod,
   ExpenseKind,
   SupportedCurrency,
   TripParticipantListItem,
@@ -147,8 +150,6 @@ export type QuickExpenseViewModel = {
   helper: string | null;
   emptyMessage: string | null;
 };
-
-const zeroDecimalCurrencies = new Set<SupportedCurrency>(['KRW', 'JPY']);
 
 export type QuickExpenseReturnTo = 'settle' | 'expenses';
 
@@ -423,6 +424,7 @@ export function buildQuickExpenseViewModel({
   selectedSplitParticipantIds,
   selectedTripDayId,
   selectedTripPlaceId,
+  allowTitleOnly = false,
   shouldChooseItem,
 }: {
   amountInput?: string;
@@ -434,6 +436,7 @@ export function buildQuickExpenseViewModel({
   selectedSplitParticipantIds?: string[];
   selectedTripDayId?: string | null;
   selectedTripPlaceId?: string | null;
+  allowTitleOnly?: boolean;
   shouldChooseItem: boolean;
 }): QuickExpenseViewModel {
   const itineraryList = itineraries && itineraries.length > 0 ? orderedItineraries(itineraries) : [itinerary];
@@ -480,7 +483,7 @@ export function buildQuickExpenseViewModel({
     dayLabel: isAllDayMode ? '전체 일정' : formatTripDayLabel(itinerary.day.dayOrder),
     formattedDate: isAllDayMode ? itineraryDateRangeLabel(itineraryList) : formatTripDayDate(itinerary.day.date),
     currency,
-    currencyLabel: currencyLabel(currency),
+    currencyLabel: currencyNames[currency],
     selectedItem,
     selectedTripDayId: activeTripDayId,
     dayOptions,
@@ -508,10 +511,8 @@ export function buildQuickExpenseViewModel({
           : '현재 일정을 확정할 수 없어 오늘 일정에서 연결할 일정을 선택해주세요.'
         : null,
     emptyMessage:
-      itemOptions.length === 0 && !selectedTripPlaceId
-        ? isAllDayMode
-          ? null
-          : '오늘 일정에 등록된 일정이 없어 지출을 저장할 수 없어요.'
+      !allowTitleOnly && !isAllDayMode && !itemOptions.length && !selectedTripPlaceId
+        ? '오늘 일정에 등록된 일정이 없어 지출을 저장할 수 없어요.'
         : null,
   };
 }
@@ -525,7 +526,7 @@ export function parseAmountMinor(
     return amountError();
   }
 
-  if (zeroDecimalCurrencies.has(currency)) {
+  if (isZeroDecimalCurrency(currency)) {
     if (!/^\d+$/.test(normalized)) {
       return amountError();
     }
@@ -547,24 +548,14 @@ export function parseAmountMinor(
   return { ok: true, amountMinor: amount };
 }
 
-export function formatMoney(amountMinor: number, currency: SupportedCurrency): string {
-  if (currency === 'KRW') {
-    return `${formatInteger(amountMinor)}원`;
-  }
-  if (currency === 'JPY') {
-    return `${formatInteger(amountMinor)}엔`;
-  }
-  const amount = (amountMinor / 100).toFixed(2);
-  const [major, fraction] = amount.split('.');
-  const prefix = currency === 'USD' ? '$' : '€';
-  return `${prefix}${formatInteger(Number(major))}.${fraction}`;
-}
+export { formatMoney } from './currencies';
 
 export function formatAmountInput(amountMinor: number, currency: SupportedCurrency): string {
-  if (currency === 'KRW' || currency === 'JPY') {
+  if (isZeroDecimalCurrency(currency)) {
     return String(amountMinor);
   }
-  return (amountMinor / 100).toFixed(2);
+  const magnitude = Math.abs(amountMinor);
+  return `${amountMinor < 0 ? '-' : ''}${Math.floor(magnitude / 100)}.${String(magnitude % 100).padStart(2, '0')}`;
 }
 
 export function buildDefaultEqualSplitPreview({
@@ -721,6 +712,7 @@ export function buildQuickExpenseMemoUpdateRequest({
     splitPolicy: createRequest.splitPolicy,
     ...(createRequest.currency ? { currency: createRequest.currency } : {}),
     ...(createRequest.expenseCategory ? { expenseCategory: createRequest.expenseCategory } : {}),
+    ...(createRequest.paymentMethod ? { paymentMethod: createRequest.paymentMethod } : {}),
     ...(createRequest.expenseKind ? { expenseKind: createRequest.expenseKind } : {}),
     ...(createRequest.participantIds ? { participantIds: createRequest.participantIds } : {}),
     ...(createRequest.splits ? { splits: createRequest.splits } : {}),
@@ -739,6 +731,7 @@ export function buildCreateQuickExpenseRequest({
   scheduleItemId,
   tripPlaceId,
   expenseCategory,
+  paymentMethod,
   expenseKind,
   splitPolicy,
   participantIds,
@@ -754,6 +747,7 @@ export function buildCreateQuickExpenseRequest({
   scheduleItemId: string | null;
   tripPlaceId?: string | null;
   expenseCategory?: ExpenseCategory;
+  paymentMethod?: PaymentMethod;
   expenseKind?: ExpenseKind;
   splitPolicy: QuickExpenseSplitPolicy;
   participantIds: string[];
@@ -772,7 +766,7 @@ export function buildCreateQuickExpenseRequest({
     manualSplitInputs,
     payerParticipantId,
   });
-  const normalizedTripPlaceId = tripPlaceId?.trim() || null;
+  const normalizedTripPlaceId = scheduleItemId ? null : tripPlaceId?.trim() || null;
   const normalizedExpenseKind = expenseKind ?? 'regular';
   const normalizedIncludeInSettlement =
     includeInSettlement ?? (normalizedExpenseKind === 'public_fund' ? false : undefined);
@@ -796,6 +790,7 @@ export function buildCreateQuickExpenseRequest({
     tripPlaceId: normalizedTripPlaceId,
     amountMinor: validation.parsedAmount.amountMinor,
     currency,
+    ...(paymentMethod ? { paymentMethod } : {}),
     ...(expenseCategory ? { expenseCategory } : {}),
     ...(expenseKind ? { expenseKind: normalizedExpenseKind } : {}),
     payerParticipantId,
@@ -834,6 +829,7 @@ export function buildCreateTripExpenseRequest({
   scheduleItemId,
   tripPlaceId,
   expenseCategory,
+  paymentMethod,
   splitPolicy,
   participantIds,
   manualSplitInputs,
@@ -850,6 +846,7 @@ export function buildCreateTripExpenseRequest({
   scheduleItemId: string | null;
   tripPlaceId?: string | null;
   expenseCategory?: ExpenseCategory;
+  paymentMethod?: PaymentMethod;
   splitPolicy: QuickExpenseSplitPolicy;
   participantIds: string[];
   manualSplitInputs: QuickExpenseManualSplitInput[];
@@ -867,7 +864,7 @@ export function buildCreateTripExpenseRequest({
     payerParticipantId,
   });
   const title = titleInput.trim();
-  const normalizedTripPlaceId = tripPlaceId?.trim() || null;
+  const normalizedTripPlaceId = scheduleItemId ? null : tripPlaceId?.trim() || null;
   if (title === '' && !scheduleItemId && !normalizedTripPlaceId) {
     validation.errors.title = '지출명을 입력해주세요.';
   }
@@ -888,6 +885,7 @@ export function buildCreateTripExpenseRequest({
     tripPlaceId: normalizedTripPlaceId,
     amountMinor: validation.parsedAmount.amountMinor,
     currency,
+    ...(paymentMethod ? { paymentMethod } : {}),
     ...(expenseCategory ? { expenseCategory } : {}),
     payerParticipantId,
     splitPolicy,
@@ -987,7 +985,7 @@ function parseManualSplitAmountInput(
   if (normalized === '') {
     return { status: 'empty' };
   }
-  if (zeroDecimalCurrencies.has(currency) ? /^0+$/.test(normalized) : /^0+(\.0{1,2})?$/.test(normalized)) {
+  if (isZeroDecimalCurrency(currency) ? /^0+$/.test(normalized) : /^0+(\.0{1,2})?$/.test(normalized)) {
     return { status: 'empty' };
   }
   const parsed = parseAmountMinor(input, currency);
@@ -1002,6 +1000,11 @@ function compareParticipantsForSplit(left: TripParticipantListItem, right: TripP
   if (joinedDiff !== 0) {
     return joinedDiff;
   }
+  // Date.parse discards precision below milliseconds from the server's RFC 3339 timestamps.
+  const subMillisecondDiff = subMillisecondNanos(left.joinedAt) - subMillisecondNanos(right.joinedAt);
+  if (subMillisecondDiff !== 0) {
+    return subMillisecondDiff;
+  }
   if (left.participantId < right.participantId) {
     return -1;
   }
@@ -1009,6 +1012,11 @@ function compareParticipantsForSplit(left: TripParticipantListItem, right: TripP
     return 1;
   }
   return 0;
+}
+
+function subMillisecondNanos(value: string): number {
+  const fraction = /\.(\d+)/.exec(value)?.[1] ?? '';
+  return Number(fraction.slice(3, 9).padEnd(6, '0'));
 }
 
 function joinedAtTime(value: string): number {
@@ -1076,23 +1084,45 @@ function normalizeParticipantDisplayName(value: string): string {
   return value.trim() || '참여자';
 }
 
-function currencyLabel(currency: SupportedCurrency): string {
-  switch (currency) {
-    case 'KRW':
-      return '원';
-    case 'JPY':
-      return '엔';
-    case 'USD':
-      return '달러';
-    case 'EUR':
-      return '유로';
-  }
-}
-
-function formatInteger(value: number): string {
-  return new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 }).format(value);
-}
-
 function amountError(): { ok: false; message: string } {
   return { ok: false, message: '금액을 1 이상 입력해주세요.' };
+}
+
+export function buildMixedPreview({
+  amountInput,
+  currency,
+  sourceInput,
+  sourceCurrency,
+  adjusted = false,
+  people,
+}: {
+  amountInput: string;
+  currency: SupportedCurrency;
+  sourceInput: string;
+  sourceCurrency: SupportedCurrency;
+  adjusted?: boolean;
+  people: QuickExpenseManualSplitInput[];
+}):
+  | { rows: null; error: string }
+  | { rows: (QuickExpenseManualSplitInput & { amountMinor: number })[]; sharedMinor: number } {
+  const total = parseAmountMinor(amountInput, currency);
+  if (!total.ok) return { rows: null, error: '먼저 결제 금액을 입력해 주세요.' };
+  const source = sourceCurrency === currency && !adjusted ? total : parseAmountMinor(sourceInput, sourceCurrency);
+  if (!source.ok) return { rows: null, error: '영수증 총액을 확인해 주세요.' };
+  let sharedMinor = source.amountMinor;
+  const items = [];
+  for (const person of people) {
+    const value = parseManualSplitAmountInput(person.amountInput, sourceCurrency);
+    if (value.status === 'invalid') return { rows: null, error: '개인 금액을 확인해 주세요.' };
+    const personalMinor = value.status === 'valid' ? value.amountMinor : 0;
+    sharedMinor -= personalMinor;
+    if (sharedMinor < 0) return { rows: null, error: '개인 금액의 합이 영수증 총액보다 커요.' };
+    items.push({ participantId: person.participantId, personalMinor });
+  }
+  const rows = allocateMixedSplit(total.amountMinor, source.amountMinor, items);
+  if (!rows) return { rows: null, error: '참여자를 확인해 주세요.' };
+  return {
+    rows: rows.map((row) => ({ ...row, amountInput: formatAmountInput(row.amountMinor, currency) })),
+    sharedMinor,
+  };
 }

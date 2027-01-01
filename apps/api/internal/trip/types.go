@@ -104,6 +104,9 @@ type CreateManualTripPlaceInput struct {
 }
 
 type CreateQuickExpenseInput struct {
+	PaymentMethod       *string
+	WalletSource        *string
+	RequestID           *string
 	ScheduleItemID      *string
 	TripPlaceID         *string
 	AmountMinor         int64
@@ -118,9 +121,13 @@ type CreateQuickExpenseInput struct {
 	ClientMutationID    *string
 	Memo                *string
 	ReceiptDraftID      *string
+	Calculation         *string
 }
 
 type CreateTripExpenseInput struct {
+	PaymentMethod       *string
+	WalletSource        *string
+	RequestID           *string
 	Title               *string
 	ExpenseDate         string
 	TripDayID           *string
@@ -137,6 +144,7 @@ type CreateTripExpenseInput struct {
 	Memo                *string
 	IncludeInSettlement *bool
 	ReceiptDraftID      *string
+	Calculation         *string
 }
 
 type CreateEventExpenseInput struct {
@@ -157,6 +165,7 @@ type CreateEventExpenseInput struct {
 type UpdateEventExpenseInput = CreateEventExpenseInput
 
 type UpdateExpenseInput struct {
+	PaymentMethod       *string
 	AmountMinor         int64
 	Currency            *string
 	ExpenseCategory     *string
@@ -170,6 +179,7 @@ type UpdateExpenseInput struct {
 	ScheduleItemID      *string
 	TripPlaceID         *string
 	IncludeInSettlement *bool
+	Calculation         *string
 }
 
 type ManualExpenseSplitInput struct {
@@ -336,6 +346,9 @@ type CreateManualTripPlaceRecord struct {
 }
 
 type CreateQuickExpenseRecord struct {
+	PaymentMethod       *string
+	WalletSource        *string
+	RequestID           *string
 	TripID              string
 	TripDayID           string
 	ScheduleItemID      *string
@@ -353,9 +366,13 @@ type CreateQuickExpenseRecord struct {
 	Memo                *string
 	ReceiptDraftID      *string
 	CreatedBy           string
+	Calculation         *string `json:"-"` // Private input must not enter the wallet replay payload.
 }
 
 type CreateTripExpenseRecord struct {
+	PaymentMethod       *string
+	WalletSource        *string
+	RequestID           *string
 	TripID              string
 	Title               *string
 	ExpenseDate         time.Time
@@ -374,6 +391,7 @@ type CreateTripExpenseRecord struct {
 	IncludeInSettlement bool
 	ReceiptDraftID      *string
 	CreatedBy           string
+	Calculation         *string `json:"-"` // Private input must not enter the wallet replay payload.
 }
 
 type EventExpenseRecord struct {
@@ -395,6 +413,7 @@ type EventExpenseRecord struct {
 }
 
 type UpdateExpenseRecord struct {
+	PaymentMethod       *string
 	TripID              string
 	TripDayID           string
 	ExpenseID           string
@@ -411,6 +430,9 @@ type UpdateExpenseRecord struct {
 	ScheduleItemID      *string
 	TripPlaceID         *string
 	IncludeInSettlement *bool
+	// Calculation: nil keeps the stored value unless amount, currency, or splits
+	// change; "" clears it; any other value replaces it (original author only).
+	Calculation *string
 }
 
 type ExpenseSplitParticipant struct {
@@ -901,6 +923,9 @@ type ExpenseSplit struct {
 }
 
 type Expense struct {
+	CanEditCalculation  *bool
+	PaymentMethod       *string
+	WalletSource        *string
 	ID                  string
 	TripID              string
 	EventID             string
@@ -923,6 +948,8 @@ type Expense struct {
 	IncludeInSettlement bool
 	Receipt             ExpenseReceiptSummary
 	CreatedAt           time.Time
+	// Calculation is private to the submitting user; it is never set for other viewers.
+	Calculation *string
 }
 
 type GetExpenseResult struct {
@@ -962,6 +989,8 @@ type DayExpenseSplitListItem struct {
 }
 
 type DayExpenseListItem struct {
+	PaymentMethod       *string
+	WalletSource        *string
 	ID                  string
 	AnchorType          string
 	TripDayID           *string
@@ -980,6 +1009,8 @@ type DayExpenseListItem struct {
 	IncludeInSettlement bool
 	Receipt             ExpenseReceiptSummary
 	CreatedAt           time.Time
+	// Calculation is private to the submitting user; it is never set for other viewers.
+	Calculation *string
 }
 
 type ListDayExpensesResult struct {

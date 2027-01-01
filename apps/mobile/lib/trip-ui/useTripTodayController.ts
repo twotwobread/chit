@@ -6,6 +6,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import {
   type DayExpenseListItem,
+  type PaymentMethod,
   type GetDayScheduleItemsResponse,
   type GetTripDetailResponse,
   type SupportedCurrency,
@@ -26,7 +27,7 @@ import {
 import { listTripFlights } from '../flights/flight-api';
 import { buildTodayFlightCard, type TodayFlightCardViewModel } from '../flights/today';
 import { getGooglePlaceDetails } from '../places/client';
-import { createQuickExpense, listDayExpenses } from '../trips/expense-api';
+import { listDayExpenses } from '../trips/expense-api';
 import {
   createRoutePreview,
   getTripDayItinerary,
@@ -38,6 +39,7 @@ import { listTripParticipants, updateTrip } from '../trips/trip-api';
 import { openTodayNavigationDestination } from '../trips/today-navigation';
 import { buildTodaySpendSummaryViewModel, type TodaySpendSummaryViewModel } from '../trips/today-spend';
 import {
+  formatAmountInput,
   buildCreateQuickExpenseRequest,
   buildDefaultSplitParticipantIds,
   buildSavedEqualSplitSummary,
@@ -56,7 +58,7 @@ import {
   type OfflineQuickExpenseQueueItem,
   type OfflineQuickExpenseSyncSummary,
 } from '../trips/offline-quick-expense-store';
-import { syncOfflineQuickExpenses } from '../trips/offline-quick-expense-sync';
+import { syncFullExpenses } from '../trips/sync-full-expense';
 import { loadQuickExpensePreset, saveQuickExpensePreset } from '../trips/quick-expense-preset';
 import type { QuickExpenseDraft as QuickExpenseFormDraft } from './QuickExpenseForm';
 import {
@@ -93,6 +95,8 @@ export type TripTodayState =
       status: 'ready';
       viewModel: TodayExecutionViewModel;
       journey: TodayJourney;
+      /** Raw day schedule for the on-request directions sheet only; never feeds the Today hero/view model. */
+      itinerary: GetDayScheduleItemsResponse;
       spendSummary: TodaySpendSummaryViewModel;
       flightCard: TodayFlightCardViewModel | null;
       quickExpenseSyncSummary: OfflineQuickExpenseSyncSummary;
@@ -115,6 +119,7 @@ export type QuickExpenseOverlayState =
       itinerary: GetDayScheduleItemsResponse;
       participants: TripParticipantListItem[];
       selectedItemId: string | null;
+      paymentMethod?: PaymentMethod;
       expenseKind: 'regular' | 'public_fund';
       includeInSettlement: boolean;
       payerParticipantId: string | null;
@@ -218,6 +223,7 @@ export function useTripTodayController() {
         status: 'ready',
         viewModel,
         journey: buildTodayJourney(itinerary, expensesResponse.expenses),
+        itinerary,
         flightCard: todayFlightCard,
         spendSummary: buildTodaySpendSummaryViewModel({
           actionRoute:
@@ -254,12 +260,7 @@ export function useTripTodayController() {
         if (!ownerUser) {
           return null;
         }
-        const result = await syncOfflineQuickExpenses({
-          store: offlineQuickExpenseStore,
-          tripId,
-          ownerUserId: ownerUser.id,
-          createQuickExpense,
-        });
+        const result = await syncFullExpenses(tripId, ownerUser.id);
         if (reload && (result.syncedCount > 0 || result.failedCount > 0 || result.pendingCount > 0)) {
           await load();
         }
@@ -405,7 +406,7 @@ export function useTripTodayController() {
   }, [routePreviewGooglePlaceId, routePreviewItemId, routePreviewTripDayId, tripId]);
 
   const openQuickExpenseOverlay = useCallback(
-    async (target: QuickExpenseRouteTarget) => {
+    async (target: QuickExpenseRouteTarget, recoveryItem?: OfflineQuickExpenseQueueItem) => {
       setActionMessage(null);
       setQuickExpenseState({ status: 'loading', target });
       try {
@@ -422,11 +423,16 @@ export function useTripTodayController() {
         const ownerUser = await getStoredAuthUser();
         const [preset, storedDraft] = await Promise.all([
           loadQuickExpensePreset({
+            ownerUserId: ownerUser.id,
             currentUserParticipantId: participantsResponse.currentUserParticipantId,
             participants,
             tripId: target.tripId,
           }),
-          offlineQuickExpenseStore.loadDraft(ownerUser.id, target.tripId, target.date),
+          recoveryItem
+            ? offlineQuickExpenseStore.saveDraft(
+                quickExpenseDraftFromQueueItem(recoveryItem, tripDetail.trip.defaultCurrency),
+              )
+            : offlineQuickExpenseStore.loadDraft(ownerUser.id, target.tripId, target.date),
         ]);
         const selectedItemId = resolveQuickExpenseSelectedItemId({
           itinerary,
@@ -450,10 +456,11 @@ export function useTripTodayController() {
           status: 'ready',
           target,
           tripName: tripDetail.trip.name.trim() || '여행',
-          currency: tripDetail.trip.defaultCurrency,
+          currency: storedDraft?.currency ?? tripDetail.trip.defaultCurrency,
           itinerary,
           participants,
           selectedItemId,
+          paymentMethod: storedDraft ? storedDraft.paymentMethod : preset.paymentMethod,
           expenseKind: storedDraft?.expenseKind ?? preset.expenseKind,
           includeInSettlement: storedDraft?.includeInSettlement ?? preset.includeInSettlement,
           payerParticipantId,
@@ -461,7 +468,7 @@ export function useTripTodayController() {
           ownerUserId: ownerUser.id,
           draft: storedDraft,
           errorMessage: null,
-          editingQueueItemId: null,
+          editingQueueItemId: recoveryItem?.id ?? null,
         });
       } catch (error) {
         if (await clearStoredSessionOnAnyMobileAuthOrApiAuthError(error)) {
@@ -485,7 +492,9 @@ export function useTripTodayController() {
 
   const submitQuickExpenseOverlay = useCallback(
     async ({
-      amount,
+      paymentMethod,
+      amountInput,
+      currency,
       expenseKind,
       itemId,
       memoInput,
@@ -494,7 +503,9 @@ export function useTripTodayController() {
       includeInSettlement,
       receiptDraftId,
     }: {
-      amount: number;
+      paymentMethod?: PaymentMethod;
+      amountInput: string;
+      currency: SupportedCurrency;
       expenseKind: 'regular' | 'public_fund';
       itemId: string;
       memoInput: string;
@@ -509,10 +520,11 @@ export function useTripTodayController() {
 
       const clientMutationId = quickExpenseState.editingQueueItemId ?? newOfflineQuickExpenseClientMutationId();
       const validation = buildCreateQuickExpenseRequest({
-        amountInput: String(amount),
-        currency: quickExpenseState.currency,
+        amountInput,
+        currency,
         scheduleItemId: itemId,
         tripPlaceId: null,
+        paymentMethod,
         expenseKind,
         splitPolicy: 'equal',
         participantIds: splitParticipantIds,
@@ -555,8 +567,10 @@ export function useTripTodayController() {
           .clearDraft(quickExpenseState.ownerUserId, quickExpenseState.target.tripId, quickExpenseState.target.date)
           .catch(() => undefined),
         saveQuickExpensePreset({
+          ownerUserId: quickExpenseState.ownerUserId,
           tripId: quickExpenseState.target.tripId,
           preset: {
+            paymentMethod,
             expenseKind,
             includeInSettlement,
             payerParticipantId,
@@ -573,7 +587,7 @@ export function useTripTodayController() {
 
       const optimisticAmountLabel = buildSavedEqualSplitSummary({
         amountMinor: validation.request.amountMinor,
-        currency: validation.request.currency ?? quickExpenseState.currency,
+        currency: validation.request.currency ?? currency,
         splits: [],
       }).amountLabel;
       setQuickExpenseState({ status: 'idle' });
@@ -601,11 +615,13 @@ export function useTripTodayController() {
         tripId: quickExpenseState.target.tripId,
         tripDayId: quickExpenseState.target.date,
         amountInput: draft.amountInput,
+        currency: draft.currency,
         itemId: draft.itemId,
         payerParticipantId: draft.payerParticipantId,
         splitMode: draft.splitMode,
         splitParticipantIds: draft.splitParticipantIds,
         memoInput: draft.memoInput,
+        paymentMethod: draft.paymentMethod,
         expenseKind: draft.expenseKind,
         includeInSettlement: draft.includeInSettlement,
       });
@@ -628,13 +644,7 @@ export function useTripTodayController() {
         if (!ownerUser) {
           return;
         }
-        const result = await syncOfflineQuickExpenses({
-          store: offlineQuickExpenseStore,
-          tripId,
-          ownerUserId: ownerUser.id,
-          itemId,
-          createQuickExpense,
-        });
+        const result = await syncFullExpenses(tripId, ownerUser.id, itemId);
         if (result.syncedCount > 0 || result.failedCount > 0 || result.pendingCount > 0) {
           await load();
         }
@@ -669,18 +679,9 @@ export function useTripTodayController() {
         await load();
         return;
       }
-      await offlineQuickExpenseStore.saveDraft(quickExpenseDraftFromQueueItem(item));
-      await openQuickExpenseOverlay({
-        tripId: item.tripId,
-        date: item.tripDayId,
-        itemId: item.request.scheduleItemId,
-      });
-      setQuickExpenseState((current) =>
-        (current.status === 'ready' || current.status === 'saving') &&
-        current.target.tripId === item.tripId &&
-        current.target.date === item.tripDayId
-          ? { ...current, editingQueueItemId: item.id }
-          : current,
+      await openQuickExpenseOverlay(
+        { tripId: item.tripId, date: item.tripDayId, itemId: item.request.scheduleItemId },
+        item,
       );
       await load().catch(() => undefined);
       setActionMessage('저장 실패 지출을 수정할 수 있도록 다시 열었어요.');
@@ -877,7 +878,7 @@ function visibleOfflineQuickExpenseQueue(
     serverExpenses.map((expense) => expense.clientMutationId).filter((id): id is string => Boolean(id)),
   );
   return queue.filter((item) => {
-    if (item.tripDayId !== tripDayId) {
+    if (item.fullEntry || item.endpoint === 'trip' || item.tripDayId !== tripDayId) {
       return false;
     }
     const clientMutationId = item.request.clientMutationId?.trim() || item.id;
@@ -900,12 +901,18 @@ function quickExpenseRecoveryItem(
   };
 }
 
-function quickExpenseDraftFromQueueItem(item: OfflineQuickExpenseQueueItem): OfflineQuickExpenseDraftInput {
+function quickExpenseDraftFromQueueItem(
+  item: OfflineQuickExpenseQueueItem,
+  defaultCurrency: SupportedCurrency,
+): OfflineQuickExpenseDraftInput {
+  const currency = item.request.currency ?? defaultCurrency;
   return {
     ownerUserId: item.ownerUserId,
     tripId: item.tripId,
     tripDayId: item.tripDayId,
-    amountInput: quickExpenseAmountInput(item.request.amountMinor, item.request.currency),
+    paymentMethod: item.request.paymentMethod,
+    currency,
+    amountInput: formatAmountInput(item.request.amountMinor, currency),
     expenseKind: item.request.expenseKind ?? 'regular',
     itemId: item.request.scheduleItemId,
     payerParticipantId: item.request.payerParticipantId,
@@ -914,13 +921,6 @@ function quickExpenseDraftFromQueueItem(item: OfflineQuickExpenseQueueItem): Off
     memoInput: item.request.memo ?? '',
     includeInSettlement: item.request.includeInSettlement ?? item.request.expenseKind !== 'public_fund',
   };
-}
-
-function quickExpenseAmountInput(amountMinor: number, currency?: SupportedCurrency): string {
-  if (currency === 'USD' || currency === 'EUR') {
-    return (amountMinor / 100).toFixed(2);
-  }
-  return String(amountMinor);
 }
 
 function selectedTripFromDetail(detail: GetTripDetailResponse): TripListItem {

@@ -279,3 +279,79 @@ func receiptPNGBytes() []byte {
 func int64Ptr(value int64) *int64 {
 	return &value
 }
+
+type cancellingReceiptModel struct{ cancel context.CancelFunc }
+
+func (m cancellingReceiptModel) ExtractExpenseReceiptDraft(ctx context.Context, _ string) (ExpenseReceiptExtraction, error) {
+	m.cancel()
+	return ExpenseReceiptExtraction{}, ctx.Err()
+}
+
+type interruptedReceiptStore struct {
+	fakeExpenseReceiptObjectStore
+	failSecondUpload bool
+	failures         int
+	attempts         int
+}
+
+func (s *interruptedReceiptStore) UploadExpenseReceipt(ctx context.Context, key, mime string, data []byte) (ExpenseReceiptObject, error) {
+	if s.failSecondUpload && len(s.uploadedObjects) == 1 {
+		return ExpenseReceiptObject{}, ErrStorageUnavailable
+	}
+	return s.fakeExpenseReceiptObjectStore.UploadExpenseReceipt(ctx, key, mime, data)
+}
+
+func (s *interruptedReceiptStore) DeleteObject(ctx context.Context, o ExpenseReceiptObject) error {
+	s.attempts++
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if _, ok := ctx.Deadline(); !ok {
+		return errors.New("unbounded cleanup")
+	}
+	if s.attempts <= s.failures {
+		return ErrStorageUnavailable
+	}
+	return s.fakeExpenseReceiptObjectStore.DeleteObject(ctx, o)
+}
+
+func TestDraftInterruptedBeforeSave(t *testing.T) {
+	for _, tc := range []struct {
+		name                        string
+		uploadFails                 bool
+		failures, attempts, deleted int
+	}{
+		{"cancel during extraction", false, 0, 2, 2},
+		{"partial upload", true, 0, 1, 1},
+		{"temporary outage", false, 1, 3, 2},
+		{"persistent outage", false, 99, 4, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			repo := &receiptFakeRepository{fakeRepository: &fakeRepository{trip: receiptValidTrip(), tripFound: true, isParticipant: true}}
+			store := &interruptedReceiptStore{failSecondUpload: tc.uploadFails, failures: tc.failures}
+			service := newReceiptTestService(repo, store, cancellingReceiptModel{cancel})
+			_, err := service.CreateExpenseReceiptDraft(ctx, "user-1", testTripID, CreateExpenseReceiptDraftInput{
+				CaptureMode: ReceiptCaptureModeSplit,
+				OCRLanguage: ReceiptOCRLanguageKorean,
+				OCRTextParts: []ExpenseReceiptOCRTextPart{
+					{Role: ReceiptImageRoleHeader, Text: "카페 노티드 성수\n2026-07-10"},
+					{Role: ReceiptImageRoleTotal, Text: "합계 18,500원\n카드 승인"},
+				},
+				Images: []ExpenseReceiptImageUpload{
+					{Role: ReceiptImageRoleHeader, ContentType: "image/png", Data: receiptPNGBytes()},
+					{Role: ReceiptImageRoleTotal, ContentType: "image/png", Data: receiptPNGBytes()},
+				},
+			})
+			if err == nil || repo.receiptDraftCalled || store.attempts != tc.attempts || len(store.deletedObjects) != tc.deleted {
+				t.Fatalf("error %v, attempts %d, deleted %d", err, store.attempts, len(store.deletedObjects))
+			}
+			for i, o := range store.deletedObjects {
+				if o.ObjectKey != store.uploadedObjects[i].ObjectKey || o.ByteSize != len(receiptPNGBytes()) {
+					t.Fatal("wrong object or size")
+				}
+			}
+		})
+	}
+}

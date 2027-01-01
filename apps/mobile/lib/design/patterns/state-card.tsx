@@ -94,7 +94,7 @@ function StatusStateCard({
   visual?: ReactNode;
 }) {
   return (
-    <View style={[styles.statusCard, tone === 'danger' ? styles.statusCardDanger : null]}>
+    <View style={styles.statusCard}>
       {visual ? <View style={styles.statusVisual}>{visual}</View> : null}
       <ResponsiveLabel
         fontSize={theme.font.size.headline}
@@ -193,17 +193,11 @@ const styles = StyleSheet.create({
   statusCard: {
     alignItems: 'center',
     backgroundColor: theme.color.surface,
-    borderColor: theme.color.borderDefault,
     borderRadius: theme.radius.xl,
-    borderWidth: 1,
     gap: theme.space[4],
     maxWidth: theme.layout.cardMaxW,
     padding: theme.space[7],
     width: '100%',
-    ...theme.shadow.sm,
-  },
-  statusCardDanger: {
-    borderColor: theme.color.red[100],
   },
   statusSignalDanger: {
     backgroundColor: theme.color.danger,

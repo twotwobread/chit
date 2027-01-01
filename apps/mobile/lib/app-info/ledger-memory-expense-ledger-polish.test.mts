@@ -11,9 +11,9 @@ test('expense tab content follows Ledger wording while keeping expense routes st
   assert.match(tripTabBarSource, /expenses: '장부'/);
   assert.match(expensesSource, /title="장부를 불러오는 중\.\.\."/);
   assert.match(expensesSource, /title="장부를 불러올 수 없어요\."/);
-  assert.match(expensesSource, />장부 검색</);
-  assert.match(expensesSource, />장부 합계</);
-  assert.match(expensesSource, /title="최근 장부 기록"/);
+  assert.match(expensesSource, /accessibilityLabel="장부 검색어"/);
+  assert.match(expensesSource, />\s*장부 합계\s*</);
+  assert.match(expensesSource, /title="지출 내역"/);
   assert.match(expensesSource, /label="장부로 돌아가기"/);
   assert.match(expensesSource, /title="장부 기록"/);
 

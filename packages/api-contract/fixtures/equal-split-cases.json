@@ -102,5 +102,61 @@
         "amountMinor": 0
       }
     ]
+  },
+  {
+    "name": "sub-millisecond join order assigns the remainder",
+    "amountMinor": 3,
+    "participants": [
+      {
+        "participantId": "00000000-0000-0000-0000-000000002002",
+        "displayName": "B",
+        "joinedAt": "2026-07-10T09:00:00.000100Z"
+      },
+      {
+        "participantId": "00000000-0000-0000-0000-000000002001",
+        "displayName": "A",
+        "joinedAt": "2026-07-10T09:00:00.000900Z"
+      }
+    ],
+    "expectedSplits": [
+      {
+        "participantId": "00000000-0000-0000-0000-000000002002",
+        "displayName": "B",
+        "amountMinor": 2
+      },
+      {
+        "participantId": "00000000-0000-0000-0000-000000002001",
+        "displayName": "A",
+        "amountMinor": 1
+      }
+    ]
+  },
+  {
+    "name": "same instant across offsets uses participant ID",
+    "amountMinor": 3,
+    "participants": [
+      {
+        "participantId": "00000000-0000-0000-0000-000000002002",
+        "displayName": "B",
+        "joinedAt": "2026-07-10T09:00:00.000100Z"
+      },
+      {
+        "participantId": "00000000-0000-0000-0000-000000002001",
+        "displayName": "A",
+        "joinedAt": "2026-07-10T18:00:00.0001+09:00"
+      }
+    ],
+    "expectedSplits": [
+      {
+        "participantId": "00000000-0000-0000-0000-000000002001",
+        "displayName": "A",
+        "amountMinor": 2
+      },
+      {
+        "participantId": "00000000-0000-0000-0000-000000002002",
+        "displayName": "B",
+        "amountMinor": 1
+      }
+    ]
   }
 ]

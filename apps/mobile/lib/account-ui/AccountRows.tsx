@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ChevronRight, Pencil } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, ChevronUp, Pencil } from 'lucide-react-native';
 
 import { Avatar, theme } from '../design';
 
@@ -26,6 +26,10 @@ export type SettingsListProps = {
 
 export type SettingRowProps = {
   icon?: ReactNode;
+  /** Tile color behind `icon`; defaults to the coral soft tile. */
+  iconBackgroundColor?: string;
+  /** Trailing icon: chevron right for navigation, chevron down/up for in-place expand/collapse. */
+  disclosure?: 'navigate' | 'expand' | 'collapse';
   label: string;
   value?: string;
   affordance?: string;
@@ -106,21 +110,37 @@ export function SettingRow({
   affordance,
   danger = false,
   disabled = false,
+  disclosure,
   first = false,
   icon,
+  iconBackgroundColor,
   label,
   onPress,
   value,
 }: SettingRowProps) {
   const content = (
     <>
-      {icon ? <View style={[styles.rowIcon, danger ? styles.rowIconDanger : null]}>{icon}</View> : null}
+      {icon ? (
+        <View
+          style={[
+            styles.rowIcon,
+            iconBackgroundColor ? { backgroundColor: iconBackgroundColor } : null,
+            danger ? styles.rowIconDanger : null,
+          ]}
+        >
+          {icon}
+        </View>
+      ) : null}
       <Text style={[styles.rowLabel, danger ? styles.rowLabelDanger : null]}>{label}</Text>
       {value ? <Text style={styles.rowValue}>{value}</Text> : null}
       {affordance ? (
         <Text style={[styles.rowAffordance, disabled ? styles.rowValueDisabled : null]}>{affordance}</Text>
       ) : null}
-      {onPress && !affordance ? <ChevronRight color={theme.color.textFaint} size={18} strokeWidth={2} /> : null}
+      {disclosure === 'expand' ? <ChevronDown color={theme.color.textFaint} size={18} strokeWidth={2} /> : null}
+      {disclosure === 'collapse' ? <ChevronUp color={theme.color.textFaint} size={18} strokeWidth={2} /> : null}
+      {onPress && !affordance && (!disclosure || disclosure === 'navigate') ? (
+        <ChevronRight color={theme.color.textFaint} size={18} strokeWidth={2} />
+      ) : null}
     </>
   );
 
@@ -128,7 +148,10 @@ export function SettingRow({
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ disabled }}
+        accessibilityState={{
+          disabled,
+          ...(disclosure === 'expand' || disclosure === 'collapse' ? { expanded: disclosure === 'collapse' } : null),
+        }}
         disabled={disabled}
         onPress={onPress}
         style={({ pressed }) => [
@@ -241,7 +264,7 @@ const styles = StyleSheet.create({
   rowIcon: {
     alignItems: 'center',
     backgroundColor: theme.color.uiAccentSoft,
-    borderRadius: theme.radius.md,
+    borderRadius: theme.radius.pill,
     height: 34,
     justifyContent: 'center',
     width: 34,

@@ -23,6 +23,7 @@ type LedgerPreview struct {
 	Transfers []LedgerTransfer `json:"transfers"`
 }
 type PersonalRequest struct {
+	Status      string `json:"status"`
 	ID          string `json:"id"`
 	EventID     string `json:"eventId"`
 	EventTitle  string `json:"eventTitle"`
@@ -69,4 +70,42 @@ func ClosureRevision(event string, summaries []SettlementCurrencySummary, accoun
 	}
 	hash := sha256.Sum256(b)
 	return hex.EncodeToString(hash[:]), nil
+}
+
+// TransferTransition validates the actor even when replaying an already applied action.
+func TransferTransition(status string, sending bool, action string) (string, error) {
+	if action != "sent" && action != "confirmed" {
+		return "", ErrValidation
+	}
+	if sending != (action == "sent") {
+		return "", ErrForbidden
+	}
+	if status == "confirmed" {
+		return status, nil
+	}
+	if status != "pending" && status != "sent" {
+		return "", ErrSettlementDataInconsistent
+	}
+	if action == "confirmed" && status != "sent" {
+		return "", ErrLedgerConflict
+	}
+	return action, nil
+}
+
+type transferRepository interface {
+	UpdateTransfer(context.Context, string, string, string) error
+}
+
+func (s *Service) UpdateTransfer(ctx context.Context, user, id, action string) error {
+	if user == "" {
+		return ErrUnauthorized
+	}
+	if !isUUID(id) {
+		return ErrValidation
+	}
+	r, ok := s.repo.(transferRepository)
+	if !ok {
+		return ErrSettlementSummaryUnavailable
+	}
+	return r.UpdateTransfer(ctx, user, id, action)
 }

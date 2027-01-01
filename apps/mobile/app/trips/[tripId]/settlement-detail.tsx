@@ -1,19 +1,18 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowDownLeft, ArrowUpRight, CircleCheck, type LucideIcon } from 'lucide-react-native';
 
 import { theme } from '../../../lib/design';
+import { SettlementConclusions } from '../../../lib/trip-ui/SettlementConclusions';
+import { V3Card } from '../../../lib/trip-ui/SecondaryScreenRows';
 import { ExpenseRow } from '../../../lib/trip-ui/ExpenseRow';
-import { TransferRow } from '../../../lib/trip-ui/TransferRow';
-import { TripListCard, TripScreen, TripScreenHeader, TripStateCard } from '../../../lib/trip-ui/TripScreenScaffold';
+import { TripScreen, TripScreenHeader, TripStateCard } from '../../../lib/trip-ui/TripScreenScaffold';
 import { listTripExpenses } from '../../../lib/trips/expense-api';
 import { getTripSettlement } from '../../../lib/trips/settlement-api';
 import {
   buildSettlementDetailViewModel,
   buildSettlementExpenseHistoryDayInputs,
   settlementTransferFailureState,
-  type SettlementBalanceDirection,
   type SettlementDetailCurrencySectionViewModel,
   type SettlementDetailExpenseRowViewModel,
   type SettlementDetailViewModel,
@@ -101,14 +100,17 @@ export default function SettlementDetailScreen() {
 function SettlementDetailContent({ viewModel }: { viewModel: SettlementDetailViewModel }) {
   return (
     <>
-      <TripScreenHeader helper={viewModel.latestNotice} title={viewModel.title} />
-      <TripListCard>
+      <TripScreenHeader title={viewModel.title} />
+      <V3Card>
         <View style={styles.noticeContent}>
           <Text style={styles.noticeTitle}>{viewModel.latestNotice}</Text>
           <Text style={styles.noticeHelper}>장부 기록이 바뀌면 이 상세 내역도 최신 기준으로 다시 계산됩니다.</Text>
           <Text style={styles.formulaText}>{viewModel.formulaCopy}</Text>
         </View>
-      </TripListCard>
+      </V3Card>
+      {viewModel.currencySections.length === 0 ? (
+        <Text style={styles.emptyText}>아직 기록한 지출이 없어요.</Text>
+      ) : null}
       {viewModel.currencySections.map((section) => (
         <SettlementDetailCurrencySection key={section.currency} section={section} />
       ))}
@@ -119,61 +121,19 @@ function SettlementDetailContent({ viewModel }: { viewModel: SettlementDetailVie
 function SettlementDetailCurrencySection({ section }: { section: SettlementDetailCurrencySectionViewModel }) {
   return (
     <>
-      <TripListCard>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{section.title}</Text>
-          <Text style={styles.sectionHelper}>환율 변환 없이 {section.currency} 기준으로 계산했어요.</Text>
-        </View>
-        <View style={styles.summaryGrid}>
-          <SummaryMetric label="총 결제액" value={section.totalPaidAmountLabel} />
-          <SummaryMetric label="총 부담액" value={section.totalShareAmountLabel} />
-        </View>
-      </TripListCard>
-
-      <TripListCard>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>사람별 계산 근거</Text>
-          <Text style={styles.sectionHelper}>결제 금액과 부담 금액의 차이를 보여줘요.</Text>
-        </View>
-        <View style={styles.balanceList}>
-          {section.balanceRows.map((row, index) => (
-            <View key={`${section.currency}-${row.displayName}-${index}`} style={styles.balanceRow}>
-              <View style={styles.balanceHeader}>
-                <Text style={styles.balanceName}>{row.displayName}</Text>
-                {row.statusLabel ? <Text style={styles.statusText}>{row.statusLabel}</Text> : null}
-              </View>
-              <View style={styles.summaryGrid}>
-                <SummaryMetric label="결제" value={row.paidAmountLabel} />
-                <SummaryMetric label="부담" value={row.shareAmountLabel} />
-                <SummaryMetric direction={row.netDirection} label={row.netLabel} value={row.netAmountLabel} />
-              </View>
-            </View>
-          ))}
-        </View>
-      </TripListCard>
-
-      <TripListCard>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>최종 송금 제안</Text>
-          <Text style={styles.sectionHelper}>위 차액을 줄이기 위한 송금 목록이에요.</Text>
-        </View>
-        {section.transferRows.length === 0 ? (
-          <Text style={styles.emptyText}>보낼 금액이 없어요.</Text>
-        ) : (
-          <View style={styles.transferList}>
-            {section.transferRows.map((row, index) => (
-              <TransferRow
-                amount={row.amountMinor}
-                currency={section.currency}
-                fromName={row.fromName}
-                key={`${row.fromName}-${row.toName}-${row.amountMinor}-${index}`}
-                toName={row.toName}
-              />
-            ))}
-          </View>
-        )}
-      </TripListCard>
-
+      <Text accessibilityRole="header" style={styles.sectionTitle}>
+        {section.title}
+      </Text>
+      {section.transferRows.length === 0 ? <Text style={styles.sectionHelper}>보낼 금액이 없어요.</Text> : null}
+      <SettlementConclusions
+        currency={section.currency}
+        people={section.balanceRows}
+        transfers={section.transferRows}
+        receipts={section.includedExpenses}
+      />
+      <Text style={styles.sectionHelper}>
+        총 결제 {section.totalPaidAmountLabel} · 총 부담 {section.totalShareAmountLabel}
+      </Text>
       <SettlementDetailExpenseSection rows={section.includedExpenses} title="정산 포함 장부 기록" />
       <SettlementDetailExpenseSection rows={section.excludedExpenses} title="정산 제외 장부 기록" />
     </>
@@ -188,7 +148,7 @@ function SettlementDetailExpenseSection({
   rows: SettlementDetailExpenseRowViewModel[];
 }) {
   return (
-    <TripListCard>
+    <V3Card>
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>{title}</Text>
         <Text style={styles.sectionHelper}>{rows.length}건</Text>
@@ -200,7 +160,7 @@ function SettlementDetailExpenseSection({
           {rows.map((row, index) => (
             <View key={row.id} style={[styles.expenseEvidenceCard, index === 0 ? null : styles.rowDivider]}>
               <ExpenseRow
-                accessibilityLabel={`${row.title} ${row.amountLabel}. ${row.contextLabel} · ${row.categoryLabel} · ${row.payerLabel}`}
+                accessibilityLabel={`${row.title} ${row.amountLabel}. ${row.contextLabel} · ${row.categoryLabel} · ${row.payerLabel} · ${row.settlementLabel}`}
                 amount={row.amountMinor}
                 category={row.category}
                 currency={row.currency}
@@ -222,67 +182,8 @@ function SettlementDetailExpenseSection({
           ))}
         </View>
       )}
-    </TripListCard>
+    </V3Card>
   );
-}
-
-function SummaryMetric({
-  direction,
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-  direction?: SettlementBalanceDirection;
-}) {
-  return (
-    <View style={styles.summaryMetric}>
-      {direction ? <SummaryMetricIcon direction={direction} /> : null}
-      <View style={styles.metricTextColumn}>
-        <Text style={styles.metricLabel}>{label}</Text>
-        <Text style={[styles.metricValue, direction ? netAmountStyle(direction) : null]}>{value}</Text>
-      </View>
-    </View>
-  );
-}
-
-function SummaryMetricIcon({ direction }: { direction: SettlementBalanceDirection }) {
-  const Icon: LucideIcon = direction === 'receive' ? ArrowDownLeft : direction === 'send' ? ArrowUpRight : CircleCheck;
-  return (
-    <View style={[styles.metricIcon, metricIconStyle(direction)]}>
-      <Icon color={metricIconColor(direction)} size={16} strokeWidth={2.5} />
-    </View>
-  );
-}
-
-function netAmountStyle(direction: SettlementBalanceDirection) {
-  if (direction === 'receive') {
-    return styles.metricValueReceive;
-  }
-  if (direction === 'send') {
-    return styles.metricValueSend;
-  }
-  return styles.metricValueSettled;
-}
-
-function metricIconStyle(direction: SettlementBalanceDirection) {
-  if (direction === 'receive') {
-    return styles.metricIconReceive;
-  }
-  if (direction === 'send') {
-    return styles.metricIconSend;
-  }
-  return styles.metricIconSettled;
-}
-
-function metricIconColor(direction: SettlementBalanceDirection): string {
-  if (direction === 'receive') {
-    return theme.color.credit;
-  }
-  if (direction === 'send') {
-    return theme.color.debit;
-  }
-  return theme.color.textMuted;
 }
 
 function settlementDetailShellFailureState(status: 'auth' | 'notFound' | 'error'): SettlementDetailState {
@@ -312,28 +213,6 @@ function settlementDetailFailureState(error: unknown): SettlementDetailState {
 }
 
 const styles = StyleSheet.create({
-  balanceHeader: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: theme.space[3],
-  },
-  balanceList: {
-    gap: theme.space[3],
-    paddingBottom: theme.space[4],
-    paddingHorizontal: theme.space[5],
-  },
-  balanceName: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.body,
-    fontWeight: theme.font.weight.bold,
-  },
-  balanceRow: {
-    borderTopColor: theme.color.borderSubtle,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    gap: theme.space[3],
-    paddingTop: theme.space[4],
-  },
   emptyText: {
     color: theme.color.textMuted,
     fontFamily: theme.font.family.regular,
@@ -357,46 +236,6 @@ const styles = StyleSheet.create({
     fontSize: theme.font.size.label,
     fontWeight: theme.font.weight.bold,
   },
-  metricIcon: {
-    alignItems: 'center',
-    borderRadius: theme.radius.pill,
-    height: 28,
-    justifyContent: 'center',
-    width: 28,
-  },
-  metricIconReceive: {
-    backgroundColor: theme.color.chit.fintechBlueSoft,
-  },
-  metricIconSend: {
-    backgroundColor: theme.color.chit.punchRedSoft,
-  },
-  metricIconSettled: {
-    backgroundColor: theme.color.surface,
-  },
-  metricLabel: {
-    color: theme.color.textMuted,
-    fontFamily: theme.font.family.regular,
-    fontSize: theme.font.size.micro,
-  },
-  metricTextColumn: {
-    flex: 1,
-    gap: theme.space[1],
-  },
-  metricValue: {
-    color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.label,
-    fontWeight: theme.font.weight.bold,
-  },
-  metricValueReceive: {
-    color: theme.color.credit,
-  },
-  metricValueSend: {
-    color: theme.color.debit,
-  },
-  metricValueSettled: {
-    color: theme.color.textMuted,
-  },
   noticeContent: {
     gap: theme.space[2],
     paddingHorizontal: theme.space[5],
@@ -410,9 +249,8 @@ const styles = StyleSheet.create({
   },
   noticeTitle: {
     color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
+    fontFamily: theme.font.family.display,
     fontSize: theme.font.size.subhead,
-    fontWeight: theme.font.weight.bold,
   },
   rowDivider: {
     borderTopColor: theme.color.borderSubtle,
@@ -431,9 +269,8 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: theme.color.textStrong,
-    fontFamily: theme.font.family.bold,
+    fontFamily: theme.font.family.display,
     fontSize: theme.font.size.subhead,
-    fontWeight: theme.font.weight.bold,
   },
 
   splitAmount: {
@@ -457,34 +294,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: theme.space[3],
-  },
-  statusText: {
-    color: theme.color.textMuted,
-    fontFamily: theme.font.family.bold,
-    fontSize: theme.font.size.micro,
-    fontWeight: theme.font.weight.bold,
-  },
-  summaryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.space[3],
-    paddingBottom: theme.space[4],
-    paddingHorizontal: theme.space[5],
-  },
-  summaryMetric: {
-    alignItems: 'center',
-    backgroundColor: theme.color.surfaceSunken,
-    borderRadius: theme.radius.md,
-    flex: 1,
-    flexDirection: 'row',
-    gap: theme.space[2],
-    minWidth: 128,
-    paddingHorizontal: theme.space[3],
-    paddingVertical: theme.space[3],
-  },
-  transferList: {
-    gap: theme.space[3],
-    paddingBottom: theme.space[4],
-    paddingHorizontal: theme.space[5],
   },
 });

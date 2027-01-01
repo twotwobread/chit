@@ -1,3 +1,4 @@
+import { supportedCurrencies } from './currencies';
 import type { SupportedCurrency, Trip, TripDefaultTravelMode, UpdateTripRequest } from '@i-um/api-contract';
 
 import { isValidDate } from './date';
@@ -11,7 +12,7 @@ export type TripBasicInfoForm = {
   defaultTravelMode: TripDefaultTravelMode;
 };
 
-export const supportedCurrencies: SupportedCurrency[] = ['KRW', 'JPY', 'USD', 'EUR'];
+export { supportedCurrencies } from './currencies';
 
 export function tripToBasicInfoForm(trip: Trip): TripBasicInfoForm {
   return {

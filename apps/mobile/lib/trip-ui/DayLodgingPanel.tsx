@@ -1,4 +1,5 @@
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BedDouble } from 'lucide-react-native';
 
 import { ActionRow, Badge, InlineAction, SecondaryButton } from '../design';
 import {
@@ -10,6 +11,8 @@ import {
   type DayLodgingPlaceOptionViewModel,
 } from '../trips/lodging-place';
 import { BottomSheet } from './BottomSheet';
+import { IconTile, iconTileColor, V3ListRow, V3_ICON_SIZE } from './SecondaryScreenRows';
+import { itineraryWalletColors } from '../design/itinerary-wallet-colors';
 import { styles } from './DayItineraryEditorStyles';
 import type { DayItineraryLodgingPickerState, DayItineraryLodgingState } from './DayItineraryEditorTypes';
 
@@ -26,9 +29,12 @@ export function DayLodgingPanel({
   onSummaryRef,
   onSelectPlace,
   pickerState,
+  title = '오늘의 숙소',
   viewModel,
 }: {
   highlighted?: boolean;
+  /** Row label: '오늘의 숙소' for today, '이날의 숙소' for other days. */
+  title?: string;
   isSheetVisible: boolean;
   lodgingState: DayItineraryLodgingState;
   pickerState: DayItineraryLodgingPickerState;
@@ -60,14 +66,20 @@ export function DayLodgingPanel({
 
   return (
     <>
-      <View ref={onSummaryRef}>
-        <ActionRow
+      {/* v3 row inside the shared lodging/travel card: coral bed tile, place or 미지정, accent action. */}
+      <View ref={onSummaryRef} style={[styles.lodgingSummaryFullWidth, highlighted ? localStyles.highlighted : null]}>
+        <V3ListRow
           accessibilityLabel={`${viewModel.summary.label} ${viewModel.summary.placeName} ${viewModel.summary.actionLabel}`}
-          meta={viewModel.summary.actionLabel}
+          caption={viewModel.sheet.placeName ?? dayLodgingCopy.summaryUnassigned}
+          icon={
+            <IconTile tone="coral">
+              <BedDouble color={iconTileColor('coral')} size={V3_ICON_SIZE} strokeWidth={2} />
+            </IconTile>
+          }
+          label={title}
           onPress={viewModel.sheet.placeName ? onOpenSheet : onOpenSearchRegister}
-          selected={highlighted}
-          subtitle={viewModel.summary.label}
-          title={viewModel.summary.placeName}
+          trailing={viewModel.summary.actionLabel}
+          trailingTone="accent"
         />
       </View>
 
@@ -184,3 +196,8 @@ function ExistingPlaceOptions({
     </View>
   );
 }
+
+const localStyles = StyleSheet.create({
+  // Focus request from Today ("숙소 지정") briefly tints the row instead of drawing a selection border.
+  highlighted: { backgroundColor: itineraryWalletColors.movingRow, borderRadius: 16 },
+});

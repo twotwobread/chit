@@ -376,6 +376,9 @@ SELECT
   e.currency,
   e.expense_category,
   e.expense_kind,
+  e.payment_method,
+  e.wallet_source,
+  e.created_by::text AS wallet_owner,
   COALESCE(payer.id::text, e.payer_participant_id::text, '')::text AS payer_participant_id,
   COALESCE(payer.display_name, e.payer_display_name, '여행자')::text AS payer_display_name,
   CASE
@@ -440,6 +443,9 @@ type GetExpenseByTripDayAndIDRow struct {
 	Currency            string
 	ExpenseCategory     string
 	ExpenseKind         string
+	PaymentMethod       pgtype.Text
+	WalletSource        pgtype.Text
+	WalletOwner         string
 	PayerParticipantID  string
 	PayerDisplayName    string
 	PayerSource         string
@@ -475,6 +481,9 @@ func (q *Queries) GetExpenseByTripDayAndID(ctx context.Context, arg GetExpenseBy
 		&i.Currency,
 		&i.ExpenseCategory,
 		&i.ExpenseKind,
+		&i.PaymentMethod,
+		&i.WalletSource,
+		&i.WalletOwner,
 		&i.PayerParticipantID,
 		&i.PayerDisplayName,
 		&i.PayerSource,
@@ -807,6 +816,9 @@ SELECT
   e.currency,
   e.expense_category,
   e.expense_kind,
+  e.payment_method,
+  e.wallet_source,
+  e.created_by::text AS wallet_owner,
   COALESCE(payer.id::text, e.payer_participant_id::text, '')::text AS payer_participant_id,
   COALESCE(payer.display_name, e.payer_display_name, '여행자')::text AS payer_display_name,
   CASE
@@ -862,6 +874,9 @@ type GetTripExpenseByIDRow struct {
 	Currency            string
 	ExpenseCategory     string
 	ExpenseKind         string
+	PaymentMethod       pgtype.Text
+	WalletSource        pgtype.Text
+	WalletOwner         string
 	PayerParticipantID  string
 	PayerDisplayName    string
 	PayerSource         string
@@ -897,6 +912,9 @@ func (q *Queries) GetTripExpenseByID(ctx context.Context, arg GetTripExpenseByID
 		&i.Currency,
 		&i.ExpenseCategory,
 		&i.ExpenseKind,
+		&i.PaymentMethod,
+		&i.WalletSource,
+		&i.WalletOwner,
 		&i.PayerParticipantID,
 		&i.PayerDisplayName,
 		&i.PayerSource,
@@ -1165,6 +1183,8 @@ INSERT INTO expenses (
   currency,
   expense_category,
   expense_kind,
+  payment_method,
+  wallet_source,
   split_policy,
   payer_participant_id,
   payer_display_name,
@@ -1188,12 +1208,14 @@ INSERT INTO expenses (
   $13,
   $14,
   $15,
-  $16::uuid,
+  $16,
   $17,
-  $18,
+  $18::uuid,
   $19,
   $20,
-  $21::uuid
+  $21,
+  $22,
+  $23::uuid
 )
 RETURNING
   id::text,
@@ -1211,6 +1233,8 @@ RETURNING
   currency,
   expense_category,
   expense_kind,
+  payment_method,
+  wallet_source,
   split_policy,
   COALESCE(payer_participant_id::text, '')::text AS payer_participant_id,
   payer_display_name,
@@ -1239,6 +1263,8 @@ type InsertExpenseParams struct {
 	Currency            string
 	ExpenseCategory     string
 	ExpenseKind         string
+	PaymentMethod       pgtype.Text
+	WalletSource        pgtype.Text
 	SplitPolicy         string
 	PayerParticipantID  pgtype.UUID
 	PayerDisplayName    string
@@ -1264,6 +1290,8 @@ type InsertExpenseRow struct {
 	Currency            string
 	ExpenseCategory     string
 	ExpenseKind         string
+	PaymentMethod       pgtype.Text
+	WalletSource        pgtype.Text
 	SplitPolicy         string
 	PayerParticipantID  string
 	PayerDisplayName    string
@@ -1293,6 +1321,8 @@ func (q *Queries) InsertExpense(ctx context.Context, arg InsertExpenseParams) (I
 		arg.Currency,
 		arg.ExpenseCategory,
 		arg.ExpenseKind,
+		arg.PaymentMethod,
+		arg.WalletSource,
 		arg.SplitPolicy,
 		arg.PayerParticipantID,
 		arg.PayerDisplayName,
@@ -1318,6 +1348,8 @@ func (q *Queries) InsertExpense(ctx context.Context, arg InsertExpenseParams) (I
 		&i.Currency,
 		&i.ExpenseCategory,
 		&i.ExpenseKind,
+		&i.PaymentMethod,
+		&i.WalletSource,
 		&i.SplitPolicy,
 		&i.PayerParticipantID,
 		&i.PayerDisplayName,
@@ -1592,6 +1624,9 @@ SELECT
   e.currency,
   e.expense_category,
   e.expense_kind,
+  e.payment_method,
+  e.wallet_source,
+  e.created_by::text AS wallet_owner,
   COALESCE(payer.id::text, e.payer_participant_id::text, '')::text AS payer_participant_id,
   COALESCE(payer.display_name, e.payer_display_name, '여행자')::text AS payer_display_name,
   CASE
@@ -1652,6 +1687,9 @@ type ListDayExpensesByTripDayRow struct {
 	Currency            string
 	ExpenseCategory     string
 	ExpenseKind         string
+	PaymentMethod       pgtype.Text
+	WalletSource        pgtype.Text
+	WalletOwner         string
 	PayerParticipantID  string
 	PayerDisplayName    string
 	PayerSource         string
@@ -1690,6 +1728,9 @@ func (q *Queries) ListDayExpensesByTripDay(ctx context.Context, arg ListDayExpen
 			&i.Currency,
 			&i.ExpenseCategory,
 			&i.ExpenseKind,
+			&i.PaymentMethod,
+			&i.WalletSource,
+			&i.WalletOwner,
 			&i.PayerParticipantID,
 			&i.PayerDisplayName,
 			&i.PayerSource,
@@ -2367,6 +2408,9 @@ SELECT
   e.currency,
   e.expense_category,
   e.expense_kind,
+  e.payment_method,
+  e.wallet_source,
+  e.created_by::text AS wallet_owner,
   COALESCE(payer.id::text, e.payer_participant_id::text, '')::text AS payer_participant_id,
   COALESCE(payer.display_name, e.payer_display_name, '여행자')::text AS payer_display_name,
   CASE
@@ -2474,6 +2518,9 @@ type ListTripExpensesByTripRow struct {
 	Currency            string
 	ExpenseCategory     string
 	ExpenseKind         string
+	PaymentMethod       pgtype.Text
+	WalletSource        pgtype.Text
+	WalletOwner         string
 	PayerParticipantID  string
 	PayerDisplayName    string
 	PayerSource         string
@@ -2512,6 +2559,9 @@ func (q *Queries) ListTripExpensesByTrip(ctx context.Context, arg ListTripExpens
 			&i.Currency,
 			&i.ExpenseCategory,
 			&i.ExpenseKind,
+			&i.PaymentMethod,
+			&i.WalletSource,
+			&i.WalletOwner,
 			&i.PayerParticipantID,
 			&i.PayerDisplayName,
 			&i.PayerSource,
@@ -2722,16 +2772,17 @@ SET
   amount_minor = $8,
   currency = COALESCE($9, currency),
   expense_category = COALESCE($10, expense_category),
-  expense_kind = COALESCE($11, expense_kind),
-  split_policy = $12,
-  payer_participant_id = $13::uuid,
-  payer_display_name = $14,
-  memo = $15,
-  include_in_settlement = COALESCE($16, include_in_settlement),
+  payment_method = COALESCE($11, payment_method),
+  expense_kind = COALESCE($12, expense_kind),
+  split_policy = $13,
+  payer_participant_id = $14::uuid,
+  payer_display_name = $15,
+  memo = $16,
+  include_in_settlement = COALESCE($17, include_in_settlement),
   updated_at = now()
-WHERE trip_id = $17::uuid
-  AND trip_day_id = $18::uuid
-  AND id = $19::uuid
+WHERE trip_id = $18::uuid
+  AND trip_day_id = $19::uuid
+  AND id = $20::uuid
   AND anchor_type IN ('trip_day', 'schedule_item')
 RETURNING
   id::text,
@@ -2749,6 +2800,8 @@ RETURNING
   currency,
   expense_category,
   expense_kind,
+  payment_method,
+  wallet_source,
   split_policy,
   COALESCE(payer_participant_id::text, '')::text AS payer_participant_id,
   payer_display_name,
@@ -2773,6 +2826,7 @@ type UpdateExpenseParams struct {
 	AmountMinor         int64
 	Currency            pgtype.Text
 	ExpenseCategory     pgtype.Text
+	PaymentMethod       pgtype.Text
 	ExpenseKind         pgtype.Text
 	SplitPolicy         string
 	PayerParticipantID  pgtype.UUID
@@ -2800,6 +2854,8 @@ type UpdateExpenseRow struct {
 	Currency            string
 	ExpenseCategory     string
 	ExpenseKind         string
+	PaymentMethod       pgtype.Text
+	WalletSource        pgtype.Text
 	SplitPolicy         string
 	PayerParticipantID  string
 	PayerDisplayName    string
@@ -2825,6 +2881,7 @@ func (q *Queries) UpdateExpense(ctx context.Context, arg UpdateExpenseParams) (U
 		arg.AmountMinor,
 		arg.Currency,
 		arg.ExpenseCategory,
+		arg.PaymentMethod,
 		arg.ExpenseKind,
 		arg.SplitPolicy,
 		arg.PayerParticipantID,
@@ -2852,6 +2909,8 @@ func (q *Queries) UpdateExpense(ctx context.Context, arg UpdateExpenseParams) (U
 		&i.Currency,
 		&i.ExpenseCategory,
 		&i.ExpenseKind,
+		&i.PaymentMethod,
+		&i.WalletSource,
 		&i.SplitPolicy,
 		&i.PayerParticipantID,
 		&i.PayerDisplayName,
@@ -2878,15 +2937,16 @@ SET
   amount_minor = $6,
   currency = COALESCE($7, currency),
   expense_category = COALESCE($8, expense_category),
-  expense_kind = COALESCE($9, expense_kind),
-  split_policy = $10,
-  payer_participant_id = $11::uuid,
-  payer_display_name = $12,
-  memo = $13,
-  include_in_settlement = COALESCE($14, include_in_settlement),
+  payment_method = COALESCE($9, payment_method),
+  expense_kind = COALESCE($10, expense_kind),
+  split_policy = $11,
+  payer_participant_id = $12::uuid,
+  payer_display_name = $13,
+  memo = $14,
+  include_in_settlement = COALESCE($15, include_in_settlement),
   updated_at = now()
-WHERE trip_id = $15::uuid
-  AND id = $16::uuid
+WHERE trip_id = $16::uuid
+  AND id = $17::uuid
   AND anchor_type = 'trip'
   AND trip_day_id IS NULL
   AND schedule_item_id IS NULL
@@ -2906,6 +2966,8 @@ RETURNING
   currency,
   expense_category,
   expense_kind,
+  payment_method,
+  wallet_source,
   split_policy,
   COALESCE(payer_participant_id::text, '')::text AS payer_participant_id,
   payer_display_name,
@@ -2928,6 +2990,7 @@ type UpdateTripExpenseParams struct {
 	AmountMinor         int64
 	Currency            pgtype.Text
 	ExpenseCategory     pgtype.Text
+	PaymentMethod       pgtype.Text
 	ExpenseKind         pgtype.Text
 	SplitPolicy         string
 	PayerParticipantID  pgtype.UUID
@@ -2954,6 +3017,8 @@ type UpdateTripExpenseRow struct {
 	Currency            string
 	ExpenseCategory     string
 	ExpenseKind         string
+	PaymentMethod       pgtype.Text
+	WalletSource        pgtype.Text
 	SplitPolicy         string
 	PayerParticipantID  string
 	PayerDisplayName    string
@@ -2977,6 +3042,7 @@ func (q *Queries) UpdateTripExpense(ctx context.Context, arg UpdateTripExpensePa
 		arg.AmountMinor,
 		arg.Currency,
 		arg.ExpenseCategory,
+		arg.PaymentMethod,
 		arg.ExpenseKind,
 		arg.SplitPolicy,
 		arg.PayerParticipantID,
@@ -3003,6 +3069,8 @@ func (q *Queries) UpdateTripExpense(ctx context.Context, arg UpdateTripExpensePa
 		&i.Currency,
 		&i.ExpenseCategory,
 		&i.ExpenseKind,
+		&i.PaymentMethod,
+		&i.WalletSource,
 		&i.SplitPolicy,
 		&i.PayerParticipantID,
 		&i.PayerDisplayName,

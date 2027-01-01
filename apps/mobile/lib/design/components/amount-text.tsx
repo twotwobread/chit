@@ -1,3 +1,4 @@
+import { formatMoney, isSupportedCurrency } from '../../trips/currencies';
 import { StyleSheet, Text, useWindowDimensions, type StyleProp, type TextStyle } from 'react-native';
 
 import { buildResponsiveLineHeight } from '../responsive-text';
@@ -13,11 +14,6 @@ const AMOUNT_SIZE: Record<AmountSize, number> = {
   xl: theme.font.size.titleLg,
 };
 
-const CURRENCY_SUFFIX: Record<string, string> = {
-  JPY: '엔',
-  KRW: '원',
-};
-
 export function formatAmountText({
   currency = 'KRW',
   tone = 'neutral',
@@ -28,10 +24,8 @@ export function formatAmountText({
   tone?: AmountTone;
 }): string {
   const sign = tone === 'credit' ? '+' : tone === 'debit' ? '−' : '';
-  const amount = Math.abs(Math.round(value)).toLocaleString('ko-KR');
-  const suffix = CURRENCY_SUFFIX[currency] ?? '';
-
-  return `${sign}${amount}${suffix}`;
+  const amount = Math.abs(value);
+  return `${sign}${isSupportedCurrency(currency) ? formatMoney(amount, currency) : amount.toLocaleString('ko-KR')}`;
 }
 
 export function AmountText({

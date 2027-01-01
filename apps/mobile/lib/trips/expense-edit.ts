@@ -1,6 +1,8 @@
+import { currencyNames } from './currencies';
 import type {
   Expense,
   ExpenseCategory,
+  PaymentMethod,
   GetDayScheduleItemsResponse,
   ScheduleItem,
   SupportedCurrency,
@@ -181,16 +183,14 @@ export function buildExpenseEditViewModel({
 }
 
 export function buildExpenseEditInitialAmountInput(expense: Expense): string {
-  if (expense.currency === 'KRW' || expense.currency === 'JPY') {
-    return String(expense.amountMinor);
-  }
-  return (expense.amountMinor / 100).toFixed(2);
+  return formatAmountInput(expense.amountMinor, expense.currency);
 }
 
 export function buildUpdateExpenseRequest({
   amountInput,
   currency,
   expenseCategory,
+  paymentMethod,
   splitPolicy,
   participantIds,
   manualSplitInputs,
@@ -204,6 +204,7 @@ export function buildUpdateExpenseRequest({
   amountInput: string;
   currency: SupportedCurrency;
   expenseCategory?: ExpenseCategory;
+  paymentMethod?: PaymentMethod;
   splitPolicy: QuickExpenseSplitPolicy;
   participantIds: string[];
   manualSplitInputs: QuickExpenseManualSplitInput[];
@@ -251,6 +252,7 @@ export function buildUpdateExpenseRequest({
       request: {
         amountMinor: parsedAmount.amountMinor,
         currency,
+        ...(paymentMethod ? { paymentMethod } : {}),
         ...(expenseCategory ? { expenseCategory } : {}),
         payerParticipantId,
         splitPolicy,
@@ -276,6 +278,7 @@ export function buildUpdateExpenseRequest({
     request: {
       amountMinor: parsedAmount.amountMinor,
       currency,
+      ...(paymentMethod ? { paymentMethod } : {}),
       ...(expenseCategory ? { expenseCategory } : {}),
       payerParticipantId,
       splitPolicy,
@@ -382,5 +385,5 @@ function currencyLabel(currency: SupportedCurrency): string {
   if (currency === 'USD') {
     return '달러';
   }
-  return '유로';
+  return currencyNames[currency];
 }

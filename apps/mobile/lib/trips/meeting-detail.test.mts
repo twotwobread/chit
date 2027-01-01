@@ -29,13 +29,14 @@ function event(overrides: Partial<Event>): Event {
     meetingId: 'meeting-1',
     meetingName: '등산 모임',
     meetingVisibility: 'saved',
-    eventType: 'trip',
+    eventType: overrides.eventType ?? 'trip',
     title: overrides.title ?? '오사카 3박 4일',
     startDate: overrides.startDate ?? '2026-07-10',
     endDate: overrides.endDate ?? '2026-07-13',
     defaultCurrency: overrides.defaultCurrency ?? 'JPY',
     status: overrides.status ?? 'planned',
     tripId: overrides.tripId === undefined ? 'trip-1' : overrides.tripId,
+    ...(overrides.startTime ? { startTime: overrides.startTime } : {}),
     createdBy: 'user-1',
     createdAt: '2026-06-01T00:00:00Z',
     updatedAt: '2026-06-01T00:00:00Z',
@@ -121,6 +122,34 @@ describe('meeting detail view model', () => {
     assert.deepEqual(
       viewModel.pastEvents.map((item) => [item.id, item.title, item.route]),
       [['past', '후쿠오카 봄 여행', '/trips/trip-past/today']],
+    );
+  });
+
+  it('labels upcoming outings with weekday and time and trips with a dotted range', () => {
+    const viewModel = buildMeetingDetailViewModel({
+      detail: response([
+        event({ id: 'trip', startDate: '2026-12-31', endDate: '2027-01-01' }),
+        event({
+          id: 'outing',
+          eventType: 'outing',
+          tripId: null,
+          startDate: '2026-12-31',
+          endDate: '2026-12-31',
+          startTime: '15:00',
+        }),
+        event({ id: 'no-time', eventType: 'outing', tripId: null, startDate: '2027-01-02', endDate: '2027-01-02' }),
+      ]),
+      settlementSummary,
+      today: '2026-12-31',
+    });
+
+    assert.deepEqual(
+      viewModel.upcomingEvents.map((item) => [item.id, item.scheduleLabel]),
+      [
+        ['outing', '12월 31일 목요일 · 오후 3시'],
+        ['trip', '2026.12.31 — 2027.01.01'],
+        ['no-time', '1월 2일 토요일'],
+      ],
     );
   });
 

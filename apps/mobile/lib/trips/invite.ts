@@ -37,6 +37,7 @@ export type InviteAcceptViewModel = {
     | 'meetingOwnerAlready'
     | 'loginRequired'
     | 'authRequired'
+    | 'forbidden'
     | 'expired'
     | 'invalid'
     | 'retryableError';
@@ -60,6 +61,9 @@ export function canCreateTripInvite(
 }
 
 export function toInviteViewModel(response: CreateMeetingInviteResponse | CreateTripInviteResponse): InviteViewModel {
+  if (inviteTokenFromInviteUrl(response.invite.inviteUrl) !== response.invite.token) {
+    throw new Error('초대 링크를 확인할 수 없어요.');
+  }
   return {
     token: response.invite.token,
     inviteUrl: response.invite.inviteUrl,
@@ -74,7 +78,7 @@ export function buildInviteCopyText(inviteUrl: string): string {
 }
 
 export function isInviteTokenFormatValid(token: string | null | undefined): token is string {
-  return typeof token === 'string' && inviteTokenPattern.test(token.trim());
+  return typeof token === 'string' && token === token.trim() && inviteTokenPattern.test(token);
 }
 
 export function toInviteAcceptViewModel(response: AcceptTripInviteResponse): InviteAcceptViewModel {
@@ -153,7 +157,7 @@ export function buildInviteLoginRequiredViewModel(): InviteAcceptViewModel {
   return {
     kind: 'loginRequired',
     title: '로그인이 필요합니다.',
-    message: '로그인하면 이 초대 링크로 돌아와요.',
+    message: '로그인하면 자동으로 참여를 시도해요. 이어지지 않으면 초대 링크를 다시 열어주세요.',
     primaryAction: 'login',
     primaryLabel: '로그인하기',
     secondaryAction: 'home',
@@ -165,7 +169,7 @@ export function buildInviteAuthRequiredViewModel(): InviteAcceptViewModel {
   return {
     kind: 'authRequired',
     title: '다시 로그인해주세요.',
-    message: '로그인하면 이 초대 링크로 돌아와요.',
+    message: '로그인하면 자동으로 참여를 시도해요. 이어지지 않으면 초대 링크를 다시 열어주세요.',
     primaryAction: 'login',
     primaryLabel: '로그인하기',
     secondaryAction: 'home',
@@ -177,7 +181,7 @@ export function buildInviteInvalidViewModel(): InviteAcceptViewModel {
   return {
     kind: 'invalid',
     title: '초대 링크를 확인할 수 없어요.',
-    message: '링크가 잘못되었거나 더 이상 사용할 수 없어요.',
+    message: '받은 초대 링크를 다시 열어주세요. 계속 열리지 않으면 주최자에게 새 링크를 요청해주세요.',
     primaryAction: 'home',
     primaryLabel: '홈으로',
   };
@@ -189,6 +193,15 @@ export function getInviteAcceptErrorViewModel(error: unknown): InviteAcceptViewM
 
   if (status === 401 || code === 'UNAUTHORIZED' || code === 'INVALID_REFRESH_TOKEN') {
     return buildInviteAuthRequiredViewModel();
+  }
+  if (status === 403 || code === 'FORBIDDEN') {
+    return {
+      kind: 'forbidden',
+      title: '이 초대로 참여할 권한이 없어요.',
+      message: '주최자에게 참여 권한을 확인하고 새 링크를 요청해주세요.',
+      primaryAction: 'home',
+      primaryLabel: '홈으로',
+    };
   }
   if (status === 410 || code === 'INVITE_EXPIRED') {
     return {
@@ -215,9 +228,8 @@ export function getInviteAcceptErrorViewModel(error: unknown): InviteAcceptViewM
 }
 
 export function buildKakaoInviteTemplate(input: InviteShareInput): TextTemplateType {
-  const name = inviteShareName(input);
   const noun = inviteScopeNoun(input);
-  const text = `${noun} 초대가 왔어요.\n${name}\n칫에서 함께 일정을 확인해요.\n${input.inviteUrl}`;
+  const text = `${noun} 초대가 왔어요.\n칫에서 함께 일정을 확인해요.\n${input.inviteUrl}`;
   const link = buildKakaoInviteLink(input.inviteUrl);
 
   return {
@@ -235,16 +247,15 @@ export function buildKakaoInviteTemplate(input: InviteShareInput): TextTemplateT
 export function toKakaoInviteRedirectPath(
   params: Record<string, string | string[] | undefined>,
 ): `/invite/${string}` | null {
-  const token = firstParam(params[kakaoInviteTokenParamKey]);
-  return isInviteTokenFormatValid(token) ? `/invite/${token.trim()}` : null;
+  const token = params[kakaoInviteTokenParamKey];
+  return typeof token === 'string' && isInviteTokenFormatValid(token) ? `/invite/${token}` : null;
 }
 
 export function buildFallbackShareContent(input: InviteShareInput): ShareContent {
-  const name = inviteShareName(input);
   const noun = inviteScopeNoun(input);
   return {
     title: `칫 ${noun} 초대`,
-    message: `${noun} 초대가 왔어요.\n${name}\n칫에서 함께 일정을 확인해요.\n${input.inviteUrl}`,
+    message: `${noun} 초대가 왔어요.\n칫에서 함께 일정을 확인해요.\n${input.inviteUrl}`,
     url: input.inviteUrl,
   };
 }
@@ -262,10 +273,6 @@ export function getInviteActionErrorMessage(error: unknown): string {
 
 export function getKakaoShareFailureMessage(): string {
   return '카카오톡 공유를 열 수 없어요. 링크를 복사하거나 다른 앱으로 공유해보세요.';
-}
-
-function inviteShareName(input: InviteShareInput): string {
-  return input.title ?? input.tripName ?? '초대';
 }
 
 function inviteScopeNoun(input: InviteShareInput): string {
@@ -298,25 +305,18 @@ function inviteTokenFromInviteUrl(inviteUrl: string): string | null {
     return null;
   }
 
-  const parts = parsed.pathname.split('/').filter(Boolean);
-  if (parts.length !== 2 || parts[0] !== 'invite') {
+  const token = parsed.pathname.slice('/invite/'.length);
+  if (!['http:', 'https:'].includes(parsed.protocol) || !isInviteTokenFormatValid(token)) {
     return null;
   }
-
-  let token: string;
-  try {
-    token = decodeURIComponent(parts[1]).trim();
-  } catch {
-    return null;
-  }
-  return isInviteTokenFormatValid(token) ? token : null;
+  return inviteUrl === `${parsed.origin}/invite/${token}` ? token : null;
 }
 
-function firstParam(value: string | string[] | undefined): string | null {
-  if (Array.isArray(value)) {
-    return value[0] ?? null;
-  }
-  return value ?? null;
+export function inviteRouteToken(params: Record<string, string | string[] | undefined>): string | null {
+  const token = params.token;
+  return Object.keys(params).length === 1 && typeof token === 'string' && isInviteTokenFormatValid(token)
+    ? token
+    : null;
 }
 
 function getErrorStatus(error: unknown): number | null {

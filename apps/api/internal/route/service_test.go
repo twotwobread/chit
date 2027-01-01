@@ -176,3 +176,26 @@ func TestServiceCreatePreviewMapsProviderErrors(t *testing.T) {
 		t.Fatalf("expected ErrProviderNoRoute, got %v", err)
 	}
 }
+
+func TestItineraryLegUsesSameDayPlaces(t *testing.T) {
+	const target = "00000000-0000-0000-0000-000000000102"
+	point := func(lat float64) trip.TripPlaceSummary {
+		return trip.TripPlaceSummary{RoutablePlace: &trip.RoutablePlace{Latitude: lat, Longitude: 127}}
+	}
+	provider := &fakeProvider{}
+	service := NewService(&fakeRepository{
+		trip: trip.Trip{ID: testTripID, StartDate: "2026-07-10", EndDate: "2026-07-12"}, tripFound: true, participant: true,
+		items: []trip.ScheduleItem{{ID: testItemID, Place: point(37)}, {ID: target, Place: point(38)}},
+	}, provider)
+	source := testItemID
+	input := PreviewInput{OriginScheduleItemID: &source, Mode: drivingMode, Origin: GeoPoint{Latitude: 37, Longitude: 127}}
+	_, err := service.CreatePreview(context.Background(), "user", testTripID, "2026-07-10", target, input)
+	if err != nil || provider.input.Origin.Latitude != 37 || provider.input.Destination.Latitude != 38 || provider.input.Mode != drivingMode {
+		t.Fatalf("leg: %+v, %v", provider.input, err)
+	}
+	source = "00000000-0000-0000-0000-000000000999"
+	_, err = service.CreatePreview(context.Background(), "user", testTripID, "2026-07-10", target, input)
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown origin: %v", err)
+	}
+}

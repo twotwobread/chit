@@ -13,6 +13,7 @@ This repository uses `.harness` as the source of truth for agent workflows, cont
 │   └── api/                 # Go API server
 ├── packages/api-contract/   # OpenAPI contract + generated TS client
 ├── docs/
+│   ├── product/             # product identity and scenario roadmap
 │   ├── features/            # promoted feature specs/review artifacts
 │   └── decisions/           # decision history; not default implementation context
 ├── .harness/                # provider-neutral workflow kernel
@@ -38,6 +39,7 @@ This repository uses `.harness` as the source of truth for agent workflows, cont
 ## Source of truth
 
 - Agent process: `.harness/`.
+- Product direction: read [Chit identity](docs/product/identity.md) before feature prioritization, UX, or behavior changes. Use [the roadmap](docs/product/roadmap.md) for scenarios and planned work. Verify shipped behavior against code.
 - Feature behavior: target `docs/features/<id>.md` or the user request.
 - API contract: `packages/api-contract/openapi.yaml`.
 - DB schema changes: `apps/api/migrations/` and generated `apps/api/schema.sql`.

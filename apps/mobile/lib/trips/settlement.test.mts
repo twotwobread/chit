@@ -1082,11 +1082,11 @@ test('builds latest settlement detail view model with balances transfers and exp
       row.categoryLabel,
       row.settlementLabel,
     ]),
-    [['included-a', '1일차', 'food', '식당', '정산 포함']],
+    [['included-a', '1일차', 'food', '식당', '공동 지출 · 정산 포함']],
   );
   assert.deepEqual(
     viewModel.currencySections[0].excludedExpenses.map((row) => [row.id, row.title, row.settlementLabel]),
-    [['excluded-a', '택시 선결제', '최종 정산 제외']],
+    [['excluded-a', '택시 선결제', '현장 정산 완료 · 정산 제외']],
   );
   assert.deepEqual(
     viewModel.currencySections[0].includedExpenses[0].splitRows.map((row) => row.amountLabel),
@@ -1099,20 +1099,20 @@ test('builds latest settlement detail sections for multiple currencies without c
     tripId: 'trip-a',
     settlement: {
       tripId: 'trip-a',
-      defaultCurrency: 'KRW',
+      defaultCurrency: 'VND',
       currencySummaries: [
-        { currency: 'JPY', totalPaidMinor: 1000, totalShareMinor: 1000, balances: [], suggestedTransfers: [] },
-        { currency: 'KRW', totalPaidMinor: 10000, totalShareMinor: 10000, balances: [], suggestedTransfers: [] },
+        { currency: 'THB', totalPaidMinor: 1000, totalShareMinor: 1000, balances: [], suggestedTransfers: [] },
+        { currency: 'VND', totalPaidMinor: 10000, totalShareMinor: 10000, balances: [], suggestedTransfers: [] },
       ],
     },
     expenseDays: [
       {
         day: tripDay({ id: 'day-1', date: '2026-07-10', dayOrder: 1 }),
-        expenses: [dayExpense({ currency: 'JPY', amountMinor: 1000 })],
+        expenses: [dayExpense({ currency: 'THB', amountMinor: 1000 })],
       },
       {
         day: tripDay({ id: 'day-2', date: '2026-07-11', dayOrder: 2 }),
-        expenses: [dayExpense({ currency: 'KRW', amountMinor: 10000 })],
+        expenses: [dayExpense({ currency: 'VND', amountMinor: 10000 })],
       },
     ],
   });
@@ -1120,8 +1120,8 @@ test('builds latest settlement detail sections for multiple currencies without c
   assert.deepEqual(
     viewModel.currencySections.map((section) => [section.currency, section.totalPaidAmountLabel]),
     [
-      ['JPY', '1,000엔'],
-      ['KRW', '10,000원'],
+      ['THB', 'THB 10.00'],
+      ['VND', '10,000동'],
     ],
   );
 });
@@ -1220,4 +1220,63 @@ test('ignores unknown split participants and keeps known participant order', () 
       ['c', 51, -51],
     ],
   );
+});
+
+test('detail shows the public fund exclusion even for a currency without a settlement balance', () => {
+  const detail = buildSettlementDetailViewModel({
+    tripId: 'trip-a',
+    settlement: { tripId: 'trip-a', defaultCurrency: 'KRW', currencySummaries: [] },
+    expenseDays: [
+      { day: tripDay(), expenses: [dayExpense({ expenseKind: 'public_fund', includeInSettlement: false })] },
+    ],
+  });
+  assert.equal(detail.currencySections[0]?.excludedExpenses[0]?.settlementLabel, '공금 지출 · 정산 제외');
+});
+
+test('multiple tenders and separate shares reconcile to one transfer', () => {
+  const balances = computeSettlementBalances({
+    participants,
+    expenses: [
+      {
+        amount: 10000,
+        payments: [
+          { participantId: 'a', amount: 2000 },
+          { participantId: 'b', amount: 4000 },
+          { participantId: 'a', amount: 4000 },
+        ],
+        shares: [
+          { participantId: 'a', amount: 5000 },
+          { participantId: 'b', amount: 5000 },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(
+    balances.map((b) => b.netAmount),
+    [1000, -1000, 0],
+  );
+  assert.deepEqual(
+    suggestSettlementTransfers(balances).map((t) => [t.fromParticipantId, t.toParticipantId, t.amount]),
+    [['b', 'a', 1000]],
+  );
+});
+
+test('rejects invalid contributions or allocations before suggesting any transfers', () => {
+  const valid = [{ participantId: 'a', amount: 100 }];
+  for (const rows of [
+    [],
+    [{ participantId: 'missing', amount: 100 }],
+    ...[99, 101, -1, 0.5, NaN, Infinity].map((amount) => [{ participantId: 'a', amount }]),
+    [
+      { participantId: 'a', amount: 110 },
+      { participantId: 'b', amount: -10 },
+    ],
+  ]) {
+    for (const expense of [
+      { amount: 100, payments: valid, shares: rows },
+      { amount: 100, payments: rows, shares: valid },
+    ]) {
+      assert.throws(() => computeSettlementBalances({ participants, expenses: [expense] }), RangeError);
+    }
+  }
 });

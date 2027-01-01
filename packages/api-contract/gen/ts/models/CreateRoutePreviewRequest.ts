@@ -6,5 +6,9 @@ import type { GeoPoint } from './GeoPoint';
 import type { RoutePreviewMode } from './RoutePreviewMode';
 export type CreateRoutePreviewRequest = {
     origin: GeoPoint;
+    /**
+     * Same-day source schedule item. Its stored coordinates must match origin.
+     */
+    originScheduleItemId?: string;
     mode?: RoutePreviewMode;
 };

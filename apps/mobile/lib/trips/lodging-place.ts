@@ -14,6 +14,8 @@ export const dayLodgingCopy = {
   clearing: '숙소 해제 중...',
   detailLabel: '숙소',
   summaryEmptyPlaceName: '숙소 미지정',
+  /** v3 lodging row caption when no lodging is set (mock 01). */
+  summaryUnassigned: '미지정',
   summarySetAction: '지정하기',
   summaryChangeAction: '변경',
   sheetEmptyTitle: '숙소 지정',

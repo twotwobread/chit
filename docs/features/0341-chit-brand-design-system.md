@@ -5,13 +5,13 @@
 - GitHub Issue: not yet assigned
 - Status: Approved for design source of truth
 - Created: 2026-07-19
-- Updated: 2026-08-22
+- Updated: 2027-01-01
 - Source: user-approved Chit redesign discussion and Ledger × Memory mockup review
 - Scope type: Brand/design documentation first; implementation follows in separate slices
 
 ## Goal
 
-Chit을 단순 여행 정산 앱이 아니라 **함께 쓴 돈과 함께한 시간을 한곳에 기록하는 그룹 라이프로그**로 정의한다.
+[Chit의 제품 정체성](../product/identity.md)을 화면에 표현하는 기준이다. 이동 중에는 다음 행동이 먼저 보이고, 정산할 때는 금액과 근거가 읽혀야 한다.
 
 브랜드 중심 문장:
 
@@ -26,13 +26,11 @@ Chit을 단순 여행 정산 앱이 아니라 **함께 쓴 돈과 함께한 시�
 - 앱 아이콘/스플래시/헤더 기본 방향: clean wordmark 또는 clean symbol. Receipt stamp를 앱 아이콘 기본형으로 쓰지 않는다.
 - Receipt, ticket, stamp 모티프는 completion/share/report/invite/memory 같은 시그니처 순간에만 제한적으로 사용한다.
 
-## Positioning
+## Visual priorities
 
-Chit은 모임의 일정, 공동 장부, 정산, 지난 기록을 연결하는 `group life ledger`다.
-
-- Functional value: 모임 일정 관리, 공동 지출 기록, 정산 근거와 송금 제안.
-- Emotional value: 지난 여행과 약속이 그룹의 기록으로 남는다.
-- Product promise: 돈은 명확하게, 기억은 따뜻하게.
+- 오늘 화면에서 다음 목적지와 길찾기 동작을 쉽게 찾을 수 있게 한다.
+- 장부와 정산에서는 통화, 금액, 결제자와 부담자 차이를 선명하게 보여준다.
+- 따뜻한 표현은 여행의 완료, 공유, 회고에 집중한다.
 - Design ratio: 정확함 50% + 따뜻함 35% + 위트 15%.
 
 ## Design Concept: Ledger × Memory
@@ -53,7 +51,7 @@ Chit은 모임의 일정, 공동 장부, 정산, 지난 기록을 연결하는 `
 |---|---|---:|---|
 | Brand | Chit Coral | `#FF6258` | 로고 dot, 선택 상태, 브랜드 포인트 |
 | Action | Action Coral | `#C9433B` | 주요 버튼, 접근성이 필요한 핵심 액션 |
-| Memory bg | Receipt Cream | `#FFF8ED` | 홈, 모임, 여행/약속 기록, 기억 화면 |
+| Memory bg | Receipt Cream | `#FFF8EE` | 홈, 모임, 여행/약속 기록, 기억 화면 |
 | Ledger bg | Paper White | `#FFFFFF` | 지출 입력, 정산 상세, 계산 영역 |
 | Text/core | Ledger Ink | `#22242A` | 제목, 금액, 핵심 정보, dark summary |
 | Neutral | Soft Gray | `#F2F3F5` | 구분선, 비활성 영역, subtle controls |
@@ -61,6 +59,15 @@ Chit은 모임의 일정, 공동 장부, 정산, 지난 기록을 연결하는 `
 | Danger | Alert Red | `#D83A45` | 미납, 오류, 삭제, 위험 액션 |
 | Info | Info Blue | `#3478D4` | 안내, 외부 링크, 환율/정보 |
 | Accent | Ticket Yellow | `#FFC845` | 티켓/기록 보조 포인트, warm accent |
+
+### 3차 모바일 시안
+
+360dp 기준으로 콘텐츠 좌우에 18dp를 둔다. 공통 배경은 베이지 `#FFF8EE`다. 흰 카드는 모서리를 22dp로 둥글게 하고 그림자와 테두리를 생략한다. 일반 목록은 높이 64dp의 행에 42dp 정사각형 아이콘을 놓고 모서리 반경을 16dp로 둔다. 행 사이에는 여백을 둔다.
+
+- 제목과 핵심 정보는 `#24262E`, 설명은 `#626671`을 사용한다. 기본 동작 버튼은 높이 50dp, 반경 15dp, 배경 `#C63F34`다.
+- 일정 날짜는 선택한 항목만 `#272932`로 채운다. 장소 아이콘은 점선으로 연결하고 숙소와 이동 방식을 한 카드에 모은다.
+- 장부의 지출 비중과 지출 내역 제목은 카드 밖에 둔다. 돋보기를 누르면 검색창이 같은 줄에서 펼쳐진다.
+- 정산 화면은 결과로 시작한다. 여행 지갑은 자금 출처를 두 행으로 표시하고 닫기 버튼을 아래에 둔다.
 
 ### Color Rules
 
@@ -103,7 +110,8 @@ Chit은 모임의 일정, 공동 장부, 정산, 지난 기록을 연결하는 `
 - 기본 서체는 Pretendard 계열을 유지한다.
 - 일반 텍스트는 부드럽고 편안하게 읽힌다.
 - 금액은 굵고 크게, tabular numbers를 사용한다.
-- 손글씨나 장식 서체는 여행 제목, 스티커, 공유 이미지 등 제한된 memory moment에서만 고려한다.
+- 승인된 3차 모바일 시안에서는 배민 주아를 화면 제목과 여행 카드의 짧은 제목에 사용한다. 홈과 하단 탭의 기존 서체는 유지한다.
+- 날짜, 시간, 금액, 명단, 설명, 입력값, 버튼은 Pretendard로 표시한다. 특히 정산의 결제액과 부담액은 같은 기준선에 맞춰 비교할 수 있게 한다.
 
 정산 화면의 핵심 정보는 한 문장과 하나의 숫자로 이해되어야 한다.
 
@@ -155,6 +163,8 @@ Event Shell은 event type에 따라 탭을 조정한다.
 민수가 수영에게 42,000원을 보내요
 식사 31,000원 + 택시 11,000원
 ```
+
+지출을 펼치면 결제자와 각 참여자의 실제 부담액을 영수증처럼 한 줄씩 정렬한다. 합계와 정산 제외 여부를 구분하고 통화가 다른 금액은 따로 표시한다. 최종 내역을 검토하는 단계에서 정산 요청을 보내거나 장부를 자동으로 닫지 않는다.
 
 정산 상태는 명확하게 분리한다.
 

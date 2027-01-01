@@ -1,7 +1,9 @@
+import { PaymentMethodPicker } from './PaymentMethodPicker';
+import { isZeroDecimalCurrency } from '../trips/currencies';
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
-import { type SupportedCurrency } from '@i-um/api-contract';
+import { type PaymentMethod, type SupportedCurrency } from '@i-um/api-contract';
 
 import { Card, FormField, PrimaryButton, SecondaryButton, TextInputField, theme } from '../design';
 import { type ExpenseCategory } from './expense-category-markers';
@@ -85,6 +87,7 @@ export function ExpenseEditForm({
   formMessage,
   includeInSettlement,
   memoInput,
+  evidence,
   onAmountChange,
   onDelete,
   onMemoChange,
@@ -92,6 +95,11 @@ export function ExpenseEditForm({
   onMemoLayout,
   onPayerChange,
   onCurrencyChange,
+  paymentMethod,
+  onPaymentMethodChange,
+  personalWallet,
+  walletLinked,
+  allowUnspecified,
   onExpenseCategoryChange,
   onSettlementIncludeChange,
   onClearTripDay,
@@ -116,6 +124,7 @@ export function ExpenseEditForm({
   formMessage: string | null;
   includeInSettlement: boolean;
   memoInput: string;
+  evidence?: import('../trips/calculation').CalculationProps;
   onAmountChange: (value: string) => void;
   onDelete: () => void;
   onMemoChange: (value: string) => void;
@@ -123,6 +132,11 @@ export function ExpenseEditForm({
   onMemoLayout?: (layout: { height: number; y: number }) => void;
   onPayerChange: (value: string) => void;
   onCurrencyChange: (value: SupportedCurrency) => void;
+  paymentMethod?: PaymentMethod;
+  onPaymentMethodChange: (value: PaymentMethod | undefined) => void;
+  personalWallet: boolean;
+  walletLinked: boolean;
+  allowUnspecified: boolean;
   onExpenseCategoryChange: (value: ExpenseCategory) => void;
   onSettlementIncludeChange: (value: boolean) => void;
   onClearTripDay: () => void;
@@ -197,7 +211,7 @@ export function ExpenseEditForm({
           <TextInput
             accessibilityLabel="금액"
             editable={!saving && !deleting}
-            keyboardType={viewModel.currency === 'KRW' || viewModel.currency === 'JPY' ? 'number-pad' : 'decimal-pad'}
+            keyboardType={isZeroDecimalCurrency(viewModel.currency) ? 'number-pad' : 'decimal-pad'}
             onChangeText={onAmountChange}
             placeholder={viewModel.amountLabel}
             placeholderTextColor={theme.color.textFaint}
@@ -212,6 +226,16 @@ export function ExpenseEditForm({
           onSelectCurrency={onCurrencyChange}
         />
 
+        {walletLinked ? (
+          <Text style={styles.message}>지갑에 연결된 현금 지출이에요. 금액을 바꾸면 잔액도 바뀌어요.</Text>
+        ) : (
+          <PaymentMethodPicker
+            value={paymentMethod}
+            onChange={onPaymentMethodChange}
+            disabled={saving || deleting}
+            allowUnspecified={allowUnspecified}
+          />
+        )}
         <ExpenseCategorySelector
           disabled={saving || deleting}
           expenseCategory={expenseCategory}
@@ -293,6 +317,7 @@ export function ExpenseEditForm({
       </Card>
 
       <ExpensePaymentSplitSheet
+        evidence={evidence}
         amountInput={amountInput}
         currency={viewModel.currency}
         disabled={saving || deleting}
@@ -305,7 +330,9 @@ export function ExpenseEditForm({
         participantError={errors.participants ?? viewModel.splitParticipantError}
         participants={viewModel.splitParticipantOptions}
         payerError={errors.payer}
-        payerOptions={viewModel.payerOptions}
+        payerOptions={
+          personalWallet ? viewModel.payerOptions.filter((option) => option.selected) : viewModel.payerOptions
+        }
         splitPolicy={splitPolicy}
         splitPreviewMessage={viewModel.splitPreviewMessage}
         splitPreviewRows={viewModel.splitPreviewRows}

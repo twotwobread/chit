@@ -71,7 +71,7 @@ test('validates required fields, date format, date range, currency, and travel m
   );
   assert.equal(validateTripBasicInfoForm(form({ startDate: '2026-07-14' })), '종료일은 시작일보다 빠를 수 없어요.');
   assert.equal(
-    validateTripBasicInfoForm(form({ defaultCurrency: 'GBP' as SupportedCurrency })),
+    validateTripBasicInfoForm(form({ defaultCurrency: 'XYZ' as SupportedCurrency })),
     '지원하는 통화를 선택해주세요.',
   );
   assert.equal(

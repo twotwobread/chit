@@ -3,6 +3,7 @@
 /* tslint:disable */
 /* eslint-disable */
 import type { ExpenseAnchorType } from './ExpenseAnchorType';
+import type { ExpenseCalculation } from './ExpenseCalculation';
 import type { ExpenseCategory } from './ExpenseCategory';
 import type { ExpenseKind } from './ExpenseKind';
 import type { ExpenseParticipantDisplay } from './ExpenseParticipantDisplay';
@@ -10,8 +11,12 @@ import type { ExpensePlaceDisplay } from './ExpensePlaceDisplay';
 import type { ExpenseReceiptSummary } from './ExpenseReceiptSummary';
 import type { ExpenseSplit } from './ExpenseSplit';
 import type { ExpenseSplitPolicy } from './ExpenseSplitPolicy';
+import type { PaymentMethod } from './PaymentMethod';
 import type { SupportedCurrency } from './SupportedCurrency';
+import type { WalletSource } from './WalletSource';
 export type Expense = {
+    paymentMethod?: PaymentMethod;
+    walletSource?: WalletSource;
     id: string;
     tripId: string;
     anchorType: ExpenseAnchorType;
@@ -48,4 +53,9 @@ export type Expense = {
     includeInSettlement: boolean;
     receipt: ExpenseReceiptSummary;
     createdAt: string;
+    /**
+     * On detail reads, true only for the original expense author.
+     */
+    canEditCalculation?: boolean;
+    calculation?: ExpenseCalculation;
 };

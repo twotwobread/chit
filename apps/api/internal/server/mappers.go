@@ -544,6 +544,8 @@ func dayExpenseListItemToOpenAPI(expense trip.DayExpenseListItem) openapi.DayExp
 		AmountMinor:         expense.AmountMinor,
 		Currency:            openapi.SupportedCurrency(expense.Currency),
 		ExpenseCategory:     openapi.ExpenseCategory(expense.ExpenseCategory),
+		PaymentMethod:       (*openapi.PaymentMethod)(expense.PaymentMethod),
+		WalletSource:        (*openapi.WalletSource)(expense.WalletSource),
 		ExpenseKind:         openapi.ExpenseKind(expense.ExpenseKind),
 		Payer:               expenseParticipantDisplayToOpenAPI(expense.Payer),
 		ClientMutationId:    expense.ClientMutationID,
@@ -552,6 +554,7 @@ func dayExpenseListItemToOpenAPI(expense trip.DayExpenseListItem) openapi.DayExp
 		IncludeInSettlement: expense.IncludeInSettlement,
 		Receipt:             expenseReceiptSummaryToOpenAPI(expense.Receipt),
 		CreatedAt:           expense.CreatedAt.UTC(),
+		Calculation:         expense.Calculation,
 	}
 }
 
@@ -572,6 +575,7 @@ func expenseToOpenAPI(expense trip.Expense) openapi.Expense {
 		})
 	}
 	return openapi.Expense{
+		CanEditCalculation:  expense.CanEditCalculation,
 		Id:                  expense.ID,
 		TripId:              expense.TripID,
 		AnchorType:          openapi.ExpenseAnchorType(expense.AnchorType),
@@ -584,6 +588,8 @@ func expenseToOpenAPI(expense trip.Expense) openapi.Expense {
 		AmountMinor:         expense.AmountMinor,
 		Currency:            openapi.SupportedCurrency(expense.Currency),
 		ExpenseCategory:     openapi.ExpenseCategory(expense.ExpenseCategory),
+		PaymentMethod:       (*openapi.PaymentMethod)(expense.PaymentMethod),
+		WalletSource:        (*openapi.WalletSource)(expense.WalletSource),
 		ExpenseKind:         openapi.ExpenseKind(expense.ExpenseKind),
 		Payer:               expenseParticipantDisplayToOpenAPI(expense.Payer),
 		Memo:                expense.Memo,
@@ -593,6 +599,7 @@ func expenseToOpenAPI(expense trip.Expense) openapi.Expense {
 		IncludeInSettlement: expense.IncludeInSettlement,
 		Receipt:             expenseReceiptSummaryToOpenAPI(expense.Receipt),
 		CreatedAt:           expense.CreatedAt.UTC(),
+		Calculation:         expense.Calculation,
 	}
 }
 

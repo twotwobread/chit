@@ -4,6 +4,7 @@ import type {
   EventMeetingChoice,
   GetEventResponse,
   MeetingMember,
+  SupportedCurrency,
 } from '@i-um/api-contract';
 
 export type OutingMeetingContextSelection =
@@ -12,6 +13,7 @@ export type OutingMeetingContextSelection =
   | { mode: 'new_saved'; meetingName: string };
 
 export type OutingEventForm = {
+  currency?: SupportedCurrency;
   title: string;
   date: string;
   startTime?: string | null;
@@ -61,7 +63,7 @@ export function buildCreateOutingEventRequest(form: OutingEventForm): CreateEven
     startDate: date,
     endDate: date,
     eventType: 'outing',
-    defaultCurrency: 'KRW',
+    defaultCurrency: form.currency ?? 'KRW',
     meeting: buildEventMeetingChoice(form.meetingContext, title),
   };
 
@@ -146,6 +148,21 @@ export function buildOutingDetailViewModel(response: GetEventResponse): OutingDe
     categoryLabel: outingCategoryLabel(event.category),
     detailRows,
   };
+}
+
+/** Poster copy for 약속 상세. Uses only the saved place/category, never invented places. */
+export function outingMeetSentence(event: { placeName?: string | null; category?: EventCategory | null }): string {
+  const placeName = event.placeName?.trim();
+  if (placeName) {
+    return `${placeName}에서 만나요`;
+  }
+  if (event.category === 'cafe') {
+    return '카페에서 만나요';
+  }
+  if (event.category && event.category !== 'custom') {
+    return `${outingCategoryLabel(event.category)} 약속`;
+  }
+  return '장소는 아직 정하지 않았어요';
 }
 
 export function formatOutingDateTime(date: string, startTime?: string | null): string {

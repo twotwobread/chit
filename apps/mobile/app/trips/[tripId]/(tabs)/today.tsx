@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { Card, ListRow, PrimaryButton, SecondaryButton, theme } from '../../../../lib/design';
@@ -11,6 +11,7 @@ import {
   type QuickExpenseSubmitPayload,
 } from '../../../../lib/trip-ui/QuickExpenseForm';
 import { TodaySpendCard } from '../../../../lib/trip-ui/TodaySpendCard';
+import { V3_SCREEN_PADDING } from '../../../../lib/trip-ui/SecondaryScreenRows';
 import { TripScreen, TripStateCard } from '../../../../lib/trip-ui/TripScreenScaffold';
 import { openTodayFlightBoardingPass, type TodayFlightCardViewModel } from '../../../../lib/flights/today';
 import { openMyFlightBoardingPass } from '../../../../lib/flights/flight-api';
@@ -23,6 +24,7 @@ import { buildQuickExpenseViewModel, type QuickExpenseRouteTarget } from '../../
 import {
   type TodayAction,
   type TodayExecutionViewModel,
+  type TodayNavigateAction,
   type TodayRestoreAction,
   type TodaySkippedPlacesSectionViewModel,
 } from '../../../../lib/trips/today-execution';
@@ -36,7 +38,13 @@ import {
   type TripTodayStatusLandingViewModel,
 } from '../../../../lib/trips/trip-tabs';
 import { tripFlightDetailPath } from '../../../../lib/trips/routes';
+import { formatKoreanDateLabel } from '../../../../lib/trips/korean-date-label';
+import { formatTripDayOrdinal } from '../../../../lib/trips/today-hero';
 import type { TodayJourney } from '../../../../lib/trips/today-journey';
+import { TodayDirectionsJumpSheet } from '../../../../lib/trip-ui/TodayDirectionsJumpSheet';
+import { buildTodayDirectionsJumpRows } from '../../../../lib/trips/today-directions-jump';
+import { getScheduleItems } from '../../../../lib/trips/day-itinerary';
+import type { GetDayScheduleItemsResponse } from '@i-um/api-contract';
 
 export default function TripTodayTabScreen() {
   const { tripId: tripIdParam } = useLocalSearchParams<{ tripId?: string | string[] }>();
@@ -63,7 +71,7 @@ export default function TripTodayTabScreen() {
   const flightCard = 'flightCard' in state ? state.flightCard : null;
 
   return (
-    <TripScreen>
+    <TripScreen contentContainerStyle={styles.v3Content}>
       {state.status === 'loading' ? <TripStateCard loading title="오늘 일정을 불러오는 중..." /> : null}
       {flightCard && tripId ? <TodayFlightCard card={flightCard} tripId={tripId} /> : null}
       {state.status === 'auth' ? (
@@ -93,6 +101,7 @@ export default function TripTodayTabScreen() {
           onDeleteFailedQuickExpense={(itemId) => void deleteFailedQuickExpense(itemId)}
           onEditFailedQuickExpense={(itemId) => void editFailedQuickExpense(itemId)}
           journey={state.journey}
+          itinerary={state.itinerary}
           pendingItemId={pendingItemId}
           onRetryQuickExpenseSync={(itemId) => void retryQuickExpenseSync(itemId)}
           routePreviewState={routePreviewState}
@@ -179,6 +188,7 @@ function TodayReadyContent({
   actionMessage,
   onAction,
   journey,
+  itinerary,
   pendingItemId,
   failedQuickExpenses,
   onDeleteFailedQuickExpense,
@@ -201,7 +211,9 @@ function TodayReadyContent({
   onEditFailedQuickExpense: (itemId: string) => void;
   onRetryQuickExpenseSync: (itemId?: string) => void;
   journey: TodayJourney;
+  itinerary: GetDayScheduleItemsResponse;
 }) {
+  const [directionsSheetOpen, setDirectionsSheetOpen] = useState(false);
   return (
     <>
       {actionMessage ? (
@@ -213,12 +225,23 @@ function TodayReadyContent({
       ) : null}
       {viewModel.status === 'success' ? (
         <NextPlaceHeroCard
+          arriving={pendingItemId === viewModel.arrivalAction.itemId}
           busy={pendingItemId !== null}
+          dateLabel={`${formatKoreanDateLabel(viewModel.formattedDate.replace(/\./g, '-'))} · ${formatTripDayOrdinal(viewModel.dayLabel)}`}
           recent={journey.recent}
           following={journey.following}
-          arriveLabel={pendingItemId === viewModel.arrivalAction.itemId ? '처리 중...' : viewModel.arrivalAction.label}
+          lodging={{
+            name: viewModel.lodgingNavigationAction.action?.destination.placeName ?? null,
+            onAssign: () => onAction(viewModel.primaryAction),
+            onNavigate: viewModel.lodgingNavigationAction.action
+              ? () => {
+                  const action = viewModel.lodgingNavigationAction.action;
+                  if (action) onAction(action);
+                }
+              : null,
+          }}
           onArrive={() => onAction(viewModel.arrivalAction)}
-          navigationAvailable={Boolean(viewModel.nextPlace.navigationAction.label)}
+          navigationAvailable={hasExactDestination(viewModel.nextPlace.navigationAction)}
           onNavigate={() => {
             if (viewModel.nextPlace.navigationAction.label) {
               onAction(viewModel.nextPlace.navigationAction);
@@ -237,6 +260,36 @@ function TodayReadyContent({
             viewModel.nextPlace.navigationAction.travelMode,
           )}
         />
+      ) : null}
+      {viewModel.status === 'success' &&
+      getScheduleItems(itinerary).some(
+        (item) => !item.arrivedAt && !item.skippedAt && item.id !== viewModel.nextPlace.itemId,
+      ) ? (
+        <>
+          <Pressable
+            accessibilityHint="남은 일정 목록을 열어요."
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => setDirectionsSheetOpen(true)}
+            style={styles.directionsJumpLink}
+          >
+            <Text style={styles.directionsJumpLinkText}>다른 장소로 길찾기</Text>
+          </Pressable>
+          <TodayDirectionsJumpSheet
+            onClose={() => setDirectionsSheetOpen(false)}
+            onNavigate={(action) => onAction(action)}
+            rows={
+              directionsSheetOpen
+                ? buildTodayDirectionsJumpRows({
+                    scheduleItems: getScheduleItems(itinerary),
+                    provider: viewModel.nextPlace.navigationAction.provider,
+                    travelMode: viewModel.nextPlace.navigationAction.travelMode,
+                  })
+                : []
+            }
+            visible={directionsSheetOpen}
+          />
+        </>
       ) : null}
 
       {viewModel.status === 'emptyItinerary' || viewModel.status === 'recoverNeeded' ? (
@@ -261,7 +314,7 @@ function TodayReadyContent({
         </Card>
       ) : null}
 
-      {'lodgingNavigationAction' in viewModel ? (
+      {'lodgingNavigationAction' in viewModel && viewModel.status !== 'success' ? (
         <Card>
           <Text style={styles.eyebrow}>오늘의 숙소</Text>
           {viewModel.lodgingNavigationAction.action ? (
@@ -356,6 +409,11 @@ function TodayReadyContent({
       ) : null}
     </>
   );
+}
+
+/** Directions need real coordinates; a name/address text search could open the wrong place. */
+function hasExactDestination(action: TodayNavigateAction): boolean {
+  return Boolean(action.label) && typeof action.destination.latitude === 'number';
 }
 
 function FailedQuickExpensesCard({
@@ -480,6 +538,7 @@ function quickExpenseFormInitialDraft(
     splitMode: state.draft?.splitMode,
     splitParticipantIds: state.selectedSplitParticipantIds,
     memoInput: state.draft?.memoInput,
+    paymentMethod: state.paymentMethod,
     expenseKind: state.draft?.expenseKind ?? state.expenseKind,
     includeInSettlement: state.draft?.includeInSettlement ?? state.includeInSettlement,
   };
@@ -569,6 +628,20 @@ function TodayStatusLandingCard({ viewModel }: { viewModel: TripTodayStatusLandi
 }
 
 const styles = StyleSheet.create({
+  directionsJumpLink: {
+    alignSelf: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: theme.space[3],
+  },
+  directionsJumpLinkText: {
+    fontFamily: theme.font.family.semibold,
+    fontSize: 14,
+    color: theme.color.textMuted,
+    textDecorationLine: 'underline',
+  },
+  // Mock 00: 18dp side gutters (TripScreen defaults to 16dp).
+  v3Content: { paddingHorizontal: V3_SCREEN_PADDING },
   cardHelper: {
     color: theme.color.textMuted,
     fontFamily: theme.font.family.regular,

@@ -56,8 +56,9 @@ type ProviderPreviewResult struct {
 }
 
 type PreviewInput struct {
-	Origin GeoPoint
-	Mode   string
+	OriginScheduleItemID *string
+	Origin               GeoPoint
+	Mode                 string
 }
 
 type PreviewSummary struct {

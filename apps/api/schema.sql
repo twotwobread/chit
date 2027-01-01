@@ -796,3 +796,67 @@ BEGIN
 END; $$;
 CREATE TRIGGER splits_guard_closed BEFORE INSERT OR UPDATE OR DELETE ON expense_splits FOR EACH ROW EXECUTE FUNCTION guard_closed_splits();
 CREATE TRIGGER receipts_guard_closed BEFORE INSERT OR UPDATE OR DELETE ON expense_receipts FOR EACH ROW EXECUTE FUNCTION guard_closed_splits();
+
+ALTER TABLE expenses
+  ADD COLUMN payment_method text CHECK (payment_method IN ('cash','card','pay')),
+  ADD COLUMN wallet_source text CHECK (wallet_source IN ('personal','fund')),
+  ADD CHECK (wallet_source IS NULL OR (trip_id IS NOT NULL AND payment_method IS NOT DISTINCT FROM 'cash'));
+
+CREATE TABLE wallet_transactions (
+  trip_id uuid NOT NULL REFERENCES trips ON DELETE CASCADE,
+  actor uuid NOT NULL REFERENCES users,
+  request_id text NOT NULL CHECK (length(request_id) BETWEEN 1 AND 128),
+  kind text NOT NULL CHECK (kind IN ('deposit','transfer','adjust')),
+  wallet_source text NOT NULL CHECK (wallet_source IN ('personal','fund')),
+  currency text NOT NULL CHECK (currency IN ('KRW','JPY','USD','EUR')),
+  amount_minor bigint NOT NULL,
+  PRIMARY KEY (trip_id, actor, request_id),
+  CHECK ((kind = 'adjust' AND wallet_source = 'fund' AND amount_minor <> 0)
+    OR (kind = 'deposit' AND amount_minor > 0)
+    OR (kind = 'transfer' AND wallet_source = 'personal' AND amount_minor > 0))
+);
+
+CREATE TABLE wallet_expense_requests (
+  trip_id uuid NOT NULL REFERENCES trips ON DELETE CASCADE,
+  actor uuid NOT NULL REFERENCES users,
+  request_id text NOT NULL,
+  payload jsonb NOT NULL,
+  response jsonb,
+  PRIMARY KEY (trip_id, actor, request_id)
+);
+
+-- A missing row is a pending transfer, including requests closed before this migration.
+CREATE TABLE settlement_transfer_progress (
+    request_id uuid PRIMARY KEY REFERENCES settlement_requests(id) ON DELETE CASCADE,
+    sent_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    confirmed_at timestamptz
+);
+
+ALTER TABLE trips
+  DROP CONSTRAINT trips_default_currency_check,
+  ADD CONSTRAINT trips_default_currency_check CHECK (default_currency IN ('KRW', 'JPY', 'USD', 'EUR', 'THB', 'TWD', 'VND', 'PHP', 'SGD', 'HKD', 'CNY', 'GBP', 'AUD', 'CAD'));
+
+ALTER TABLE expenses
+  DROP CONSTRAINT expenses_currency_check,
+  ADD CONSTRAINT expenses_currency_check CHECK (currency IN ('KRW', 'JPY', 'USD', 'EUR', 'THB', 'TWD', 'VND', 'PHP', 'SGD', 'HKD', 'CNY', 'GBP', 'AUD', 'CAD'));
+
+ALTER TABLE events
+  DROP CONSTRAINT events_default_currency_check,
+  ADD CONSTRAINT events_default_currency_check CHECK (default_currency IN ('KRW', 'JPY', 'USD', 'EUR', 'THB', 'TWD', 'VND', 'PHP', 'SGD', 'HKD', 'CNY', 'GBP', 'AUD', 'CAD'));
+
+ALTER TABLE wallet_transactions
+  DROP CONSTRAINT wallet_transactions_currency_check,
+  ADD CONSTRAINT wallet_transactions_currency_check CHECK (currency IN ('KRW', 'JPY', 'USD', 'EUR', 'THB', 'TWD', 'VND', 'PHP', 'SGD', 'HKD', 'CNY', 'GBP', 'AUD', 'CAD'));
+
+-- Private, opaque calculation input saved by the expense author. It is never
+-- read by settlement arithmetic and is only returned to owner_user_id.
+CREATE TABLE expense_calculations (
+  expense_id uuid PRIMARY KEY REFERENCES expenses(id) ON DELETE CASCADE,
+  owner_user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  calculation text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT expense_calculations_length_check CHECK (char_length(calculation) BETWEEN 1 AND 24000)
+);
+
+CREATE INDEX expense_calculations_owner_idx ON expense_calculations (owner_user_id);
