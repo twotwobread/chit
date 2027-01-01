@@ -91,6 +91,8 @@ function QuickExpenseEntry() {
     tripId,
     toggleIncludeInSettlement,
     toggleSplitParticipant,
+    calculation,
+    setCalculation,
     updateAmountInput,
     updateExpenseDateInput,
     updateManualSplitInput,
@@ -227,6 +229,7 @@ function QuickExpenseEntry() {
 
         {state.status === 'success' && !savedSummary && !localStatus && viewModel ? (
           <QuickExpenseForm
+            evidence={{ calculation, onCalculation: setCalculation }}
             placePicker={
               <ExpensePlacePicker
                 key={JSON.stringify([tripId, receiptDraft?.id, viewModel.selectedTripDayId])}

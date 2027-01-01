@@ -1,3 +1,4 @@
+import { packCalculation, unpackCalculation, type Calculation } from '../trips/calculation';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -75,6 +76,7 @@ export function useExpenseEditController() {
 
   const [state, setState] = useState<ExpenseEditState>({ status: 'loading' });
   const [titleInput, setTitleInput] = useState('');
+  const [calculation, setCalculation] = useState<Calculation>();
   const [amountInput, setAmountInput] = useState('');
   const [memoInput, setMemoInput] = useState('');
   const [payerParticipantId, setPayerParticipantId] = useState<string | null>(null);
@@ -138,6 +140,7 @@ export function useExpenseEditController() {
         expense.scheduleItemId && itemIDs.has(expense.scheduleItemId) ? expense.scheduleItemId : null;
       const selectedTripPlaceId = selectedItemId ? null : (expense.place?.tripPlaceId ?? null);
       setTitleInput(expense.title ?? (expense.anchorType === 'trip' ? expense.displayTitle : ''));
+      setCalculation(unpackCalculation(expense.calculation, expense));
       setAmountInput(buildExpenseEditInitialAmountInput(expense));
       setCurrency(expense.currency);
       setPaymentMethod(expense.paymentMethod);
@@ -212,17 +215,25 @@ export function useExpenseEditController() {
       return;
     }
 
+    let savedCalculation;
+    try {
+      savedCalculation = packCalculation(calculation, validation.request);
+    } catch {
+      setFormMessage('품목이 너무 많아요. 지출을 나눠서 등록해 주세요.');
+      return;
+    }
+    const request = { ...validation.request, ...(savedCalculation && { calculation: savedCalculation }) };
     setSaving(true);
     setErrors({});
     setFormMessage(null);
     try {
       if (isTripLevel) {
-        await updateTripExpense(tripId, expenseId, validation.request);
+        await updateTripExpense(tripId, expenseId, request);
         router.replace(tripSettlePath(tripId));
       } else {
         const targetTripDayId =
           resolveQuickExpenseItemDayId(state.itineraries, selectedItemId) ?? selectedTripDayId ?? tripDayId;
-        await updateExpense(tripId, targetTripDayId, expenseId, validation.request);
+        await updateExpense(tripId, targetTripDayId, expenseId, request);
         router.replace(tripItineraryDayPath(tripId, targetTripDayId));
       }
     } catch (error) {
@@ -234,6 +245,7 @@ export function useExpenseEditController() {
       setSaving(false);
     }
   }, [
+    calculation,
     amountInput,
     currency,
     date,
@@ -288,6 +300,7 @@ export function useExpenseEditController() {
   }, [date, deleting, expenseId, handleAuthError, saving, state, tripId]);
 
   const selectCurrency = useCallback((value: SupportedCurrency) => {
+    setCalculation(undefined);
     setCurrency(value);
     setErrors((current) => ({ ...current, amount: undefined }));
     setFormMessage(null);
@@ -406,7 +419,12 @@ export function useExpenseEditController() {
     selectTripDay,
     selectedSplitParticipantIds,
     selectedTripDayId,
-    setAmountInput,
+    calculation,
+    setCalculation,
+    setAmountInput: (value: string) => {
+      setCalculation(undefined);
+      setAmountInput(value);
+    },
     setIncludeInSettlement,
     setMemoInput,
     setPayerParticipantId,

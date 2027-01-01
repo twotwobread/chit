@@ -59,6 +59,8 @@ function ExpenseEditor() {
     selectExpenseCategory,
     selectItem,
     selectTripDay,
+    calculation,
+    setCalculation,
     setAmountInput,
     setIncludeInSettlement,
     setMemoInput,
@@ -210,6 +212,7 @@ function ExpenseEditor() {
         ) : null}
         {state.status === 'success' && viewModel ? (
           <ExpenseEditForm
+            evidence={state.expense.canEditCalculation ? { calculation, onCalculation: setCalculation } : undefined}
             amountInput={amountInput}
             deleting={deleting}
             errors={errors}

@@ -16,6 +16,7 @@ import {
 import { takeoutPlaces, mapHint, type PlaceHint } from '../../../lib/places/import-list';
 import { useTripShellState } from '../../../lib/trips/trip-shell-context';
 import { WishlistNotes } from '../../../lib/trip-ui/WishlistNotes';
+import { BookmarkDayBatch } from '../../../lib/trip-ui/BookmarkDayBatch';
 
 type Match = { id: string; name: string; address: string };
 type Entry = { hint: PlaceHint; matches: Match[]; selected: string | null };
@@ -28,7 +29,9 @@ export default function Bookmarks() {
   const [choose, setChoose] = useState<string | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [singleBusy, setBusy] = useState(false);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const busy = singleBusy || batchBusy;
   const active = useRef(true);
   const lock = useRef(false);
   useEffect(() => {
@@ -178,6 +181,16 @@ export default function Bookmarks() {
           </View>
         ))}
       </SectionCard>
+      {shell?.status === 'success' ? (
+        <BookmarkDayBatch
+          key={tripId}
+          onBusy={setBatchBusy}
+          tripId={tripId}
+          days={shell.detail.days}
+          bookmarks={marks}
+          disabled={singleBusy}
+        />
+      ) : null}
       <SectionCard
         title="장소 가져오기"
         helper="Google 지도에서 복사한 장소 링크 또는 Google Takeout에서 내보낸 저장 목록 CSV를 사용하세요."

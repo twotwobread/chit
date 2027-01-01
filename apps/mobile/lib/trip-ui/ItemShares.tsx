@@ -14,13 +14,16 @@ export type ItemSharesProps = {
   participants: { participantId: string; displayName: string }[];
   disabled: boolean;
   sourceInput: string;
-  onApply: (amounts: Record<string, string>) => void;
+  initial?: ItemShareRow[];
+  onApply: (amounts: Record<string, string>, items: ItemShareRow[]) => void;
 };
 
-export function ItemShares({ currency, participants, disabled, sourceInput, onApply }: ItemSharesProps) {
-  const nextKey = useRef(1);
+export function ItemShares({ currency, participants, disabled, sourceInput, initial, onApply }: ItemSharesProps) {
+  const nextKey = useRef((initial?.length ?? 0) + 1);
   const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState<ItemShareRow[]>(() => [createItemShareRow('item-0')]);
+  const [rows, setRows] = useState<ItemShareRow[]>(() =>
+    initial?.length ? initial.map((row, i) => ({ ...row, key: 'item-' + i })) : [createItemShareRow('item-0')],
+  );
   if (!participants.length) return null;
 
   const preview = buildItemSharesPreview({ currency, participants, sourceInput, rows });
@@ -129,7 +132,7 @@ export function ItemShares({ currency, participants, disabled, sourceInput, onAp
             label="개인 금액에 적용"
             onPress={() => {
               if (disabled || !preview.ok) return;
-              onApply(preview.amounts);
+              onApply(preview.amounts, rows);
               setOpen(false);
             }}
           />

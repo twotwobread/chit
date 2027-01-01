@@ -1,3 +1,4 @@
+import { packCalculation, unpackCalculation, type Calculation } from '../trips/calculation';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { receiptInbox } from '../trips/receipt-inbox';
 import { loadQuickExpensePreset, saveQuickExpensePreset } from '../trips/quick-expense-preset';
@@ -86,6 +87,7 @@ export function useQuickExpenseController() {
   const [state, setState] = useState<QuickExpenseState>({ status: 'loading' });
   const [titleInput, setTitleInput] = useState('');
   const [expenseDateInput, setExpenseDateInput] = useState(localDateString());
+  const [calculation, setCalculation] = useState<Calculation>();
   const [amountInput, setAmountInput] = useState('');
   const [memoInput, setMemoInput] = useState('');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
@@ -126,6 +128,7 @@ export function useQuickExpenseController() {
             expenseDateInput,
             amountInput,
             memoInput,
+            calculation,
             selectedItemId,
             selectedTripDayId,
             payerParticipantId,
@@ -145,6 +148,7 @@ export function useQuickExpenseController() {
       expenseDateInput,
       amountInput,
       memoInput,
+      calculation,
       selectedItemId,
       selectedTripDayId,
       payerParticipantId,
@@ -181,6 +185,7 @@ export function useQuickExpenseController() {
     setExpenseDateInput(draft.expenseDateInput);
     setAmountInput(draft.amountInput);
     setMemoInput(draft.memoInput);
+    setCalculation(draft.calculation);
     setSelectedItemId(draft.selectedItemId);
     setSelectedTripDayId(draft.selectedTripDayId);
     setPayerParticipantId(draft.payerParticipantId);
@@ -327,6 +332,7 @@ export function useQuickExpenseController() {
           titleInput: request.title ?? '',
           expenseDateInput: request.expenseDate ?? localDateString(),
           amountInput: formatAmountInput(request.amountMinor, currency),
+          calculation: unpackCalculation(request.calculation, request),
           memoInput: request.memo ?? '',
           selectedItemId: request.scheduleItemId,
           selectedTripDayId: recovery.tripDayId,
@@ -404,12 +410,14 @@ export function useQuickExpenseController() {
   };
 
   const updateAmountInput = (value: string) => {
+    setCalculation(undefined);
     setAmountInput(value);
     setErrors((current) => ({ ...current, amount: undefined }));
     setFormMessage(null);
   };
 
   const selectCurrency = (currency: SupportedCurrency) => {
+    setCalculation(undefined);
     setState((current) => (current.status === 'success' ? { ...current, currency } : current));
     setErrors((current) => ({ ...current, amount: undefined }));
     setFormMessage(null);
@@ -624,6 +632,13 @@ export function useQuickExpenseController() {
       setErrors(validation.errors);
       return;
     }
+    let savedCalculation;
+    try {
+      savedCalculation = packCalculation(calculation, validation.request);
+    } catch {
+      setFormMessage('품목이 너무 많아요. 지출을 나눠서 등록해 주세요.');
+      return;
+    }
     submitting.current = true;
     setSaving(true);
     setFormMessage(null);
@@ -639,7 +654,11 @@ export function useQuickExpenseController() {
         tripDayId: selectedTripDayId ?? scope.tripDayId,
         endpoint: isTrip ? 'trip' : 'day',
         expectedFailedVersion: recoveryVersion.current,
-        request: { ...validation.request, ...(fullDraft.expenseKind && { expenseKind: fullDraft.expenseKind }) },
+        request: {
+          ...validation.request,
+          ...(savedCalculation && { calculation: savedCalculation }),
+          ...(fullDraft.expenseKind && { expenseKind: fullDraft.expenseKind }),
+        },
         fullEntry: { scope, draft: fullDraft },
       });
       submitted.current = true;
@@ -768,6 +787,8 @@ export function useQuickExpenseController() {
     tripId,
     toggleIncludeInSettlement,
     toggleSplitParticipant,
+    calculation,
+    setCalculation,
     updateAmountInput,
     updateExpenseDateInput,
     updateManualSplitInput,

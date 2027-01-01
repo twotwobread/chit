@@ -87,6 +87,7 @@ export function ExpenseEditForm({
   formMessage,
   includeInSettlement,
   memoInput,
+  evidence,
   onAmountChange,
   onDelete,
   onMemoChange,
@@ -123,6 +124,7 @@ export function ExpenseEditForm({
   formMessage: string | null;
   includeInSettlement: boolean;
   memoInput: string;
+  evidence?: import('../trips/calculation').CalculationProps;
   onAmountChange: (value: string) => void;
   onDelete: () => void;
   onMemoChange: (value: string) => void;
@@ -315,6 +317,7 @@ export function ExpenseEditForm({
       </Card>
 
       <ExpensePaymentSplitSheet
+        evidence={evidence}
         amountInput={amountInput}
         currency={viewModel.currency}
         disabled={saving || deleting}

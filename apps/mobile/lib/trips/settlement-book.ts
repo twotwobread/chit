@@ -1,6 +1,7 @@
+import { unpackCalculation, reasons } from './calculation';
 import type { DayExpenseListItem, GetTripSettlementResponse, SupportedCurrency } from '@i-um/api-contract';
 import { isZeroDecimalCurrency } from './currencies';
-import { formatAmountInput } from './quick-expense';
+import { formatAmountInput, parseAmountMinor } from './quick-expense';
 
 function xml(value: string) {
   return value
@@ -34,13 +35,31 @@ function sheet(name: string, header: string[], rows: Row[]) {
 function requireMatch(ok: boolean) {
   if (!ok) throw new Error('Settlement details do not match');
 }
-export function settlementBook(settlement: GetTripSettlementResponse, expenses: DayExpenseListItem[]) {
+export function settlementBook(
+  settlement: GetTripSettlementResponse,
+  expenses: DayExpenseListItem[],
+  selected: readonly string[] = [],
+  fund?: readonly { currency: SupportedCurrency; fundMinor: number }[],
+) {
+  const fundRows: Row[] = [];
+  if (fund) {
+    const paid = expenses.filter((e) => e.walletSource === 'fund');
+    for (const e of paid)
+      fundRows.push([e.expenseDate, e.displayTitle, e.currency, value(e.amountMinor, e.currency), '']);
+    for (const balance of fund) {
+      if (balance.fundMinor !== 0 || paid.some((e) => e.currency === balance.currency))
+        fundRows.push(['', '조회 시점 잔액', balance.currency, '', value(balance.fundMinor, balance.currency)]);
+    }
+  }
   const included = expenses
     .filter((e) => e.includeInSettlement)
     .sort((a, b) => a.expenseDate.localeCompare(b.expenseDate));
   const summary: Row[] = [],
     transfers: Row[] = [],
     details: Row[] = [];
+  const conversions: Row[] = [],
+    items: Row[] = [],
+    proofs: Row[] = [];
   const names = new Map<string, string>();
   const seen = new Set<string>();
   for (const group of settlement.currencySummaries) {
@@ -78,6 +97,58 @@ export function settlementBook(settlement: GetTripSettlementResponse, expenses: 
       requireMatch([...amounts.values()].reduce((a, b) => a + b, 0) === e.amountMinor);
       const id = e.payer.participantId!;
       paid.set(id, (paid.get(id) ?? 0) + e.amountMinor);
+      if (selected.includes(e.id)) {
+        const calculation = unpackCalculation(e.calculation, e);
+        const prefix = [e.expenseDate, e.displayTitle];
+        if (e.receipt?.exists) proofs.push([...prefix, currency, money(e.amountMinor), '영수증 첨부']);
+        const { fx, mixed } = calculation ?? {};
+        if (fx) {
+          const amount = parseAmountMinor(fx.amount, fx.currency);
+          if (amount.ok)
+            conversions.push([
+              ...prefix,
+              fx.currency,
+              value(amount.amountMinor, fx.currency),
+              reasons[fx.basis],
+              money(e.amountMinor),
+            ]);
+        }
+        if (mixed) {
+          const source = mixed.sourceCurrency;
+          const original = parseAmountMinor(mixed.sourceInput, source);
+          if (!original.ok) throw new Error('Invalid receipt');
+          let shared = original.amountMinor;
+          for (const p of mixed.people) {
+            const parsed = parseAmountMinor(p.amountInput, source);
+            const personal = parsed.ok ? parsed.amountMinor : 0;
+            shared -= personal;
+            items.push([...prefix, '개인 합계', person(p.participantId), source, value(personal, source), '']);
+          }
+          items.push([
+            ...prefix,
+            '공동 구매',
+            mixed.people.map((p) => person(p.participantId)).join(', '),
+            source,
+            value(shared, source),
+            '균등 분할',
+          ]);
+          for (const row of mixed.items) {
+            const price = parseAmountMinor(row.priceInput, source);
+            if (!price.ok) continue;
+            const quantities = mixed.people
+              .filter((p) => Number(row.quantities[p.participantId]) > 0)
+              .map((p) => person(p.participantId) + ' × ' + row.quantities[p.participantId]);
+            items.push([
+              ...prefix,
+              row.name || '품목',
+              quantities.join(', '),
+              source,
+              value(price.amountMinor, source),
+              '개인 합계에 포함',
+            ]);
+          }
+        }
+      }
       details.push([
         e.expenseDate,
         e.displayTitle,
@@ -130,6 +201,12 @@ export function settlementBook(settlement: GetTripSettlementResponse, expenses: 
     sheet('정산 요약', ['통화', '이름', '결제액', '부담액', '순액 (+받음)'], summary) +
     sheet('송금 제안', ['통화', '보낼 사람', '받을 사람', '금액'], transfers) +
     sheet('정산 대상 지출', ['결제일', '지출명', '통화', '결제자', '금액', ...names.values()], details) +
+    (conversions.length
+      ? sheet('환산 근거', ['결제일', '지출명', '원통화', '원금', '기준', '원화 금액'], conversions)
+      : '') +
+    (items.length ? sheet('품목', ['결제일', '지출명', '내역', '참여자와 수량', '통화', '금액', '배분'], items) : '') +
+    (proofs.length ? sheet('증빙 목록', ['결제일', '지출명', '통화', '금액', '증빙'], proofs) : '') +
+    (fundRows.length ? sheet('공금', ['결제일', '지출명', '통화', '공금 지출', '잔액'], fundRows) : '') +
     '</Workbook>'
   );
 }

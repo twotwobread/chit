@@ -16,7 +16,7 @@ type Props = {
   currency: SupportedCurrency;
   amount: string;
   disabled: boolean;
-  onApply: (value: string) => void;
+  onApply: (value: string, basis: keyof typeof reasons) => void;
 };
 
 export function WonCost(props: Props) {
@@ -174,7 +174,7 @@ function WonEditor({ tripId, currency, amount, disabled, onApply, close }: Props
           disabled={!quote || locked}
           onPress={() => {
             if (quote && !locked) {
-              onApply(String(quote.won));
+              onApply(String(quote.won), quote.basis);
               close();
             }
           }}

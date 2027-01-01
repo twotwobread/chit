@@ -52,3 +52,29 @@ test('rejects stale group totals and missing suggested transfers', () => {
     assert.throws(() => settlementBook({ currencySummaries: [bad] }, [expense]));
   }
 });
+test('선택한 지출의 품목과 증빙 유무만 추가하며 기본은 비공개', () => {
+  const people = [a, b].map((p) => ({ participantId: p.participantId, amountInput: '0.50' }));
+  const mixed = {
+    people,
+    sourceCurrency: 'USD',
+    sourceInput: '1.01',
+    adjusted: false,
+    items: [{ key: '0', name: '개인 간식', priceInput: '1.00', quantities: { 'hidden-a': '1', 'hidden-b': '1' } }],
+  };
+  const row = { ...expense, calculation: JSON.stringify({ version: 1, mixed }), receipt: { exists: true } };
+  assert.doesNotMatch(settlementBook(settlement, [row]), /개인 간식|증빙 목록/);
+  const xml = settlementBook(settlement, [row], ['x']);
+  assert.match(xml, /개인 간식/);
+  assert.match(xml, /증빙 목록/);
+  assert.doesNotMatch(xml, /hidden-|secret/);
+});
+test('공금 지출과 음수 잔액은 선택해야 포함하며 개인 지갑은 제외한다', () => {
+  const fund = { ...expense, includeInSettlement: false, id: 'y', displayTitle: '공금 택시', walletSource: 'fund' };
+  const personal = { ...fund, id: 'z', displayTitle: '개인 식사', walletSource: 'personal' };
+  const list = [expense, fund, personal];
+  assert.doesNotMatch(settlementBook(settlement, list), /공금 택시|개인 식사/);
+  const xml = settlementBook(settlement, list, [], [{ currency: 'USD', fundMinor: -23, personalMinor: 92813 }]);
+  assert.match(xml, /공금 택시/);
+  assert.match(xml, />-0.23</);
+  assert.doesNotMatch(xml, /개인 식사|928.13/);
+});

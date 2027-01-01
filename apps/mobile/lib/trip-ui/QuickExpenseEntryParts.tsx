@@ -147,6 +147,7 @@ export function QuickExpenseForm({
   onSubmit,
   onToggleIncludeInSettlement,
   onToggleSplitParticipant,
+  evidence,
   onUpdateAmount,
   onUpdateExpenseDate,
   onUpdateMemo,
@@ -198,6 +199,7 @@ export function QuickExpenseForm({
   onSubmit: () => void;
   onToggleIncludeInSettlement: () => void;
   onToggleSplitParticipant: (participantId: string) => void;
+  evidence?: import('../trips/calculation').CalculationProps;
   onUpdateAmount: (value: string) => void;
   onUpdateExpenseDate: (value: string) => void;
   onUpdateMemo: (value: string) => void;
@@ -298,7 +300,7 @@ export function QuickExpenseForm({
   const receiptPlaceCandidateWarnings = receiptDraft?.extraction.placeCandidateWarnings ?? [];
   const showReceiptPlaceCandidate = Boolean(receiptPlaceCandidateName && receiptPlaceCandidateAddress);
   const formDisabled = saving || Boolean(viewModel.emptyMessage);
-  const [original, setOriginal] = useState<{ amount: string; currency: SupportedCurrency; won: string } | null>(null);
+  const original = evidence?.calculation?.fx;
   const wonCalculator =
     splitPolicy === 'equal' && !receiptDraft ? (
       <WonCost
@@ -306,10 +308,10 @@ export function QuickExpenseForm({
         currency={viewModel.currency}
         amount={amountInput}
         disabled={formDisabled}
-        onApply={(won) => {
-          setOriginal({ currency: viewModel.currency, amount: amountInput, won });
+        onApply={(won, basis) => {
           onSelectCurrency('KRW');
           onUpdateAmount(won);
+          evidence?.onCalculation?.({ fx: { currency: viewModel.currency, amount: amountInput, won, basis } });
         }}
       />
     ) : null;
@@ -407,7 +409,6 @@ export function QuickExpenseForm({
             editable={!formDisabled}
             keyboardType={isZeroDecimalCurrency(viewModel.currency) ? 'number-pad' : 'decimal-pad'}
             onChangeText={(value) => {
-              setOriginal(null);
               onUpdateAmount(value);
             }}
             placeholder={isZeroDecimalCurrency(viewModel.currency) ? '18500' : '12.34'}
@@ -521,7 +522,6 @@ export function QuickExpenseForm({
               editable={!formDisabled}
               keyboardType={isZeroDecimalCurrency(viewModel.currency) ? 'number-pad' : 'decimal-pad'}
               onChangeText={(value) => {
-                setOriginal(null);
                 onUpdateAmount(value);
               }}
               placeholder={isZeroDecimalCurrency(viewModel.currency) ? '18500' : '12.34'}
@@ -751,6 +751,7 @@ export function QuickExpenseForm({
       {renderManualForm()}
 
       <ExpensePaymentSplitSheet
+        evidence={evidence}
         original={viewModel.currency === 'KRW' && original?.won === amountInput ? original : undefined}
         amountInput={amountInput}
         currency={viewModel.currency}

@@ -1,3 +1,4 @@
+import { reasons } from '../trips/calculation';
 import { ItemShares } from './ItemShares';
 import { CurrencyField } from './ExpenseCurrencyPickerSheet';
 import { isZeroDecimalCurrency } from '../trips/currencies';
@@ -267,6 +268,7 @@ export function ExpenseFormScheduleSelector({
 }
 
 export function ExpensePaymentSplitSheet({
+  evidence,
   original,
   amountInput,
   currency,
@@ -286,6 +288,7 @@ export function ExpensePaymentSplitSheet({
   splitPreviewRows,
   visible,
 }: {
+  evidence?: import('../trips/calculation').CalculationProps;
   original?: { currency: SupportedCurrency; amount: string };
   amountInput: string;
   currency: SupportedCurrency;
@@ -310,6 +313,12 @@ export function ExpensePaymentSplitSheet({
       <View style={styles.sheetContent}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sheetTitle}>결제/분할 설정</Text>
+          {evidence?.calculation?.fx && currency === 'KRW' && evidence.calculation.fx.won === amountInput ? (
+            <Text style={styles.helper}>
+              {evidence.calculation.fx.amount} {evidence.calculation.fx.currency} ·{' '}
+              {reasons[evidence.calculation.fx.basis]} {amountInput}원
+            </Text>
+          ) : null}
           <Text style={styles.helper}>누가 냈고 누구와 나눌지 설정해요.</Text>
         </View>
 
@@ -374,6 +383,7 @@ export function ExpensePaymentSplitSheet({
           </>
         ) : (
           <ExpenseManualSplitSection
+            evidence={evidence}
             original={original}
             amountInput={amountInput}
             currency={currency}
@@ -457,6 +467,7 @@ export function ExpenseSplitRowsSection({
 }
 
 function MixedSplitHelper({
+  evidence,
   original,
   amountInput,
   currency,
@@ -465,6 +476,7 @@ function MixedSplitHelper({
   onUpdate,
   children,
 }: {
+  evidence?: import('../trips/calculation').CalculationProps;
   original?: { currency: SupportedCurrency; amount: string };
   amountInput: string;
   currency: SupportedCurrency;
@@ -474,10 +486,14 @@ function MixedSplitHelper({
   onUpdate: (participantId: string, amount: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [adjusted, setAdjusted] = useState(false);
-  const [receipt, setReceipt] = useState<SupportedCurrency>(original?.currency ?? currency);
-  const [sourceInput, setSourceInput] = useState(original?.amount ?? '');
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const saved = evidence?.calculation?.mixed;
+  const [items, setItems] = useState(saved?.items ?? []);
+  const [adjusted, setAdjusted] = useState(saved?.adjusted ?? false);
+  const [receipt, setReceipt] = useState<SupportedCurrency>(saved?.sourceCurrency ?? original?.currency ?? currency);
+  const [sourceInput, setSourceInput] = useState(saved?.sourceInput ?? original?.amount ?? '');
+  const [amounts, setAmounts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(saved?.people.map((p) => [p.participantId, p.amountInput]) ?? []),
+  );
   if (!participants.length) return children;
   const people = participants.map(({ participantId }) => ({
     participantId,
@@ -542,7 +558,11 @@ function MixedSplitHelper({
             participants={participants}
             disabled={disabled}
             sourceInput={receipt === currency && !adjusted ? amountInput : sourceInput}
-            onApply={setAmounts}
+            initial={items}
+            onApply={(values, rows) => {
+              setItems(rows);
+              setAmounts(values);
+            }}
           />
           <Text style={styles.helper}>개인 금액을 뺀 나머지는 선택한 {people.length}명이 똑같이 나눠요.</Text>
           {participants.map(({ participantId, displayName }, index) => (
@@ -566,12 +586,26 @@ function MixedSplitHelper({
           ) : (
             <Text style={styles.errorMessage}>{preview.error}</Text>
           )}
-          <Text style={styles.helper}>기존 부담액을 바꿔요. 최종 부담액만 저장돼요.</Text>
+          <Text style={styles.helper}>
+            {evidence
+              ? '개인 금액과 나머지를 합쳐 부담액에 반영해요.'
+              : '최종 부담액만 저장돼요. 계산 근거는 지출 작성자만 저장할 수 있어요.'}
+          </Text>
           <PrimaryButton
             disabled={disabled || !preview.rows}
             label="부담액에 적용"
             onPress={() => {
               if (!preview.rows || disabled) return;
+              evidence?.onCalculation?.({
+                ...evidence.calculation,
+                mixed: {
+                  sourceCurrency: receipt,
+                  sourceInput: receipt === currency && !adjusted ? amountInput : sourceInput,
+                  adjusted,
+                  people,
+                  items,
+                },
+              });
               for (const row of preview.rows) onUpdate(row.participantId, row.amountInput);
               setOpen(false);
             }}
@@ -585,6 +619,7 @@ function MixedSplitHelper({
 }
 
 function ExpenseManualSplitSection({
+  evidence,
   original,
   amountInput,
   currency,
@@ -595,6 +630,7 @@ function ExpenseManualSplitSection({
   onUpdateManualSplitInput,
   participants,
 }: {
+  evidence?: import('../trips/calculation').CalculationProps;
   original?: { currency: SupportedCurrency; amount: string };
   amountInput: string;
   currency: SupportedCurrency;
@@ -640,6 +676,7 @@ function ExpenseManualSplitSection({
         ))}
       </View>
       <MixedSplitHelper
+        evidence={evidence}
         original={original}
         key={currency}
         amountInput={amountInput}
