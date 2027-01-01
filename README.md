@@ -460,6 +460,22 @@ pnpm verify
 
 Generated artifact가 current source와 drift되거나, regenerated artifact가 server/mobile consumer와 맞지 않으면 실패해야 합니다.
 
+## API 기동과 홈랩 시크릿
+
+로컬에서도 API 시작 전에 `AUTH_TOKEN_SECRET`을 설정하세요. 개발용 OAuth를 켜도 빈 값, 공백, 기본값 `dev-secret-change-me`는 DB 초기화 전에 거부됩니다. 위 로컬 환경 설정 절차로 키를 한 번 생성해 재사용하세요.
+
+홈랩 배포 시 홈랩 팀이 Vault Secrets Operator(VSO)와 Kubernetes 인증으로 아래 Secret을 동기화합니다. API는 시작할 때 환경변수를 읽습니다. Vault 토큰이나 관리자 자격증명을 앱에 전달하지 마세요.
+
+| 대상 | 전달할 값과 권한 |
+|---|---|
+| API의 `envFrom` → `chit-api-runtime` | 필수 `DATABASE_URL`은 전용 `chit_api` 계정, 서버 인증서의 DNS 이름, `sslmode=verify-full`, `sslrootcert`에 읽기 전용 CA PEM 마운트 경로를 사용합니다. 필수 `AUTH_TOKEN_SECRET`은 환경마다 무작위 32바이트 이상을 생성해 hex로 저장하고 모든 복제본에서 같은 값을 유지합니다. |
+| 마이그레이션과 워커 | 각각 별도 Secret에 해당 역할의 `DATABASE_URL`을 둡니다. 마이그레이션 전용 계정은 `chit_migrator`입니다. 배치를 처리하고 종료하는 워커에만 필요 시 `EXPO_PUSH_ACCESS_TOKEN`을 전달합니다. |
+| Pod의 `imagePullSecrets` → `chit-ghcr-pull` | `kubernetes.io/dockerconfigjson`의 `.dockerconfigjson`에 비공개 GHCR 읽기 전용 자격증명을 둡니다. 앱 환경변수와 분리합니다. |
+
+Deployment에 `PORT=8080`, `AUTH_ALLOW_DEV_OAUTH=false`를 지정하세요. 활성화한 기능에만 Google Places·Routes 키, `OPENAI_API_KEY`, 파일 저장소 자격증명을 추가하세요. DB 백업 자격증명은 별도 관리합니다.
+
+동기화 때마다 서명 키를 재생성하면 기존 토큰 검증에 실패합니다. 계획된 교체 시 이전 버전을 보존하고 동기화를 확인한 뒤 새 Pod로 교체해 `/ready`와 실제 로그인을 확인하세요. 서명 키가 섞인 복제본에서 요청을 동시에 받지 않도록 전환하세요. 실패 시 안전한 이전 Vault 버전과 대응하는 DB 권한을 복원하고 다시 동기화·재기동하세요. 유출된 키는 복원하지 마세요.
+
 ## API 이미지 검증과 비공개 발행
 
 GitHub Actions의 **API image**를 `develop`에서 수동 실행합니다. `commit`에 현재 `develop`의 전체 SHA를 입력합니다. 해당 커밋의 push CI가 성공해야 진행됩니다.

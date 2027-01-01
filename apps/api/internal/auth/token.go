@@ -7,13 +7,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
 )
 
 const (
+	developmentTokenSecret = "dev-secret-change-me"
 	defaultAccessTokenTTL  = 15 * time.Minute
 	defaultRefreshTokenTTL = 30 * 24 * time.Hour
 )
@@ -34,7 +34,7 @@ type AccessClaims struct {
 
 func NewTokenManager(secret string) *TokenManager {
 	if secret == "" {
-		secret = "dev-secret-change-me"
+		secret = developmentTokenSecret
 	}
 	return &TokenManager{
 		secret:          []byte(secret),
@@ -151,12 +151,11 @@ func parseBoolClaim(value interface{}) bool {
 	}
 }
 
-func validateTokenManagerSecret(secret string) error {
-	if strings.TrimSpace(secret) == "" {
-		return errors.New("auth token secret is empty")
-	}
-	if secret == "dev-secret-change-me" {
-		return fmt.Errorf("auth token secret uses development default")
+// ValidateTokenManagerSecret rejects missing and development keys before startup.
+func ValidateTokenManagerSecret(secret string) error {
+	switch strings.TrimSpace(secret) {
+	case "", developmentTokenSecret:
+		return errors.New("AUTH_TOKEN_SECRET must be set to a non-development value")
 	}
 	return nil
 }
