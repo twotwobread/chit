@@ -14,6 +14,7 @@ import (
 	"time"
 	_ "time/tzdata" // embed IANA timezone data for minimal Cloud Run runtimes
 
+	"github.com/twotwobread/i-um/apps/api/internal/auth"
 	"github.com/twotwobread/i-um/apps/api/internal/flight"
 	"github.com/twotwobread/i-um/apps/api/internal/objectstorage"
 	"github.com/twotwobread/i-um/apps/api/internal/server"
@@ -133,6 +134,11 @@ func apiListenAddress(host, port string) string {
 }
 
 func run() error {
+	config := server.ConfigFromEnv()
+	if err := auth.ValidateTokenManagerSecret(config.AuthTokenSecret); err != nil {
+		return err
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -142,7 +148,6 @@ func run() error {
 	}
 	defer store.Close()
 
-	config := server.ConfigFromEnv()
 	objectStorage := objectStorageConfigFromEnv()
 	var boardingBucket, receiptBucket string
 	switch provider := objectStorageProvider(objectStorage); provider {

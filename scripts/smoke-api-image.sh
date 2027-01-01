@@ -27,9 +27,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO chit_api;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO chit_api;
 REVOKE ALL ON goose_db_version, goose_db_version_id_seq FROM chit_api;
 SQL
+AUTH_TOKEN_SECRET=$(openssl rand -hex 32)
+export AUTH_TOKEN_SECRET
 api=$(docker run -d --network "container:$db" --cap-drop ALL --security-opt no-new-privileges \
-  -e AUTH_ALLOW_DEV_OAUTH=false -e PORT=8080 \
+  -e AUTH_TOKEN_SECRET -e AUTH_ALLOW_DEV_OAUTH=false -e PORT=8080 \
   -e DATABASE_URL='postgres://chit_api:api_smoke_only@127.0.0.1:5432/postgres?sslmode=disable' "$image")
+unset AUTH_TOKEN_SECRET
 address=$(docker port "$db" 8080/tcp)
 for path in health ready; do
   status=$(curl --silent --show-error --max-time 8 --retry 5 --retry-connrefused \

@@ -83,3 +83,17 @@ func TestAPIBinaryEmbedsTimezoneDatabaseForCloudRun(t *testing.T) {
 		t.Fatalf("cmd/api must embed time/tzdata so deployed runtimes without OS zoneinfo accept IANA zones such as Asia/Seoul")
 	}
 }
+
+func TestStartupRequiresAuthKeyBeforeDatabase(t *testing.T) {
+	t.Setenv("DATABASE_URL", "")
+	for _, key := range []string{"", "   ", "dev-secret-change-me", " dev-secret-change-me\n"} {
+		t.Setenv("AUTH_TOKEN_SECRET", key)
+		if err := run(); err == nil || !strings.Contains(err.Error(), "AUTH_TOKEN_SECRET") || strings.Contains(err.Error(), "dev-secret-change-me") {
+			t.Fatalf("expected safe AUTH_TOKEN_SECRET error, got %v", err)
+		}
+	}
+	t.Setenv("AUTH_TOKEN_SECRET", strings.Repeat("a", 48))
+	if err := run(); err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
+		t.Fatalf("expected database validation after valid auth key, got %v", err)
+	}
+}

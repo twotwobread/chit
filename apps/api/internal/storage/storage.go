@@ -27,13 +27,14 @@ func Open(ctx context.Context, databaseURL string) (*Store, error) {
 
 	config, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
-		return nil, err
+		// Driver errors can contain parts of the supplied connection string.
+		return nil, errors.New("invalid DATABASE_URL configuration")
 	}
 	config.MaxConns = maxOpenConns
 
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
-		return nil, err
+		return nil, errors.New("cannot initialize DATABASE_URL connection pool")
 	}
 
 	return &Store{
