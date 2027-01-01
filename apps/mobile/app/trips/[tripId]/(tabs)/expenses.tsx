@@ -223,7 +223,7 @@ export default function TripExpensesTabScreen() {
         {state.status === 'ready' && detail ? (
           <>
             {expenseRouteState.mode === 'main' && !state.query && !searchInput && (
-              <TripSpendReport key={tripId} days={detail.days} response={state.response} />
+              <TripSpendReport tripId={tripId} key={tripId} days={detail.days} response={state.response} />
             )}
             <ExpenseContent
               mode={expenseRouteState.mode}

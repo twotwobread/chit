@@ -31,3 +31,18 @@ test('missing place IDs never collapse similarly named stops or treat a general 
   assert.equal(rows.length, 2);
   assert.equal(rows[0].address, null);
 });
+
+test('a keyless Android build keeps place records reachable without mounting native Google maps', async () => {
+  const { canMountMap } = await import('./map-availability');
+  assert.equal(canMountMap('android', false), false);
+  assert.equal(canMountMap('android', undefined), false);
+  assert.equal(canMountMap('android', true), true);
+  assert.equal(canMountMap('ios', false), true);
+});
+
+test('place memo loads the matching day or trip endpoint', async () => {
+  const { loadMemoryDetail } = await import('./map-memories');
+  const api = { getDayExpense: (...ids: string[]) => ids, getTripExpense: (...ids: string[]) => ids };
+  assert.deepEqual(loadMemoryDetail('t', { id: 'e', tripDayId: 'd' }, api), ['t', 'd', 'e']);
+  assert.deepEqual(loadMemoryDetail('t', { id: 'e', tripDayId: null }, api), ['t', 'e']);
+});

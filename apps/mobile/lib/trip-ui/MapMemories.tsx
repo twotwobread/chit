@@ -3,14 +3,14 @@ import { Image, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { DayExpenseListItem, ListTripExpensesResponse } from '@i-um/api-contract';
 import { theme } from '../design';
-import { listTripExpenses, getTripExpense, openExpenseReceipt } from '../trips/expense-api';
-import { groupPlaceMemories } from '../trips/map-memories';
+import { listTripExpenses, getDayExpense, getTripExpense, openExpenseReceipt } from '../trips/expense-api';
+import { groupPlaceMemories, loadMemoryDetail } from '../trips/map-memories';
 import { formatMoney } from '../trips/quick-expense';
 import { DayChips, type DayChip } from './DayChips';
 import { V3Title, V3Button, V3Card, V3ListRow, V3CenterText } from './SecondaryScreenRows';
 
-type Props = { tripId: string; days: DayChip[]; onClose: () => void };
-export function MapMemories({ tripId, days, onClose }: Props) {
+type Props = { tripId: string; days: DayChip[]; closeLabel?: string; onClose: () => void };
+export function MapMemories({ tripId, days, onClose, closeLabel = '지도로 돌아가기' }: Props) {
   const [response, setResponse] = useState<ListTripExpensesResponse | null>();
   const [attempt, retry] = useState(0);
   const [day, setDay] = useState('all');
@@ -77,7 +77,7 @@ export function MapMemories({ tripId, days, onClose }: Props) {
             </V3Card>
           ))}
         </ScrollView>
-        <V3Button label="지도로 돌아가기" onPress={onClose} />
+        <V3Button label={closeLabel} onPress={onClose} />
       </SafeAreaView>
     </Modal>
   );
@@ -92,7 +92,11 @@ function MemoryExpense({ tripId, expense }: { tripId: string; expense: DayExpens
     if (!expanded) return;
     let active = true;
     setMemo(undefined);
-    void getTripExpense(tripId, expense.id).then(
+    void loadMemoryDetail(
+      tripId,
+      { id: expense.id, tripDayId: expense.tripDayId },
+      { getDayExpense, getTripExpense },
+    ).then(
       ({ expense }) => {
         if (active) setMemo(expense.memo?.trim() || '메모 없음');
       },
@@ -103,7 +107,7 @@ function MemoryExpense({ tripId, expense }: { tripId: string; expense: DayExpens
     return () => {
       active = false;
     };
-  }, [expanded, expense.id, tripId]);
+  }, [expanded, expense.id, expense.tripDayId, tripId]);
   async function showReceipt() {
     setLoading(true);
     try {

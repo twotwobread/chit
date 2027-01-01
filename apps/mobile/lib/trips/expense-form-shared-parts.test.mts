@@ -67,3 +67,8 @@ function functionBody(source: string, functionName: string): string {
 
   return source.slice(start, end);
 }
+
+test('the currency picker opens on demand instead of pushing the payment fields below fourteen options', () => {
+  assert.match(sharedPartsSource, /<CurrencyField/);
+  assert.doesNotMatch(sharedPartsSource, /supportedCurrencyValues\.map/);
+});

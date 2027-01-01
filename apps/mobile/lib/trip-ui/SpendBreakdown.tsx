@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { formatMoney } from '../trips/quick-expense';
 import { breakdownGroups, type Breakdown, type ReportEntry } from '../trips/spend-report';
-import { V3Label, V3ListRow } from './SecondaryScreenRows';
+import { V3SectionHeader, V3ListRow } from './SecondaryScreenRows';
 
 export function ExpenseReportRows({ rows }: { rows: ReportEntry[] }) {
   return (
@@ -30,8 +30,8 @@ export function SpendBreakdown({
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   return (
-    <View>
-      <V3Label>{title}</V3Label>
+    <View style={{ gap: 6 }}>
+      <V3SectionHeader title={title} />
       {breakdownGroups(rows, dimension).map(({ label, entries: group, summaries }) => (
         <View key={label}>
           <V3ListRow

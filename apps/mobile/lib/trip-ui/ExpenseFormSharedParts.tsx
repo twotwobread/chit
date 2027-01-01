@@ -1,4 +1,5 @@
-import { isZeroDecimalCurrency, supportedCurrencies, currencyOptionLabel } from '../trips/currencies';
+import { CurrencyField } from './ExpenseCurrencyPickerSheet';
+import { isZeroDecimalCurrency } from '../trips/currencies';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -41,7 +42,6 @@ export type ExpenseFormParticipantOption = {
   selected: boolean;
 };
 
-const supportedCurrencyValues: SupportedCurrency[] = supportedCurrencies;
 const SPLIT_POLICY_LABELS: Record<QuickExpenseSplitPolicy, string> = {
   equal: '1/N 분할',
   manual: '직접 분할',
@@ -57,24 +57,7 @@ export function ExpenseCurrencySelector({
   disabled: boolean;
   onSelectCurrency: (currency: SupportedCurrency) => void;
 }) {
-  return (
-    <FormField disabled={disabled} label="통화">
-      <View style={styles.optionList}>
-        {supportedCurrencyValues.map((option) => {
-          const selected = option === currency;
-          return (
-            <ChoiceChip
-              disabled={disabled}
-              key={option}
-              label={currencyOptionLabel(option)}
-              onPress={() => onSelectCurrency(option)}
-              selected={selected}
-            />
-          );
-        })}
-      </View>
-    </FormField>
-  );
+  return <CurrencyField label="통화" currency={currency} disabled={disabled} onSelectCurrency={onSelectCurrency} />;
 }
 
 export function ExpenseCategorySelector({

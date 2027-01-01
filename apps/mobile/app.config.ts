@@ -73,6 +73,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   return {
     ...config,
     ...baseConfig,
+    extra: { ...config.extra, ...baseConfig.extra, androidMapsConfigured: Boolean(googleMapsAndroidApiKey) },
     plugins,
     ios: {
       ...iosConfig,

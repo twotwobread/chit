@@ -1,3 +1,4 @@
+import { mapAvailable } from './map-availability';
 import {
   forwardRef,
   useCallback,
@@ -1068,135 +1069,146 @@ export function GooglePlaceMapSearch({
 
   return (
     <View onLayout={handleContainerLayout} style={[styles.root, style]}>
-      <MapView
-        initialRegion={initialMapRegion}
-        provider={PROVIDER_GOOGLE}
-        onPoiClick={handlePoiClick}
-        onPress={handleMapTap}
-        onRegionChangeComplete={handleRegionChangeComplete}
-        ref={mapRef}
-        region={mapRegion}
-        showsMyLocationButton={false}
-        style={styles.map}
-      >
-        <RouteMapOverlay
-          onPlacePress={handleRoutePlacePress}
-          places={routePlaces}
-          polylines={routePolylines}
-          selectedPlaceId={selectedRoutePlaceId}
-        />
-        {bookmarkMarkers.map((marker) => {
-          const result = visibleBookmarkMarkerResults.find((candidate) => candidate.id === marker.id);
-          if (!result) {
-            return null;
-          }
-          const { badgeBackgroundColor, badgeColor, iconColor, ...markerPinStyle } =
-            buildGooglePlaceSearchMarkerPinStyle(marker.category, marker.selected, marker.variant);
-          const markerScale = buildGooglePlaceSearchMarkerScale(mapRegion, marker.selected);
-          return (
-            <Marker
-              coordinate={marker.coordinate}
-              key={`bookmark-${marker.id}-${marker.category}-${marker.selected ? 'selected' : 'default'}`}
-              onPress={() => handleMarkerPress(result, 'bookmark')}
-              title={`${marker.title} · 찜한 ${marker.categoryLabel}`}
-              tracksViewChanges
-              zIndex={marker.selected ? 5 : 1}
-            >
-              <View
-                style={[
-                  styles.markerPin,
-                  markerPinStyle,
-                  marker.selected ? styles.markerPinSelected : { transform: [{ scale: markerScale }] },
-                ]}
+      {mapAvailable ? (
+        <MapView
+          initialRegion={initialMapRegion}
+          provider={PROVIDER_GOOGLE}
+          onPoiClick={handlePoiClick}
+          onPress={handleMapTap}
+          onRegionChangeComplete={handleRegionChangeComplete}
+          ref={mapRef}
+          region={mapRegion}
+          showsMyLocationButton={false}
+          style={styles.map}
+        >
+          <RouteMapOverlay
+            onPlacePress={handleRoutePlacePress}
+            places={routePlaces}
+            polylines={routePolylines}
+            selectedPlaceId={selectedRoutePlaceId}
+          />
+          {bookmarkMarkers.map((marker) => {
+            const result = visibleBookmarkMarkerResults.find((candidate) => candidate.id === marker.id);
+            if (!result) {
+              return null;
+            }
+            const { badgeBackgroundColor, badgeColor, iconColor, ...markerPinStyle } =
+              buildGooglePlaceSearchMarkerPinStyle(marker.category, marker.selected, marker.variant);
+            const markerScale = buildGooglePlaceSearchMarkerScale(mapRegion, marker.selected);
+            return (
+              <Marker
+                coordinate={marker.coordinate}
+                key={`bookmark-${marker.id}-${marker.category}-${marker.selected ? 'selected' : 'default'}`}
+                onPress={() => handleMarkerPress(result, 'bookmark')}
+                title={`${marker.title} · 찜한 ${marker.categoryLabel}`}
+                tracksViewChanges
+                zIndex={marker.selected ? 5 : 1}
               >
-                <MarkerIcon color={iconColor} iconName={marker.iconName} selected={marker.selected} />
-                {badgeBackgroundColor && badgeColor ? (
-                  <View style={[styles.bookmarkMarkerBadge, { backgroundColor: badgeBackgroundColor }]}>
-                    <Heart color={badgeColor} fill={badgeColor} size={10} strokeWidth={2.5} />
-                  </View>
-                ) : null}
+                <View
+                  style={[
+                    styles.markerPin,
+                    markerPinStyle,
+                    marker.selected ? styles.markerPinSelected : { transform: [{ scale: markerScale }] },
+                  ]}
+                >
+                  <MarkerIcon color={iconColor} iconName={marker.iconName} selected={marker.selected} />
+                  {badgeBackgroundColor && badgeColor ? (
+                    <View style={[styles.bookmarkMarkerBadge, { backgroundColor: badgeBackgroundColor }]}>
+                      <Heart color={badgeColor} fill={badgeColor} size={10} strokeWidth={2.5} />
+                    </View>
+                  ) : null}
+                </View>
+              </Marker>
+            );
+          })}
+          {lodgingMarkers.map((marker) => {
+            const result = visibleLodgingMarkerResults.find((candidate) => candidate.id === marker.id);
+            if (!result) {
+              return null;
+            }
+            const { iconColor, ...markerPinStyle } = buildGooglePlaceSearchMarkerPinStyle(
+              marker.category,
+              marker.selected,
+              marker.variant,
+            );
+            const markerScale = buildGooglePlaceSearchMarkerScale(mapRegion, marker.selected);
+            return (
+              <Marker
+                coordinate={marker.coordinate}
+                key={`lodging-${marker.id}-${marker.category}-${marker.selected ? 'selected' : 'default'}`}
+                onPress={() => handleMarkerPress(result, 'lodging')}
+                title={`${marker.title} · 내 숙소`}
+                tracksViewChanges
+                zIndex={marker.selected ? 5 : 2}
+              >
+                <View
+                  style={[
+                    styles.markerPin,
+                    markerPinStyle,
+                    marker.selected ? styles.markerPinSelected : { transform: [{ scale: markerScale }] },
+                  ]}
+                >
+                  <MarkerIcon color={iconColor} iconName={marker.iconName} selected={marker.selected} />
+                </View>
+              </Marker>
+            );
+          })}
+          {markers.map((marker) => {
+            const result = results.find((candidate) => candidate.id === marker.id);
+            if (!result) {
+              return null;
+            }
+            const { iconColor, ...markerPinStyle } = buildGooglePlaceSearchMarkerPinStyle(
+              marker.category,
+              marker.selected,
+              marker.variant,
+            );
+            const markerScale = buildGooglePlaceSearchMarkerScale(mapRegion, marker.selected);
+            return (
+              <Marker
+                coordinate={marker.coordinate}
+                key={`${marker.id}-${marker.category}-${marker.iconName}-${marker.selected ? 'selected' : 'default'}`}
+                onPress={() => handleMarkerPress(result, 'search')}
+                title={marker.title}
+                tracksViewChanges
+                zIndex={marker.selected ? 6 : 3}
+              >
+                <View
+                  style={[
+                    styles.markerPin,
+                    markerPinStyle,
+                    marker.selected ? styles.markerPinSelected : { transform: [{ scale: markerScale }] },
+                  ]}
+                >
+                  <MarkerIcon color={iconColor} iconName={marker.iconName} selected={marker.selected} />
+                </View>
+              </Marker>
+            );
+          })}
+          {currentLocationMarker ? (
+            <Marker
+              coordinate={currentLocationMarker.coordinate}
+              key={currentLocationMarker.id}
+              title={currentLocationMarker.title}
+              tracksViewChanges={false}
+              zIndex={5}
+            >
+              <View style={styles.currentLocationMarkerOuter}>
+                <View style={styles.currentLocationMarkerInner} />
               </View>
             </Marker>
-          );
-        })}
-        {lodgingMarkers.map((marker) => {
-          const result = visibleLodgingMarkerResults.find((candidate) => candidate.id === marker.id);
-          if (!result) {
-            return null;
-          }
-          const { iconColor, ...markerPinStyle } = buildGooglePlaceSearchMarkerPinStyle(
-            marker.category,
-            marker.selected,
-            marker.variant,
-          );
-          const markerScale = buildGooglePlaceSearchMarkerScale(mapRegion, marker.selected);
-          return (
-            <Marker
-              coordinate={marker.coordinate}
-              key={`lodging-${marker.id}-${marker.category}-${marker.selected ? 'selected' : 'default'}`}
-              onPress={() => handleMarkerPress(result, 'lodging')}
-              title={`${marker.title} · 내 숙소`}
-              tracksViewChanges
-              zIndex={marker.selected ? 5 : 2}
-            >
-              <View
-                style={[
-                  styles.markerPin,
-                  markerPinStyle,
-                  marker.selected ? styles.markerPinSelected : { transform: [{ scale: markerScale }] },
-                ]}
-              >
-                <MarkerIcon color={iconColor} iconName={marker.iconName} selected={marker.selected} />
-              </View>
-            </Marker>
-          );
-        })}
-        {markers.map((marker) => {
-          const result = results.find((candidate) => candidate.id === marker.id);
-          if (!result) {
-            return null;
-          }
-          const { iconColor, ...markerPinStyle } = buildGooglePlaceSearchMarkerPinStyle(
-            marker.category,
-            marker.selected,
-            marker.variant,
-          );
-          const markerScale = buildGooglePlaceSearchMarkerScale(mapRegion, marker.selected);
-          return (
-            <Marker
-              coordinate={marker.coordinate}
-              key={`${marker.id}-${marker.category}-${marker.iconName}-${marker.selected ? 'selected' : 'default'}`}
-              onPress={() => handleMarkerPress(result, 'search')}
-              title={marker.title}
-              tracksViewChanges
-              zIndex={marker.selected ? 6 : 3}
-            >
-              <View
-                style={[
-                  styles.markerPin,
-                  markerPinStyle,
-                  marker.selected ? styles.markerPinSelected : { transform: [{ scale: markerScale }] },
-                ]}
-              >
-                <MarkerIcon color={iconColor} iconName={marker.iconName} selected={marker.selected} />
-              </View>
-            </Marker>
-          );
-        })}
-        {currentLocationMarker ? (
-          <Marker
-            coordinate={currentLocationMarker.coordinate}
-            key={currentLocationMarker.id}
-            title={currentLocationMarker.title}
-            tracksViewChanges={false}
-            zIndex={5}
-          >
-            <View style={styles.currentLocationMarkerOuter}>
-              <View style={styles.currentLocationMarkerInner} />
-            </View>
-          </Marker>
-        ) : null}
-      </MapView>
+          ) : null}
+        </MapView>
+      ) : (
+        <View
+          style={[
+            styles.map,
+            { alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.v3.canvas },
+          ]}
+        >
+          <Text style={{ color: theme.color.textMuted }}>이 빌드에서는 지도를 표시할 수 없어요.</Text>
+        </View>
+      )}
 
       <View
         pointerEvents="box-none"

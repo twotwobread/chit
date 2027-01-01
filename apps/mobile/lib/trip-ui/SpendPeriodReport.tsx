@@ -1,5 +1,6 @@
+import { Text, View } from 'react-native';
+import { v3Text } from './V3Flat';
 import { useState } from 'react';
-import { View } from 'react-native';
 import { FilterChip } from '../design';
 import {
   entriesInPeriod,
@@ -12,9 +13,9 @@ import {
 import { TripDatePicker } from '../trips/date-picker';
 import { todayString } from '../trips/date';
 import { formatMoney } from '../trips/quick-expense';
-import { V3Label, V3ListRow } from './SecondaryScreenRows';
+import { V3SectionHeader, V3ListRow } from './SecondaryScreenRows';
 
-const modes = { day: '일별', week: '주별', month: '월별', range: '기간 선택', related: '관련 Day' } as const;
+const modes = { day: '일별', week: '주별', month: '월별', range: '기간 선택', related: '여행 일차' } as const;
 export function SpendPeriodReport({
   rows,
   onOpen,
@@ -32,8 +33,8 @@ export function SpendPeriodReport({
       ? new Map([[start + ' ~ ' + end, entriesInPeriod(rows, start, end)]])
       : groupByLabel(rows, (r) => (mode === 'related' ? r.day : periodLabel(r.date, mode)));
   return (
-    <View>
-      <V3Label>조회 기준</V3Label>
+    <View style={{ gap: 10 }}>
+      <V3SectionHeader title="조회 기준" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {(Object.keys(modes) as (keyof typeof modes)[]).map((key) => (
           <FilterChip
@@ -48,11 +49,9 @@ export function SpendPeriodReport({
           />
         ))}
       </View>
-      <V3Label>
-        {mode === 'related'
-          ? '지출을 연결한 여행 Day 또는 일정 기준이에요.'
-          : '결제일 기준이에요. 여행 전에 결제한 지출도 포함해요.'}
-      </V3Label>
+      <Text style={v3Text.caption}>
+        {mode === 'related' ? '지출을 연결한 여행 일차 또는 일정 기준이에요.' : '결제일 기준 · 여행 전 결제 포함'}
+      </Text>
       {mode === 'range' && (
         <>
           {(['start', 'end'] as const).map((key) => (
@@ -88,7 +87,7 @@ export function SpendPeriodReport({
         </>
       )}
       {mode === 'range' && (!start || !end) ? (
-        <V3Label>시작일과 종료일을 선택해주세요.</V3Label>
+        <Text style={v3Text.caption}>시작일과 종료일을 선택해주세요.</Text>
       ) : (
         [...groups]
           .sort(([a], [b]) => a.localeCompare(b, 'ko', { numeric: true }))
@@ -104,7 +103,9 @@ export function SpendPeriodReport({
                 onPress={() => onOpen(label, items)}
               />
             ) : (
-              <V3Label key={label}>선택한 기간에 지출이 없어요.</V3Label>
+              <Text style={v3Text.caption} key={label}>
+                선택한 기간에 지출이 없어요.
+              </Text>
             ),
           )
       )}

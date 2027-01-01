@@ -27,3 +27,16 @@ export function groupPlaceMemories(expenses: DayExpenseListItem[]) {
   }
   return [...grouped.values()];
 }
+
+export function loadMemoryDetail<T>(
+  tripId: string,
+  expense: Pick<DayExpenseListItem, 'id' | 'tripDayId'>,
+  api: {
+    getDayExpense: (tripId: string, dayId: string, id: string) => T;
+    getTripExpense: (tripId: string, id: string) => T;
+  },
+) {
+  return expense.tripDayId
+    ? api.getDayExpense(tripId, expense.tripDayId, expense.id)
+    : api.getTripExpense(tripId, expense.id);
+}

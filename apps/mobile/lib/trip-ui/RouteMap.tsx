@@ -1,3 +1,4 @@
+import { mapAvailable } from './map-availability';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE, type LatLng, type Region } from 'react-native-maps';
 
@@ -46,11 +47,11 @@ export function RouteMap({
   style,
 }: RouteMapProps) {
   const validPlaces = places.filter(isValidPlace);
-  if (validPlaces.length === 0) {
+  if (!mapAvailable || validPlaces.length === 0) {
     return (
       <View style={[styles.empty, style]}>
-        <Text style={styles.emptyTitle}>{emptyTitle}</Text>
-        <Text style={styles.emptyHelper}>{emptyHelper}</Text>
+        <Text style={styles.emptyTitle}>{mapAvailable ? emptyTitle : '지도를 표시할 수 없어요'}</Text>
+        <Text style={styles.emptyHelper}>{mapAvailable ? emptyHelper : '이 빌드에는 Android 지도 설정이 없어요.'}</Text>
       </View>
     );
   }

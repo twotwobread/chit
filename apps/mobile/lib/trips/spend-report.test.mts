@@ -85,3 +85,11 @@ test('카테고리 비율의 분모는 같은 통화의 선택 범위 합계다'
     ],
   );
 });
+
+test('report labels avoid the negative margin reserved for hero headings', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const component of ['SpendPeriodReport', 'SpendBreakdown', 'TripSpendReport']) {
+    const text = readFileSync(new URL('../trip-ui/' + component + '.tsx', import.meta.url), 'utf8');
+    assert.doesNotMatch(text, /<V3Label[ >]/);
+  }
+});
