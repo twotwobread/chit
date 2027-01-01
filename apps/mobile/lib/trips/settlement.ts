@@ -25,8 +25,6 @@ import { type DayExpenseRowViewModel, buildDayExpensesViewModel, buildTripExpens
 import { formatTripDayDate, formatTripDayLabel } from './days';
 import { buildQuickExpenseRoute, formatMoney } from './quick-expense';
 
-export type AuthoritativeTripSettlement = GetTripSettlementResponse;
-
 export function buildSettlementExpenseEntryRoute(tripId: string, tripDayId: string, returnDayId?: string | null): Href {
   return buildQuickExpenseRoute(tripId, tripDayId, null, 'settle', returnDayId);
 }

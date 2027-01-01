@@ -16,14 +16,13 @@ test('home uses the wordmark without a redundant title or tagline and keeps root
   assert.match(bottomMenuSource, /label: '마이'/);
 });
 
-test('root trip cards avoid retired dark graphite aliases and use Ledger Memory tokens', () => {
-  const source = read('../home-ui/TripCards.tsx');
+test('home album uses theme colors for trips, events and the empty state', () => {
+  const source = read('../home-ui/ScheduleAlbum.tsx');
 
   assert.doesNotMatch(source, /chit\.(charcoal|charcoalElevated|acidLimeSofter|acidLime|graphite)/);
-  assert.match(source, /hero:[\s\S]*backgroundColor: theme\.color\.shellHighest/);
-  assert.match(source, /heroDayBadge:[\s\S]*backgroundColor: theme\.color\.chit\.inkRaised/);
-  assert.match(source, /heroDate:[\s\S]*color: theme\.color\.chit\.inkSoft/);
-  assert.match(source, /upcomingHomeHero:[\s\S]*backgroundColor: theme\.color\.memorySurface/);
+  assert.match(source, /theme\.color\.chit\.albumSage/);
+  assert.match(source, /theme\.color\.chit\.albumPeach/);
+  assert.match(source, /theme\.color\.chit\.albumSand/);
 });
 
 test('My archive shares its headline size with the home album and leaves settlement to the ledger tab', () => {

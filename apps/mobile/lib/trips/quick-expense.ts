@@ -284,10 +284,6 @@ export function resolveQuickExpenseItemDayId(
   );
 }
 
-export function hasQuickExpenseEntry(items: ScheduleItem[]): boolean {
-  return items.length > 0;
-}
-
 export function buildDefaultSplitParticipantIds(participants: TripParticipantListItem[]): string[] {
   return participants.map((participant) => participant.participantId);
 }

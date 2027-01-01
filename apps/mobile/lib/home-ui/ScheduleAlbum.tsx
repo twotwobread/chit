@@ -148,7 +148,7 @@ export function ScheduleAlbum({
                   {c.kind}　/　{c.date.slice(5).replace('-', '.')}　
                   {['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][new Date(c.date + 'T12:00:00').getDay()]}
                 </Text>
-                <Text style={styles.title} numberOfLines={2}>
+                <Text accessibilityLabel={c.title} numberOfLines={2} style={styles.title}>
                   {c.title}
                 </Text>
                 <Text style={styles.meta}>{c.meta}</Text>
@@ -177,5 +177,4 @@ const styles = StyleSheet.create({
   date: { fontSize: theme.font.size.caption, color: theme.color.chit.albumDateInk, fontWeight: '700' },
   title: { fontSize: 32, fontWeight: '700', color: theme.color.textStrong, letterSpacing: -1 },
   meta: { fontSize: theme.font.size.body, color: theme.color.textBody },
-  empty: { color: theme.color.textMuted, paddingVertical: theme.space[4] },
 });

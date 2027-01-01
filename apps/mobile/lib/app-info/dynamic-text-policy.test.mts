@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 const themeSource = readFileSync(new URL('../design/theme.ts', import.meta.url), 'utf8');
-const tripCardsSource = readFileSync(new URL('../home-ui/TripCards.tsx', import.meta.url), 'utf8');
+const scheduleAlbumSource = readFileSync(new URL('../home-ui/ScheduleAlbum.tsx', import.meta.url), 'utf8');
 const transferRowSource = readFileSync(new URL('../trip-ui/TransferRow.tsx', import.meta.url), 'utf8');
 const accountRowsSource = readFileSync(new URL('../account-ui/AccountRows.tsx', import.meta.url), 'utf8');
 const dynamicTypeDoc = readFileSync(
@@ -16,11 +16,8 @@ describe('dynamic type and long text policy', () => {
     assert.match(themeSource, /body: 16,/);
   });
 
-  it('allows critical trip names, next-place text, transfer names, and profile names to wrap with full accessibility labels', () => {
-    for (const styleName of ['heroName', 'heroNext', 'upcomingName', 'upcomingMeta', 'pastName']) {
-      assertCriticalTextWraps(tripCardsSource, styleName);
-    }
-
+  it('allows album titles, transfer names, and profile names to wrap with full accessibility labels', () => {
+    assertCriticalTextWraps(scheduleAlbumSource, 'title');
     assertCriticalTextWraps(transferRowSource, 'name');
     assertCriticalTextWraps(accountRowsSource, 'name');
   });

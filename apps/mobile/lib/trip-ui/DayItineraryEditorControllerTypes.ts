@@ -1,10 +1,7 @@
-import type { Dispatch, SetStateAction } from 'react';
-
 import type { DayItineraryRowViewModel, DayItineraryViewModel } from '../trips/day-itinerary';
-import type { DayItineraryDeleteFocusTarget, DayItineraryEditFormValues } from '../trips/day-itinerary-edit';
+import type { DayItineraryDeleteFocusTarget } from '../trips/day-itinerary-edit';
 import type { DayItineraryMoveTargetOption } from '../trips/move-itinerary';
 import type {
-  DayItineraryContentFocusRequest,
   DayItineraryLodgingPickerState,
   DayItineraryLodgingState,
   DayItineraryReorderState,
@@ -44,29 +41,6 @@ export type LodgingState = DayItineraryLodgingState;
 
 export type LodgingPlacePickerState = DayItineraryLodgingPickerState;
 
-export type DayItineraryControllerSetters = {
-  setContentFocusRequest: Dispatch<SetStateAction<DayItineraryContentFocusRequest | null>>;
-  setDeleteState: Dispatch<SetStateAction<DeleteState>>;
-  setEditState: Dispatch<SetStateAction<EditState>>;
-  setLodgingPickerState: Dispatch<SetStateAction<LodgingPlacePickerState>>;
-  setLodgingState: Dispatch<SetStateAction<LodgingState>>;
-  setReorderFeedback: Dispatch<SetStateAction<string | null>>;
-  setReorderState: Dispatch<SetStateAction<ReorderState>>;
-  setMoveState: Dispatch<SetStateAction<MoveState>>;
-};
-
-export type DayItineraryControllerState = {
-  contentFocusRequest: DayItineraryContentFocusRequest | null;
-  deleteState: DeleteState;
-  editState: EditState;
-  lodgingPickerState: LodgingPlacePickerState;
-  lodgingState: LodgingState;
-  reorderFeedback: string | null;
-  reorderState: ReorderState;
-  moveState: MoveState;
-  state: DayItineraryState;
-};
-
 export type DayItineraryMutationFailureHandler = (
   error: unknown,
   onReload: () => Promise<void>,
@@ -81,6 +55,3 @@ export type DayItineraryApplyResponse = (
 export type DayItineraryRequestContentFocus = (
   target: DayItineraryDeleteFocusTarget | { kind: 'deleteTrigger'; itemId: string },
 ) => void;
-export type DayItineraryBeginEdit = (item: DayItineraryRowViewModel) => void;
-export type DayItineraryBeginReorder = (viewModel: DayItineraryViewModel) => void;
-export type DayItineraryUpdateEditValues = (values: DayItineraryEditFormValues) => void;

@@ -1,7 +1,7 @@
 import type { CreateRoutePreviewRequest, RoutePreviewResponse, RoutablePlace } from '@i-um/api-contract';
 
 import { externalMapDetailLabel } from './map-provider';
-import { travelModeDisplayLabel, travelModes, type TravelMode } from './travel-mode';
+import { travelModeDisplayLabel, type TravelMode } from './travel-mode';
 
 export type TodayRoutePreviewOrigin = {
   latitude: number;
@@ -59,8 +59,6 @@ export type TodayRoutePreviewModeLoadResult = {
   mode: TravelMode;
   response: RoutePreviewResponse | null;
 };
-
-export const todayRoutePreviewModes = travelModes;
 
 export type TodayRoutePreviewMapViewModel = {
   origin: TodayRoutePreviewOrigin;
@@ -128,10 +126,6 @@ export function buildTodayRoutePreviewViewModel(response: RoutePreviewResponse):
     map: response.map ? buildMapViewModel(response.map) : null,
     detailActionLabel: externalMapDetailLabel,
   };
-}
-
-export function todayRoutePreviewSuccessState(response: RoutePreviewResponse): TodayRoutePreviewState {
-  return { status: 'success', viewModel: buildTodayRoutePreviewViewModel(response) };
 }
 
 export function buildTodayRoutePreviewSummarySuccessState(

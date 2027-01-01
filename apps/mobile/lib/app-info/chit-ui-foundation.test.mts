@@ -42,7 +42,7 @@ const coreJourneySources = [
   '../../app/trips/[tripId]/(tabs)/today.tsx',
   '../../app/trips/[tripId]/(tabs)/itinerary.tsx',
   '../../app/trips/[tripId]/(tabs)/map.tsx',
-  '../home-ui/TripCards.tsx',
+  '../home-ui/ScheduleAlbum.tsx',
   '../trip-ui/DayItineraryEditorStyles.ts',
   '../trip-ui/MyPageParts.tsx',
   '../trip-ui/MyPageStyles.ts',
@@ -303,14 +303,7 @@ test('Issue 372 core journey surfaces do not introduce raw hex colors outside th
   }
 });
 
-test('Issue 395 high-emphasis journey heroes use Ledger Memory Hero and Coral action hierarchy', () => {
-  const tripCardsSource = readMobileSource('../home-ui/TripCards.tsx');
-
-  assertStyleContains(tripCardsSource, 'hero', /backgroundColor: theme\.color\.shellHighest/);
-  assertStyleContains(tripCardsSource, 'heroCta', /backgroundColor: theme\.color\.actionPrimary/);
-  assertStyleContains(tripCardsSource, 'heroCtaText', /color: theme\.color\.onActionPrimary/);
-  assertStyleContains(tripCardsSource, 'upcomingHomeHero', /backgroundColor: theme\.color\.memorySurface/);
-
+test('Issue 395 next-place hero uses the coral action hierarchy', () => {
   // v3 next-place hero: coral V3Hero tile with the primary (coral) V3Button as the main action.
   assert.match(representativeNextPlaceHeroSource, /<V3Hero[\s\S]*tone="coral"/);
   assert.match(representativeNextPlaceHeroSource, /<V3Button[\s\S]*icon=\{<Check/);
