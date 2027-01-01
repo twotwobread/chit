@@ -219,3 +219,153 @@ test('reopens the exact submitted OCR after a lost response and removes it after
   assert.equal(result.status, 'submitted');
   assert.deepEqual(await open().list(), []);
 });
+
+test('offline receipt review restores shared evidence and posts only the confirmed purchase once', async () => {
+  const db = memoryStore();
+  const files = memoryFiles();
+  const open = () => receiptPhotoInbox(db, files, 'a', 't', { newId: ids });
+  const [statement] = await open().add('cache:statement');
+  const [, booking] = await open().add('cache:booking');
+  const purchase = {
+    title: '온천',
+    currency: 'KRW' as const,
+    amountMinor: 78000,
+    kind: 'purchase' as const,
+    photoIds: [statement.id, booking.id],
+  };
+  const a = await open().saveCandidate(purchase);
+  const b = await open().saveCandidate({ ...purchase, photoIds: [statement.id] });
+  const topup = await open().saveCandidate({ ...purchase, title: '페이 충전', kind: 'topup', amountMinor: 80000 });
+  assert.deepEqual(
+    (await open().review()).candidates.map((c) => c.id),
+    [a.id, b.id, topup.id],
+  );
+  assert.deepEqual((await receiptPhotoInbox(db, files, 'b', 't').review()).candidates, []);
+  await assert.rejects(open().remove(statement.id));
+  assert.equal(
+    (await open().submit(booking.id, () => assert.fail('linked photo uploaded'), { add: async () => {} })).status,
+    'busy',
+  );
+  const split = { expenseDate: '2026-12-31', payerParticipantId: 'p', participantIds: ['p', 'q'] };
+  const ledger = new Map<string, number>();
+  await open().confirmCandidate(topup.id, split, async () => assert.fail('top-up posted'));
+  await assert.rejects(
+    open().confirmCandidate(a.id, split, async (req) => {
+      ledger.set(req.requestId!, req.amountMinor);
+      throw new Error('response lost');
+    }),
+  );
+  await assert.rejects(open().saveCandidate({ ...purchase, amountMinor: 1 }, a.id));
+  const send = async (req: import('@i-um/api-contract').CreateTripExpenseRequest) => {
+    assert.equal(req.expenseDate, split.expenseDate);
+    ledger.set(req.requestId!, req.amountMinor);
+    return 'expense-a';
+  };
+  await open().confirmCandidate(a.id, { ...split, expenseDate: '2027-01-01' }, send);
+  await open().confirmCandidate(a.id, split, async () => assert.fail('confirmed twice'));
+  assert.deepEqual([...ledger.values()], [78000]);
+  const result = await open().review();
+  assert.equal(result.candidates.find((c) => c.id === a.id)?.expenseId, 'expense-a');
+  assert.deepEqual(
+    result.candidates.filter((c) => c.status === 'pending').map((c) => c.id),
+    [b.id],
+  );
+  assert.deepEqual(result.candidates[0].photoIds, [statement.id, booking.id]);
+  // The second equal-price payment remains independently confirmable.
+  await open().confirmCandidate(b.id, split, async (request) => {
+    assert.equal(request.walletSource, undefined);
+    assert.equal(request.includeInSettlement, true);
+    assert.deepEqual(request.participantIds, ['p', 'q']);
+    ledger.set(request.requestId!, request.amountMinor);
+    return 'expense-b';
+  });
+  assert.deepEqual([...ledger.values()], [78000, 78000]);
+});
+
+test('a rejected purchase is editable and correcting evidence after confirmation never posts another expense', async () => {
+  const db = memoryStore();
+  const files = memoryFiles();
+  const open = () => receiptPhotoInbox(db, files, 'a', 't', { newId: ids });
+  const [first] = await open().add('cache:statement');
+  const [, other] = await open().add('cache:reservation');
+  const input = {
+    kind: 'purchase' as const,
+    title: '입장권',
+    amountMinor: 2500,
+    currency: 'JPY' as const,
+    photoIds: [first.id],
+  };
+  const candidate = await open().saveCandidate(input);
+  const split = { expenseDate: '2026-12-31', payerParticipantId: 'p', participantIds: ['q'] };
+  await assert.rejects(
+    open().confirmCandidate(candidate.id, split, async () => {
+      throw Object.assign(new Error('Invalid participant'), { status: 422 });
+    }),
+  );
+  await open().saveCandidate({ ...input, amountMinor: 2600 }, candidate.id);
+  let calls = 0;
+  const send = async () => {
+    calls++;
+    return 'expense';
+  };
+  await Promise.all([
+    open().confirmCandidate(candidate.id, split, send),
+    open().confirmCandidate(candidate.id, split, send),
+  ]);
+  await open().linkPhotos(candidate.id, [first.id, other.id]);
+  await open().confirmCandidate(candidate.id, split, send);
+  assert.equal(calls, 1);
+  const { candidates } = await open().review();
+  assert.deepEqual(candidates[0].photoIds, [first.id, other.id]);
+  assert.equal(candidates[0].expenseId, 'expense');
+});
+
+test('cold offline home discovers only captured photos for the stored account, including pre-review records', async () => {
+  const { storedPhotoTrips } = await import('./receipt-photo-inbox');
+  const db = memoryStore();
+  const key = 'chit.receiptPhotos.1.' + JSON.stringify(['a', 'legacy']);
+  db.rows.set(key, JSON.stringify([{ id: 'old', uri: 'local:photo', source: 'cache:old', capturedAt: '2026-01-01' }]));
+  db.rows.set('chit.receiptPhotos.1.' + JSON.stringify(['another', 'private']), '[]');
+  db.rows.set('chit.receipts.1.' + JSON.stringify(['a', 'other']), '[]');
+  assert.deepEqual(storedPhotoTrips([...db.rows.keys()], 'a'), ['legacy']);
+  const inbox = receiptPhotoInbox(db, memoryFiles(), 'a', 'legacy', { tripName: '여행' });
+  const before = await inbox.review();
+  assert.equal(before.photos[0].uri, 'local:photo');
+  await inbox.saveCandidate({ kind: 'topup', title: '충전', amountMinor: 80000, currency: 'KRW', photoIds: ['old'] });
+  assert.equal((await inbox.review()).tripName, '여행');
+});
+
+test('a lost analysis response still permits offline review and keeps the capture key and OCR for later replay', async () => {
+  const db = memoryStore();
+  const files = memoryFiles();
+  const open = () => receiptPhotoInbox(db, files, 'a', 't', { newId: ids });
+  const drafts = receiptInbox(db, 'a', 't', () => 1);
+  const [photo] = await open().add('cache:offline');
+  const original = [{ role: 'single' as const, text: '합계 2,500원' }];
+  await open().submit(
+    photo.id,
+    async (_, saveParts) => {
+      await saveParts(original);
+      throw new Error('offline');
+    },
+    drafts,
+  );
+  const c = await open().saveCandidate({
+    title: '식사',
+    kind: 'purchase',
+    currency: 'KRW',
+    amountMinor: 2500,
+    photoIds: [photo.id],
+  });
+  await open().removeCandidate(c.id);
+  const result = await open().submit(
+    photo.id,
+    async (restored) => {
+      assert.equal(restored.id, photo.id);
+      assert.deepEqual(restored.submittedParts, original);
+      return draft('recovered');
+    },
+    drafts,
+  );
+  assert.equal(result.status, 'submitted');
+});

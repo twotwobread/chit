@@ -739,6 +739,9 @@ export function QuickExpenseForm({
       <>
         {renderEntryChoice()}
         <ReceiptInbox
+          tripName={tripName}
+          viewModel={viewModel}
+          expenseDate={expenseDateInput}
           key={tripId}
           tripId={tripId}
           disabled={formDisabled || receiptBusy}

@@ -8,26 +8,37 @@ import { cancelExpenseReceiptDraft } from '../trips/expense-api';
 import { formatMoney } from '../trips/currencies';
 import { InlineAction, theme } from '../design';
 import { V3Button, V3Label } from './SecondaryScreenRows';
+import { ReceiptCandidateReview } from './ReceiptCandidateReview';
+import { remainingReceiptCount, type ReceiptCandidate } from '../trips/receipt-candidates';
+import type { QuickExpenseViewModel } from '../trips/quick-expense';
 import { ReceiptCaptureScanner } from './ReceiptCaptureScanner';
 import { receiptPhotoFailureCopy, receiptPhotoInbox, type ReceiptPhoto } from '../trips/receipt-photo-inbox';
 import { analyzeReceiptPhoto, captureReceiptPhoto, receiptPhotoFiles } from './receipt-photo-capture';
 
-const photoInbox = (user: string, tripId: string) => receiptPhotoInbox(AsyncStorage, receiptPhotoFiles, user, tripId);
+const photoInbox = (user: string, tripId: string, tripName?: string) =>
+  receiptPhotoInbox(AsyncStorage, receiptPhotoFiles, user, tripId, { tripName });
 
 export function ReceiptInbox({
   tripId,
   disabled,
+  viewModel,
+  tripName,
+  expenseDate,
   onReview,
   onDirectInput,
 }: {
   tripId: string;
   disabled: boolean;
+  tripName: string;
+  viewModel: QuickExpenseViewModel;
+  expenseDate: string;
   onReview: (draft: ExpenseReceiptDraft) => void;
   onDirectInput: () => void;
 }) {
   const [user, setUser] = useState('');
   const [rows, setRows] = useState<ExpenseReceiptDraft[]>([]);
   const [photos, setPhotos] = useState<ReceiptPhoto[]>([]);
+  const [candidates, setCandidates] = useState<ReceiptCandidate[]>([]);
   const [scanner, showScanner] = useState(false);
   const [open, toggle] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,14 +48,16 @@ export function ReceiptInbox({
     let live = true;
     setUser('');
     setPhotos([]);
+    setCandidates([]);
     setRows([]);
     void (async () => {
       const { id } = await getStoredAuthUser();
       const saved = await receiptInbox(AsyncStorage, id, tripId).list();
-      const shots = await photoInbox(id, tripId).list();
+      const shots = await photoInbox(id, tripId).review();
       if (live) {
         setRows(saved);
-        setPhotos(shots);
+        setPhotos(shots.photos);
+        setCandidates(shots.candidates);
         setUser(id);
       }
     })().catch(() => {
@@ -55,6 +68,7 @@ export function ReceiptInbox({
     };
   }, [tripId]);
   const locked = disabled || busy || !user;
+  const confirmed = candidates.filter((c) => c.status === 'confirmed').length;
   async function handle(action: 'add' | 'review' | 'delete', draft: ExpenseReceiptDraft) {
     if (!user || busy) return;
     showScanner(false);
@@ -94,7 +108,7 @@ export function ReceiptInbox({
     notify('');
     try {
       if ((await getStoredAuthUser()).id !== user) throw new Error();
-      const shots = photoInbox(user, tripId);
+      const shots = photoInbox(user, tripId, tripName);
       if (action === 'capture') {
         const shot = await captureReceiptPhoto();
         if (shot.status === 'denied') notify('카메라 권한이 필요해요. 설정에서 허용하거나 직접 입력해 주세요.');
@@ -111,7 +125,10 @@ export function ReceiptInbox({
         return;
       }
       const drafts = receiptInbox(AsyncStorage, user, tripId);
-      const targets = photo ? [photo] : await shots.list();
+      const current = await shots.review();
+      const targets = photo
+        ? [photo]
+        : current.photos.filter((p) => !current.candidates.some((c) => c.photoIds.includes(p.id)));
       let moved = 0;
       let failed = '';
       for (const target of targets) {
@@ -141,7 +158,7 @@ export function ReceiptInbox({
   return (
     <View style={{ gap: theme.space[2] }}>
       <InlineAction
-        label={`미정리 영수증 · ${rows.length + photos.length}`}
+        label={`미정리 영수증 · ${rows.length + remainingReceiptCount({ photos, candidates })}${confirmed ? ` · 정리 완료 ${confirmed}` : ''}`}
         expanded={open}
         disabled={locked}
         onPress={() => toggle(!open)}
@@ -159,11 +176,29 @@ export function ReceiptInbox({
           />
           {photos.length ? (
             <>
-              <V3Label>분석 전 사진 · {photos.length} · 이 기기에만 보관돼요. 연결되면 분석해 주세요.</V3Label>
-              {photos.length > 1 ? (
-                <InlineAction disabled={locked} label="사진 모두 분석하기" onPress={() => void handlePhoto('submit')} />
+              <ReceiptCandidateReview
+                inbox={photoInbox(user, tripId, tripName)}
+                review={{ photos, candidates }}
+                user={user}
+                tripId={tripId}
+                currency={viewModel.currency}
+                payers={viewModel.payerOptions}
+                date={expenseDate}
+                disabled={locked}
+                refresh={(state) => {
+                  setCandidates(state.candidates);
+                  setPhotos(state.photos);
+                }}
+              />
+              <V3Label>기기에 보관한 사진 · {photos.length}</V3Label>
+              {photos.filter((p) => !candidates.some((c) => c.photoIds.includes(p.id))).length > 1 ? (
+                <InlineAction
+                  disabled={locked}
+                  label="미연결 사진 모두 분석하기"
+                  onPress={() => void handlePhoto('submit')}
+                />
               ) : null}
-              {photos.map((photo) => (
+              {photos.map((photo, index) => (
                 <View key={photo.id} style={{ flexDirection: 'row', gap: theme.space[3], alignItems: 'center' }}>
                   <Image
                     accessibilityLabel="분석 전 영수증 사진"
@@ -173,14 +208,16 @@ export function ReceiptInbox({
                   <View style={{ flex: 1, gap: theme.space[1] }}>
                     <V3Label>
                       {[
-                        new Date(photo.capturedAt).toLocaleString('ko-KR') + ' 촬영',
+                        '사진 ' + (index + 1) + ' · ' + new Date(photo.capturedAt).toLocaleString('ko-KR') + ' 촬영',
                         receiptPhotoFailureCopy(photo.failure),
                       ]
                         .filter(Boolean)
                         .join(' · ')}
                     </V3Label>
                     <View style={{ flexDirection: 'row', gap: theme.space[3] }}>
-                      {deleting === photo.id ? (
+                      {candidates.some((c) => c.photoIds.includes(photo.id)) ? (
+                        <V3Label>거래 증빙에 연결됨</V3Label>
+                      ) : deleting === photo.id ? (
                         <>
                           <InlineAction disabled={locked} label="삭제 취소" onPress={() => select('')} />
                           <InlineAction
