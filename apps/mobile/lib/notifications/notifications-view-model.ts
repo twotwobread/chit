@@ -26,6 +26,11 @@ export type NotificationsViewModel =
       rows: NotificationRowViewModel[];
     };
 
+export function getNotificationReadLabel(row: NotificationRowViewModel, busy: boolean) {
+  if (busy && !row.actionRoute) return '읽음 처리 중';
+  return row.read ? '읽음' : '안 읽음';
+}
+
 export function filterNotificationRows(rows: NotificationRowViewModel[], unreadOnly: boolean) {
   const unreadRows = rows.filter((row) => !row.read);
   return { rows: unreadOnly ? unreadRows : rows, unread: unreadRows.length };
