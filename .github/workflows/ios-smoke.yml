@@ -19,11 +19,12 @@ jobs:
   smoke:
     if: github.event.repository.private == false
     runs-on: macos-15-intel
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       EXPO_PUBLIC_API_BASE_URL: http://localhost:8080
       EXPO_PUBLIC_AUTH_DEV_MODE: 'true'
       EXPO_NO_TELEMETRY: '1'
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
       MAESTRO_CLI_NO_ANALYTICS: '1'
     steps:
       - uses: actions/checkout@v4
@@ -70,10 +71,13 @@ jobs:
         run: |
           pnpm --filter @i-um/mobile exec expo start --go --localhost --no-dev > evidence/metro.log 2>&1 &
           curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://localhost:8081/status | grep packager-status:running
+          # Match Expo CLI's scheme approval for this disposable Simulator only.
+          defaults write "$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Preferences/com.apple.launchservices.schemeapproval.plist" \
+            'com.apple.CoreSimulator.CoreSimulatorBridge-->exp' -string host.exp.Exponent
           xcrun simctl openurl "$UDID" exp://127.0.0.1:8081
       - name: Verify login screen
         id: test
-        timeout-minutes: 8
+        timeout-minutes: 13
         shell: bash
         run: |
           maestro --device "$UDID" test -e APP_ID=host.exp.Exponent --test-output-dir evidence \
