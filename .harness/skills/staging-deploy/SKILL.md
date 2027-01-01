@@ -1,5 +1,5 @@
 ---
-name: i-um-staging-deploy
+name: chit-staging-deploy
 description: Deploy, smoke-test, or roll back the staging API and Expo internal builds. Use only when the user asks for Cloud Run staging deploy, EAS internal build, staging smoke verification, DB migration on staging, or rollback.
 ---
 

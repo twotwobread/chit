@@ -38,7 +38,8 @@ If PR metadata is missing, read only the top section of the feature spec with `o
 7. Use `.github/pull_request_template.md` for PR descriptions.
 8. Use title prefixes: `Feature-0000:`, `Fix:`, or `Docs:`.
 9. Check CI/status before merge.
-10. Merge only when requested and checks are acceptable.
+10. Merge only when requested and checks are acceptable. Confirm the reviewed head SHA, target branch and required reviews before merging.
+11. Confirm the remote PR state, target branch inclusion and post-merge CI before cleanup.
 
 ## Branch cleanup
 

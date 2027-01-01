@@ -16,7 +16,7 @@ Use only when the user asks for staging/internal deploy, build, rollback, or env
 
 ## Sources
 
-- Skill: `/skill:i-um-staging-deploy`
+- Skill: `/skill:chit-staging-deploy`
 
 ## Rules
 
