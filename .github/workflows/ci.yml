@@ -52,7 +52,7 @@ jobs:
         ports: ['5432:5432']
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://postgres:ledger_ci_only@localhost:5432/postgres?sslmode=disable
+      DATABASE_URL: postgres://chit_api:api_ci_only@localhost:5432/chit?sslmode=disable
       CGO_ENABLED: '0'
     defaults:
       run:
@@ -63,8 +63,45 @@ jobs:
         with:
           go-version: '1.22.5'
           cache-dependency-path: apps/api/go.sum
-      - name: Apply schema migrations
-        run: go run github.com/pressly/goose/v3/cmd/goose@v3.24.1 -dir migrations postgres "$DATABASE_URL" up
+      # Mirror the host role contract only in the disposable PostgreSQL service.
+      - name: Prepare separate migration and runtime roles
+        run: |
+          docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE chit_migrator LOGIN PASSWORD 'migrator_ci_only';
+          CREATE ROLE chit_api LOGIN PASSWORD 'api_ci_only';
+          CREATE DATABASE chit;
+          REVOKE ALL ON DATABASE chit FROM PUBLIC;
+          GRANT CONNECT ON DATABASE chit TO chit_migrator, chit_api;
+          \connect chit
+          CREATE EXTENSION pgcrypto;
+          REVOKE ALL ON SCHEMA public FROM PUBLIC;
+          GRANT USAGE, CREATE ON SCHEMA public TO chit_migrator;
+          GRANT USAGE ON SCHEMA public TO chit_api;
+          ALTER DEFAULT PRIVILEGES FOR ROLE chit_migrator IN SCHEMA public
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO chit_api;
+          ALTER DEFAULT PRIVILEGES FOR ROLE chit_migrator IN SCHEMA public
+            GRANT USAGE ON SEQUENCES TO chit_api;
+          SQL
+      - name: Apply schema migrations as chit_migrator
+        env:
+          MIGRATION_URL: postgres://chit_migrator:migrator_ci_only@localhost:5432/chit?sslmode=disable
+        run: go run github.com/pressly/goose/v3/cmd/goose@v3.24.1 -dir migrations postgres "$MIGRATION_URL" up
+      - name: Restrict migration history and check runtime boundaries
+        run: |
+          docker exec -i "${{ job.services.postgres.id }}" psql -X -U chit_migrator -d chit -v ON_ERROR_STOP=1 <<'SQL'
+          REVOKE ALL ON goose_db_version FROM chit_api;
+          REVOKE ALL ON SEQUENCE goose_db_version_id_seq FROM chit_api;
+          \connect chit chit_api
+          DO $$
+          BEGIN
+            IF current_user <> 'chit_api'
+              OR has_schema_privilege('public', 'CREATE')
+              OR has_table_privilege('goose_db_version', 'SELECT, INSERT, UPDATE, DELETE')
+              OR has_sequence_privilege('goose_db_version_id_seq', 'USAGE, SELECT, UPDATE') THEN
+              RAISE EXCEPTION 'Unexpected API role or migration privileges';
+            END IF;
+          END $$;
+          SQL
       - name: Check permissions, concurrent closure and mutation barriers
         run: go test ./internal/storage -run 'TestCreatorClosesOutingLedger|TestTripLedgerCloseSerializesWithExpenseWrite|TestMixedExpensePaymentsRoundTrip' -count=1 -v
 
