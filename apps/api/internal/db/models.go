@@ -280,6 +280,17 @@ type NotificationPushOutbox struct {
 	UpdatedAt             pgtype.Timestamptz
 }
 
+type ReceiptDraftOperation struct {
+	TripID       pgtype.UUID
+	UserID       pgtype.UUID
+	OperationKey string
+	Fingerprint  []byte
+	AttemptID    pgtype.UUID
+	RetryAfter   pgtype.Timestamptz
+	Completed    bool
+	DraftID      pgtype.UUID
+}
+
 type ScheduleItem struct {
 	ID          pgtype.UUID
 	TripID      pgtype.UUID

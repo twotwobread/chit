@@ -15,6 +15,7 @@ import {
   validateKoreanReceiptTextParts,
   type ReceiptOCRTextPart,
 } from '../trips/receipt-ocr';
+import { newReceiptCaptureId, receiptPhotoFailureCopy } from '../trips/receipt-photo-inbox';
 import { isReceiptOCRFixtureModeEnabled } from '../trips/receipt-ocr-fixture';
 import { recognizeKoreanReceiptText } from '../trips/receipt-ocr-native';
 
@@ -40,6 +41,8 @@ export function ReceiptCaptureScanner({
   onDirectInput: () => void;
   onDraftCreated: (draft: ExpenseReceiptDraft) => void;
 }) {
+  const operationKey = useRef('');
+  const submittedParts = useRef<ReceiptOCRTextPart[] | null>(null);
   const cameraRef = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [step, setStep] = useState<ScannerStep>('mode');
@@ -54,11 +57,14 @@ export function ReceiptCaptureScanner({
 
   useEffect(() => {
     if (!visible) {
+      operationKey.current = '';
       return;
     }
     setStep('mode');
     setMode('single');
     setCaptureRole('single');
+    operationKey.current = newReceiptCaptureId();
+    submittedParts.current = null;
     setCapturedImages([]);
     setFailureMessage('이미지를 인식하지 못했어요. 다시 촬영하거나 직접 입력해주세요.');
     setTakingPicture(false);
@@ -66,6 +72,8 @@ export function ReceiptCaptureScanner({
 
   const beginCapture = (nextMode: ReceiptCaptureMode) => {
     setMode(nextMode);
+    operationKey.current = newReceiptCaptureId();
+    submittedParts.current = null;
     setCapturedImages([]);
     setCaptureRole(nextMode === 'split' ? 'header' : 'single');
     setStep('capture');
@@ -103,6 +111,8 @@ export function ReceiptCaptureScanner({
   };
 
   const retake = () => {
+    operationKey.current = newReceiptCaptureId();
+    submittedParts.current = null;
     setCapturedImages([]);
     setCaptureRole(mode === 'split' ? 'header' : 'single');
     setFailureMessage('이미지를 인식하지 못했어요. 다시 촬영하거나 직접 입력해주세요.');
@@ -110,31 +120,41 @@ export function ReceiptCaptureScanner({
   };
 
   const recognizeAndCreateDraft = async () => {
+    const key = operationKey.current;
     setStep('recognizing');
     try {
-      const parts: ReceiptOCRTextPart[] = [];
-      for (const image of capturedImages) {
-        parts.push({ role: image.role, text: await recognizeKoreanReceiptText(image.uri, { role: image.role }) });
-      }
-      const textParts = buildReceiptOCRTextParts({ mode, parts });
-      const validation = validateKoreanReceiptTextParts(textParts);
-      if (!validation.ok) {
-        setFailureMessage(
-          validation.reason === 'unsupported-language'
-            ? '한국어 영수증만 등록할 수 있어요. 다시 촬영하거나 직접 입력해주세요.'
-            : '이미지를 인식하지 못했어요. 다시 촬영하거나 직접 입력해주세요.',
-        );
-        setStep('failure');
-        return;
+      let textParts = submittedParts.current;
+      if (!textParts) {
+        const parts: ReceiptOCRTextPart[] = [];
+        for (const image of capturedImages) {
+          parts.push({ role: image.role, text: await recognizeKoreanReceiptText(image.uri, { role: image.role }) });
+        }
+        textParts = buildReceiptOCRTextParts({ mode, parts });
+        if (operationKey.current !== key) return;
+        const validation = validateKoreanReceiptTextParts(textParts);
+        if (!validation.ok) {
+          setFailureMessage(
+            validation.reason === 'unsupported-language'
+              ? '한국어 영수증만 등록할 수 있어요. 다시 촬영하거나 직접 입력해주세요.'
+              : '이미지를 인식하지 못했어요. 다시 촬영하거나 직접 입력해주세요.',
+          );
+          setStep('failure');
+          return;
+        }
+        submittedParts.current = textParts;
       }
       const response = await createExpenseReceiptDraftFromCapture({
         tripId,
+        operationKey: key,
         captureMode: mode,
         ocrTextParts: textParts,
         images: capturedImages,
       });
-      onDraftCreated(response.draft);
+      if (operationKey.current === key) onDraftCreated(response.draft);
     } catch (error) {
+      if (operationKey.current !== key) return;
+      if (error instanceof ExpenseReceiptUploadError && error.operationState === 'inactive')
+        submittedParts.current = null;
       setFailureMessage(receiptCaptureFailureMessage(error));
       setStep('failure');
     }
@@ -241,6 +261,13 @@ export function ReceiptCaptureScanner({
           <View style={scannerStyles.card}>
             <Text style={scannerStyles.cardTitle}>초안을 만들 수 없어요.</Text>
             <Text style={scannerStyles.helper}>{failureMessage}</Text>
+            {submittedParts.current && (
+              <SecondaryButton
+                accessibilityLabel="같은 영수증 다시 확인"
+                label="다시 확인"
+                onPress={() => void recognizeAndCreateDraft()}
+              />
+            )}
             <PrimaryButton accessibilityLabel="영수증 다시 촬영하기" label="다시 촬영" onPress={retake} />
             <SecondaryButton
               accessibilityLabel="영수증 직접 입력으로 전환"
@@ -265,6 +292,8 @@ function captureInstruction(mode: ReceiptCaptureMode, role: ReceiptImageRole): s
 }
 
 function receiptCaptureFailureMessage(error: unknown): string {
+  if (error instanceof ExpenseReceiptUploadError && error.operationState)
+    return receiptPhotoFailureCopy(error.operationState);
   const status = error instanceof ExpenseReceiptUploadError ? error.status : undefined;
   if (status === 422) {
     return '한국어 영수증만 등록할 수 있어요. 다시 촬영하거나 직접 입력해주세요.';

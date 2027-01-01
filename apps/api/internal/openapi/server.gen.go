@@ -2302,6 +2302,9 @@ type CreateExpenseReceiptDraftMultipartBody struct {
 	// OcrTextParts JSON array of ReceiptOCRTextPart. Single capture requires role `single`; split capture requires roles `header` and `total`.
 	OcrTextParts string `json:"ocrTextParts"`
 
+	// OperationKey Stable key for this capture. Resubmit the same payload after a lost response or an in-progress conflict. A new capture uses a fresh key. After a failed attempt the same payload may retry.
+	OperationKey *string `json:"operationKey,omitempty"`
+
 	// TotalImage Required when captureMode is `split`.
 	TotalImage *openapi_types.File `json:"totalImage,omitempty"`
 }

@@ -1240,3 +1240,23 @@ WHERE id = sqlc.arg(id)::uuid;
 UPDATE storage_object_deletion_jobs
 SET status = 'failed', updated_at = now(), last_error = 'immutable receipt generation unavailable'
 WHERE id = sqlc.arg(id)::uuid;
+
+-- name: ClaimReceiptDraftOperation :execrows
+INSERT INTO receipt_draft_operations (trip_id, user_id, operation_key, fingerprint, attempt_id, retry_after)
+VALUES ($1, $2, $3, $4, $5, now() + interval '15 minutes')
+ON CONFLICT (trip_id, user_id, operation_key) DO UPDATE
+SET attempt_id = excluded.attempt_id, retry_after = excluded.retry_after
+WHERE receipt_draft_operations.fingerprint = excluded.fingerprint
+  AND NOT receipt_draft_operations.completed AND receipt_draft_operations.retry_after <= now();
+
+-- name: ReadReceiptDraftOperation :one
+SELECT fingerprint, completed, draft_id FROM receipt_draft_operations
+WHERE trip_id = $1 AND user_id = $2 AND operation_key = $3;
+
+-- name: RetryReceiptDraftOperation :exec
+UPDATE receipt_draft_operations SET retry_after = now()
+WHERE trip_id = $1 AND user_id = $2 AND operation_key = $3 AND attempt_id = $4 AND NOT completed;
+
+-- name: CompleteReceiptDraftOperation :execrows
+UPDATE receipt_draft_operations SET completed = true, draft_id = $5
+WHERE trip_id = $1 AND user_id = $2 AND operation_key = $3 AND attempt_id = $4 AND NOT completed;

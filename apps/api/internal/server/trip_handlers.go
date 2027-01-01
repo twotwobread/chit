@@ -972,7 +972,7 @@ func decodeExpenseReceiptDraftMultipart(w http.ResponseWriter, r *http.Request) 
 		return trip.CreateExpenseReceiptDraftInput{}, false
 	}
 
-	return trip.CreateExpenseReceiptDraftInput{CaptureMode: captureMode, OCRLanguage: ocrLanguage, OCRTextParts: textParts, Images: images}, true
+	return trip.CreateExpenseReceiptDraftInput{OperationKey: r.FormValue("operationKey"), CaptureMode: captureMode, OCRLanguage: ocrLanguage, OCRTextParts: textParts, Images: images}, true
 }
 
 func readExpenseReceiptFormImage(w http.ResponseWriter, form *multipart.Form, fieldName string, role trip.ReceiptImageRole) (trip.ExpenseReceiptImageUpload, bool) {
