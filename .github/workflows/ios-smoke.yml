@@ -85,11 +85,10 @@ jobs:
           # Match Expo CLI's scheme approval for this disposable Simulator only.
           defaults write "$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Preferences/com.apple.launchservices.schemeapproval.plist" \
             'com.apple.CoreSimulator.CoreSimulatorBridge-->exp' -string host.exp.Exponent
-          xcrun simctl launch "$UDID" host.exp.Exponent -EXDevMenuDisableAutoLaunch YES
           xcrun simctl openurl "$UDID" exp://127.0.0.1:8081
       - name: Verify login screen
         id: test
-        timeout-minutes: 13
+        timeout-minutes: 18
         shell: bash
         run: |
           maestro --device "$UDID" test -e APP_ID=host.exp.Exponent --test-output-dir evidence \

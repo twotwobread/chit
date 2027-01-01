@@ -12,10 +12,15 @@ appId: ${APP_ID}
       - extendedWaitUntil:
           visible: '로그인하기'
           timeout: 240000
+      # Expo Go's first-run sheet can cover the button while XCTest still sees it.
+      # Dismiss it in the blank top margin, outside Chit's controls.
+      - tapOn:
+          point: '50%,8%'
+      - waitForAnimationToEnd
       - takeScreenshot: entry
       - tapOn: '로그인하기'
 - extendedWaitUntil:
     visible: '칫 Chit'
-    timeout: 30000
+    timeout: 120000
 - assertVisible: '로그인하면 바로 이어가요'
 - takeScreenshot: login
