@@ -113,6 +113,17 @@ type ExpenseCalculation struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type ExpensePaymentPart struct {
+	ExpenseID             pgtype.UUID
+	PartOrder             int32
+	ParticipantID         pgtype.UUID
+	ParticipantSnapshotID pgtype.UUID
+	DisplayName           string
+	PaymentMethod         string
+	WalletSource          pgtype.Text
+	AmountMinor           int64
+}
+
 type ExpenseReceipt struct {
 	ExpenseID        pgtype.UUID
 	TripID           pgtype.UUID

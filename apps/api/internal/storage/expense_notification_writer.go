@@ -12,15 +12,16 @@ import (
 )
 
 type expenseCreatedNotificationInput struct {
-	TripID           string
-	ExpenseID        string
-	CreatorUserID    string
-	ActorDisplayName string
-	ExpenseTitle     string
-	AmountMinor      int64
-	Currency         string
-	Payer            notification.ExpenseCreatedParticipant
-	Splits           []notification.ExpenseCreatedParticipant
+	TripID              string
+	ExpenseID           string
+	CreatorUserID       string
+	ActorDisplayName    string
+	ExpenseTitle        string
+	AmountMinor         int64
+	Currency            string
+	PaymentParticipants []notification.ExpenseCreatedParticipant
+	Payer               notification.ExpenseCreatedParticipant
+	Splits              []notification.ExpenseCreatedParticipant
 }
 
 func createExpenseCreatedNotifications(ctx context.Context, tx pgx.Tx, qtx *db.Queries, input expenseCreatedNotificationInput) error {
@@ -33,15 +34,16 @@ func createExpenseCreatedNotifications(ctx context.Context, tx pgx.Tx, qtx *db.Q
 	}
 
 	plan, err := notification.BuildExpenseCreatedNotificationPlan(notification.ExpenseCreatedInput{
-		TripID:           input.TripID,
-		ExpenseID:        input.ExpenseID,
-		CreatorUserID:    input.CreatorUserID,
-		ActorDisplayName: input.ActorDisplayName,
-		ExpenseTitle:     input.ExpenseTitle,
-		AmountMinor:      input.AmountMinor,
-		Currency:         input.Currency,
-		Payer:            input.Payer,
-		Splits:           input.Splits,
+		TripID:              input.TripID,
+		ExpenseID:           input.ExpenseID,
+		CreatorUserID:       input.CreatorUserID,
+		ActorDisplayName:    input.ActorDisplayName,
+		ExpenseTitle:        input.ExpenseTitle,
+		AmountMinor:         input.AmountMinor,
+		Currency:            input.Currency,
+		Payer:               input.Payer,
+		PaymentParticipants: input.PaymentParticipants,
+		Splits:              input.Splits,
 	})
 	if err != nil {
 		return err
@@ -173,4 +175,21 @@ func notificationActorDisplayName(createdBy string, participants []notification.
 		}
 	}
 	return ""
+}
+
+func paymentNotificationParticipants(parts []trip.ExpensePaymentPart, people []notification.ExpenseCreatedParticipant) []notification.ExpenseCreatedParticipant {
+	if len(parts) == 0 {
+		return nil
+	}
+	ids := map[string]bool{}
+	for _, p := range parts {
+		ids[p.ParticipantID] = true
+	}
+	var recipients []notification.ExpenseCreatedParticipant
+	for _, p := range people {
+		if ids[p.ParticipantID] {
+			recipients = append(recipients, p)
+		}
+	}
+	return recipients
 }

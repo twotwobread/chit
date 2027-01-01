@@ -545,6 +545,7 @@ func dayExpenseListItemToOpenAPI(expense trip.DayExpenseListItem) openapi.DayExp
 		Currency:            openapi.SupportedCurrency(expense.Currency),
 		ExpenseCategory:     openapi.ExpenseCategory(expense.ExpenseCategory),
 		PaymentMethod:       (*openapi.PaymentMethod)(expense.PaymentMethod),
+		Payments:            expensePaymentsToOpenAPI(expense.Payments),
 		WalletSource:        (*openapi.WalletSource)(expense.WalletSource),
 		ExpenseKind:         openapi.ExpenseKind(expense.ExpenseKind),
 		Payer:               expenseParticipantDisplayToOpenAPI(expense.Payer),
@@ -589,6 +590,7 @@ func expenseToOpenAPI(expense trip.Expense) openapi.Expense {
 		Currency:            openapi.SupportedCurrency(expense.Currency),
 		ExpenseCategory:     openapi.ExpenseCategory(expense.ExpenseCategory),
 		PaymentMethod:       (*openapi.PaymentMethod)(expense.PaymentMethod),
+		Payments:            expensePaymentsToOpenAPI(expense.Payments),
 		WalletSource:        (*openapi.WalletSource)(expense.WalletSource),
 		ExpenseKind:         openapi.ExpenseKind(expense.ExpenseKind),
 		Payer:               expenseParticipantDisplayToOpenAPI(expense.Payer),
@@ -1169,4 +1171,26 @@ func optionalString(value string) *string {
 		return nil
 	}
 	return &value
+}
+
+func expensePaymentsFromOpenAPI(input *[]openapi.ExpensePaymentPart) []trip.ExpensePaymentPart {
+	if input == nil {
+		return nil
+	}
+	parts := make([]trip.ExpensePaymentPart, 0, len(*input))
+	for _, p := range *input {
+		parts = append(parts, trip.ExpensePaymentPart{ParticipantID: p.ParticipantId, PaymentMethod: string(p.PaymentMethod), AmountMinor: p.AmountMinor, WalletSource: (*string)(p.WalletSource)})
+	}
+	return parts
+}
+
+func expensePaymentsToOpenAPI(input []trip.ExpensePaymentPart) *[]openapi.ExpensePaymentPart {
+	if len(input) == 0 {
+		return nil
+	}
+	parts := make([]openapi.ExpensePaymentPart, 0, len(input))
+	for _, p := range input {
+		parts = append(parts, openapi.ExpensePaymentPart{DisplayName: p.DisplayName, ParticipantId: p.ParticipantID, PaymentMethod: openapi.PaymentMethod(p.PaymentMethod), AmountMinor: p.AmountMinor, WalletSource: (*openapi.WalletSource)(p.WalletSource)})
+	}
+	return &parts
 }

@@ -24,6 +24,10 @@ WITH entries AS (
  CASE WHEN e.wallet_source='fund' THEN -e.amount_minor ELSE 0 END
  FROM expenses e WHERE e.trip_id=$2::uuid AND
  (e.wallet_source='fund' OR (e.wallet_source='personal' AND e.created_by=$1::uuid))
+ UNION ALL
+ SELECT e.currency, 'expense'::text, -p.amount_minor, 0::bigint
+ FROM expenses e JOIN expense_payment_parts p ON p.expense_id=e.id
+ WHERE e.trip_id=$2::uuid AND e.created_by=$1::uuid AND p.wallet_source='personal'
 )
 SELECT currency, sum(personal)::bigint AS personal_minor, sum(fund)::bigint AS fund_minor,
  sum(CASE WHEN kind='deposit' THEN fund ELSE 0 END)::bigint AS fund_deposit_minor,

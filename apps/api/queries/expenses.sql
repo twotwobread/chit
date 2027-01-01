@@ -373,6 +373,16 @@ SELECT
   e.id::text AS expense_id,
   e.currency,
   e.amount_minor AS expense_amount_minor,
+  COALESCE((
+    SELECT jsonb_agg(jsonb_build_object(
+      'ParticipantID', part.participant_snapshot_id,
+      'DisplayName', COALESCE(person.display_name, part.display_name),
+      'ParticipantLive', person.id IS NOT NULL,
+      'AmountMinor', part.amount_minor) ORDER BY part.part_order)::text
+    FROM expense_payment_parts part
+    LEFT JOIN trip_participants person ON person.id = part.participant_id
+    WHERE part.expense_id = e.id
+  ), '')::text AS payment_parts,
   COALESCE(payer.id::text, '')::text AS payer_participant_id,
   COALESCE(payer.display_name, e.payer_display_name, '여행자')::text AS payer_display_name,
   (payer.id IS NOT NULL)::boolean AS payer_participant_live,
@@ -401,6 +411,16 @@ SELECT
   e.id::text AS expense_id,
   e.currency,
   e.amount_minor AS expense_amount_minor,
+  COALESCE((
+    SELECT jsonb_agg(jsonb_build_object(
+      'ParticipantID', part.participant_snapshot_id,
+      'DisplayName', COALESCE(person.display_name, part.display_name),
+      'ParticipantLive', person.id IS NOT NULL,
+      'AmountMinor', part.amount_minor) ORDER BY part.part_order)::text
+    FROM expense_payment_parts part
+    LEFT JOIN trip_participants person ON person.id = part.participant_id
+    WHERE part.expense_id = e.id
+  ), '')::text AS payment_parts,
   COALESCE(payer.id::text, '')::text AS payer_participant_id,
   COALESCE(payer.display_name, e.payer_display_name, '여행자')::text AS payer_display_name,
   (payer.id IS NOT NULL)::boolean AS payer_participant_live,
@@ -577,7 +597,7 @@ SET
   amount_minor = sqlc.arg(amount_minor),
   currency = COALESCE(sqlc.narg(currency), currency),
   expense_category = COALESCE(sqlc.narg(expense_category), expense_category),
-  payment_method = COALESCE(sqlc.narg(payment_method), payment_method),
+  payment_method = CASE WHEN sqlc.arg(mixed_payment)::boolean THEN NULL ELSE COALESCE(sqlc.narg(payment_method)::text, payment_method) END,
   expense_kind = COALESCE(sqlc.narg(expense_kind), expense_kind),
   split_policy = sqlc.arg(split_policy),
   payer_participant_id = sqlc.arg(payer_participant_id)::uuid,
@@ -630,7 +650,7 @@ SET
   amount_minor = sqlc.arg(amount_minor),
   currency = COALESCE(sqlc.narg(currency), currency),
   expense_category = COALESCE(sqlc.narg(expense_category), expense_category),
-  payment_method = COALESCE(sqlc.narg(payment_method), payment_method),
+  payment_method = CASE WHEN sqlc.arg(mixed_payment)::boolean THEN NULL ELSE COALESCE(sqlc.narg(payment_method)::text, payment_method) END,
   expense_kind = COALESCE(sqlc.narg(expense_kind), expense_kind),
   split_policy = sqlc.arg(split_policy),
   payer_participant_id = sqlc.arg(payer_participant_id)::uuid,

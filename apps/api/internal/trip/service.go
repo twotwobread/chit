@@ -784,6 +784,14 @@ func (s *Service) GetTripExpense(ctx context.Context, userID string, tripID stri
 }
 
 func (s *Service) UpdateTripExpense(ctx context.Context, userID string, tripID string, expenseID string, input UpdateExpenseInput) (UpdateExpenseResult, error) {
+	if input.Payments != nil && input.ExpenseKind != nil && strings.TrimSpace(*input.ExpenseKind) == ExpenseKindPublicFund {
+		return UpdateExpenseResult{}, ErrValidation
+	}
+	if len(input.Payments) > 0 {
+		if err := validateExpensePayments(input.Payments, input.AmountMinor, input.PayerParticipantID, input.PaymentMethod); err != nil {
+			return UpdateExpenseResult{}, err
+		}
+	}
 	method, err := walletPayment(nil, input.PaymentMethod, nil)
 	if err != nil {
 		return UpdateExpenseResult{}, err
@@ -840,6 +848,7 @@ func (s *Service) UpdateTripExpense(ctx context.Context, userID string, tripID s
 		AmountMinor:         input.AmountMinor,
 		Currency:            currency,
 		ExpenseCategory:     expenseCategory,
+		Payments:            input.Payments,
 		PaymentMethod:       method,
 		ExpenseKind:         expenseKind,
 		PayerParticipantID:  payerParticipantID,
@@ -880,6 +889,14 @@ func (s *Service) DeleteTripExpense(ctx context.Context, userID string, tripID s
 }
 
 func (s *Service) UpdateExpense(ctx context.Context, userID string, tripID string, tripDayID string, expenseID string, input UpdateExpenseInput) (UpdateExpenseResult, error) {
+	if input.Payments != nil && input.ExpenseKind != nil && strings.TrimSpace(*input.ExpenseKind) == ExpenseKindPublicFund {
+		return UpdateExpenseResult{}, ErrValidation
+	}
+	if len(input.Payments) > 0 {
+		if err := validateExpensePayments(input.Payments, input.AmountMinor, input.PayerParticipantID, input.PaymentMethod); err != nil {
+			return UpdateExpenseResult{}, err
+		}
+	}
 	method, err := walletPayment(nil, input.PaymentMethod, nil)
 	if err != nil {
 		return UpdateExpenseResult{}, err
@@ -943,6 +960,7 @@ func (s *Service) UpdateExpense(ctx context.Context, userID string, tripID strin
 		AmountMinor:         input.AmountMinor,
 		Currency:            currency,
 		ExpenseCategory:     expenseCategory,
+		Payments:            input.Payments,
 		PaymentMethod:       method,
 		ExpenseKind:         expenseKind,
 		PayerParticipantID:  payerParticipantID,
@@ -982,6 +1000,12 @@ func (s *Service) DeleteExpense(ctx context.Context, userID string, tripID strin
 }
 
 func (s *Service) CreateQuickExpense(ctx context.Context, userID string, tripID string, tripDayID string, input CreateQuickExpenseInput) (CreateQuickExpenseResult, error) {
+	if input.Payments != nil && (input.RequestID == nil || input.WalletSource != nil || strings.TrimSpace(input.ExpenseKind) == ExpenseKindPublicFund) {
+		return CreateQuickExpenseResult{}, ErrValidation
+	}
+	if err := validateExpensePayments(input.Payments, input.AmountMinor, input.PayerParticipantID, input.PaymentMethod); err != nil {
+		return CreateQuickExpenseResult{}, err
+	}
 	method, err := walletPayment(input.WalletSource, input.PaymentMethod, input.RequestID)
 	if err != nil {
 		return CreateQuickExpenseResult{}, err
@@ -1042,6 +1066,7 @@ func (s *Service) CreateQuickExpense(ctx context.Context, userID string, tripID 
 		AmountMinor:         input.AmountMinor,
 		Currency:            currency,
 		ExpenseCategory:     expenseCategory,
+		Payments:            input.Payments,
 		PaymentMethod:       method,
 		WalletSource:        input.WalletSource,
 		RequestID:           input.RequestID,
@@ -1060,6 +1085,12 @@ func (s *Service) CreateQuickExpense(ctx context.Context, userID string, tripID 
 }
 
 func (s *Service) CreateTripExpense(ctx context.Context, userID string, tripID string, input CreateTripExpenseInput) (CreateTripExpenseResult, error) {
+	if input.Payments != nil && (input.RequestID == nil || input.WalletSource != nil || strings.TrimSpace(input.ExpenseKind) == ExpenseKindPublicFund) {
+		return CreateTripExpenseResult{}, ErrValidation
+	}
+	if err := validateExpensePayments(input.Payments, input.AmountMinor, input.PayerParticipantID, input.PaymentMethod); err != nil {
+		return CreateTripExpenseResult{}, err
+	}
 	method, err := walletPayment(input.WalletSource, input.PaymentMethod, input.RequestID)
 	if err != nil {
 		return CreateTripExpenseResult{}, err
@@ -1169,6 +1200,7 @@ func (s *Service) CreateTripExpense(ctx context.Context, userID string, tripID s
 		AmountMinor:         input.AmountMinor,
 		Currency:            currency,
 		ExpenseCategory:     expenseCategory,
+		Payments:            input.Payments,
 		PaymentMethod:       method,
 		WalletSource:        input.WalletSource,
 		RequestID:           input.RequestID,
@@ -2558,9 +2590,30 @@ func BuildTripSettlement(tripID string, defaultCurrency string, input Settlement
 			summariesByCurrency[expense.Currency] = summary
 		}
 		summary.totalPaidMinor += expense.AmountMinor
-		payerKey, payerRow := settlementRowForSnapshot(expense.PayerParticipantID, expense.PayerDisplayName, expense.PayerParticipantLive, participantByID)
-		summary.addPaid(payerKey, payerRow, expense.AmountMinor)
+		payments := expense.Payments
+		if payments == nil {
+			payments = []SettlementPaymentInput{{ParticipantID: expense.PayerParticipantID, DisplayName: expense.PayerDisplayName, ParticipantLive: expense.PayerParticipantLive, AmountMinor: expense.AmountMinor}}
+		}
+		unpaid := expense.AmountMinor
+		for _, payment := range payments {
+			if payment.AmountMinor < 1 || payment.AmountMinor > unpaid {
+				return GetTripSettlementResult{}, ErrSettlementDataInconsistent
+			}
+			unpaid -= payment.AmountMinor
+			key, row := settlementRowForSnapshot(payment.ParticipantID, payment.DisplayName, payment.ParticipantLive, participantByID)
+			summary.addPaid(key, row, payment.AmountMinor)
+		}
+		if unpaid != 0 {
+			return GetTripSettlementResult{}, ErrSettlementDataInconsistent
+		}
+		remainingBurden := expense.AmountMinor
 		for _, split := range expense.Splits {
+			if expense.Payments != nil {
+				if split.AmountMinor < 0 || split.AmountMinor > remainingBurden {
+					return GetTripSettlementResult{}, ErrSettlementDataInconsistent
+				}
+				remainingBurden -= split.AmountMinor
+			}
 			if split.AmountMinor < 0 {
 				return GetTripSettlementResult{}, ErrSettlementDataInconsistent
 			}
@@ -2570,6 +2623,9 @@ func BuildTripSettlement(tripID string, defaultCurrency string, input Settlement
 			}
 			splitKey, splitRow := settlementRowForSnapshot(split.ParticipantID, split.DisplayName, split.ParticipantLive, participantByID)
 			summary.addShare(splitKey, splitRow, split.AmountMinor)
+		}
+		if expense.Payments != nil && remainingBurden != 0 {
+			return GetTripSettlementResult{}, ErrSettlementDataInconsistent
 		}
 	}
 

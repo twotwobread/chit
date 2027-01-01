@@ -23,15 +23,16 @@ type ExpenseCreatedParticipant struct {
 }
 
 type ExpenseCreatedInput struct {
-	TripID           string
-	ExpenseID        string
-	CreatorUserID    string
-	ActorDisplayName string
-	ExpenseTitle     string
-	AmountMinor      int64
-	Currency         string
-	Payer            ExpenseCreatedParticipant
-	Splits           []ExpenseCreatedParticipant
+	TripID              string
+	ExpenseID           string
+	CreatorUserID       string
+	ActorDisplayName    string
+	ExpenseTitle        string
+	AmountMinor         int64
+	Currency            string
+	PaymentParticipants []ExpenseCreatedParticipant
+	Payer               ExpenseCreatedParticipant
+	Splits              []ExpenseCreatedParticipant
 }
 
 type ExpenseCreatedRecipient struct {
@@ -86,6 +87,11 @@ func BuildExpenseCreatedNotificationPlan(input ExpenseCreatedInput) (ExpenseCrea
 	}
 	if payer := ensureRecipient(input.Payer.UserID); payer != nil {
 		payer.isPayer = true
+	}
+	for _, p := range input.PaymentParticipants {
+		if recipient := ensureRecipient(p.UserID); recipient != nil {
+			recipient.isPayer = true
+		}
 	}
 	for _, split := range input.Splits {
 		if recipient := ensureRecipient(split.UserID); recipient != nil {

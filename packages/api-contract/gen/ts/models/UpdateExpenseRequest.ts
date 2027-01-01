@@ -4,11 +4,16 @@
 /* eslint-disable */
 import type { ExpenseCategory } from './ExpenseCategory';
 import type { ExpenseKind } from './ExpenseKind';
+import type { ExpensePaymentPart } from './ExpensePaymentPart';
 import type { ExpenseSplitPolicy } from './ExpenseSplitPolicy';
 import type { ManualExpenseSplitInput } from './ManualExpenseSplitInput';
 import type { PaymentMethod } from './PaymentMethod';
 import type { SupportedCurrency } from './SupportedCurrency';
 export type UpdateExpenseRequest = {
+    /**
+     * Ordered personal contributions in the expense currency. The first participant matches the primary payer. Omission keeps existing contributions. An empty array restores a single payer and removes the linked part debits. For multiple payments the total must equal amountMinor.
+     */
+    payments?: Array<ExpensePaymentPart>;
     paymentMethod?: PaymentMethod;
     amountMinor: number;
     /**
