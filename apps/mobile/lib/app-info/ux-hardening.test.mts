@@ -33,7 +33,11 @@ test('notification screen wires controller recovery and explicit unread/busy sem
   assert.match(source, /loadMoreError=\{state\.loadMoreError\}/);
   assert.match(source, /state\.refreshError/);
   assert.match(source, /읽지 않은 알림/);
-  assert.match(source, /accessibilityState=\{\{\s+busy:/);
+  assert.match(source, /const busy = pendingReadIds\.includes\(row\.id\)/);
+  assert.match(source, /accessibilityState=\{\{ busy, disabled \}\}/);
+  assert.match(source, /failedReadIds\.includes\(row\.id\)/);
+  assert.match(source, /accessibilityHint=\{retryHint\}/);
+  assert.match(source, /<Text[^>]*>[\s\n]*\{retryHint\}/);
   assert.match(source, /controller\.open\(row\)/);
 });
 

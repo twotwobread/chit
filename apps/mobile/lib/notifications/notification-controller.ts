@@ -11,7 +11,8 @@ export type NotificationScreenState =
       loadingMore: boolean;
       refreshError: string | null;
       loadMoreError: string | null;
-      pendingReadId: string | null;
+      pendingReadIds: readonly string[];
+      failedReadIds: readonly string[];
     };
 
 /** Native-independent orchestration: preserve readable data on transient failures. */
@@ -59,7 +60,6 @@ export function createNotificationController(deps: {
     },
     resetNavigation: () => {
       navigationLocked = false;
-      if (state.status === 'ready') set({ ...state, pendingReadId: null });
     },
     cancelLoads: () => {
       generation++;
@@ -94,7 +94,8 @@ export function createNotificationController(deps: {
           loadingMore: false,
           refreshError: null,
           loadMoreError: null,
-          pendingReadId: state.status === 'ready' ? state.pendingReadId : null,
+          pendingReadIds: [...reading],
+          failedReadIds: state.status === 'ready' ? state.failedReadIds : [],
         });
       } catch (error) {
         if (request === generation) fail(error, 'refresh');
@@ -129,7 +130,7 @@ export function createNotificationController(deps: {
       if (row.actionRoute) deps.navigate(row.actionRoute);
       if (reading.has(row.id)) return;
       reading.add(row.id);
-      set({ ...state, pendingReadId: row.id });
+      set({ ...state, pendingReadIds: [...reading], failedReadIds: state.failedReadIds.filter((id) => id !== row.id) });
       try {
         await deps.markRead(row.id);
         if (state.status === 'ready') {
@@ -147,10 +148,12 @@ export function createNotificationController(deps: {
         if (deps.isAuthFailure(error)) {
           generation++;
           set({ status: 'auth' });
+        } else if (!row.actionRoute && state.status === 'ready') {
+          set({ ...state, failedReadIds: [...state.failedReadIds, row.id] });
         }
       } finally {
         reading.delete(row.id);
-        if (state.status === 'ready' && state.pendingReadId === row.id) set({ ...state, pendingReadId: null });
+        if (state.status === 'ready') set({ ...state, pendingReadIds: [...reading] });
       }
     },
   };

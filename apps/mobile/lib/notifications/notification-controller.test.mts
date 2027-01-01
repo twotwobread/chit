@@ -225,3 +225,40 @@ test('Given a successful read, When sync completes, Then update the read timesta
   if (state.status === 'ready') assert.equal(state.notifications[0].readAt, '2026-07-20T00:00:00Z');
   else assert.fail('expected ready');
 });
+
+test('Given two destinationless rows, When B fails and retries, Then A stays busy until its own receipt', async () => {
+  const a = deferred<void>();
+  const b = deferred<void>();
+  const retry = deferred<void>();
+  const receipts = [a, b, retry];
+  const { controller, navigated } = setup(
+    async () => ({ notifications: ['a', 'b'].map((id) => ({ ...row, id, actionPath: '' })), nextCursor: null }),
+    async () => receipts.shift()!.promise,
+  );
+  const snapshot = () => {
+    const state = controller.getSnapshot();
+    assert.equal(state.status, 'ready');
+    return state;
+  };
+  await controller.load();
+  const readA = controller.open({ id: 'a', actionRoute: null });
+  const openB = () => controller.open({ id: 'b', actionRoute: null });
+  const readB = openB();
+  assert.deepEqual(snapshot().pendingReadIds, ['a', 'b']);
+  b.reject(Error('offline'));
+  await readB;
+  await controller.load(true);
+  assert.deepEqual(snapshot().pendingReadIds, ['a']);
+  assert.deepEqual(snapshot().failedReadIds, ['b']);
+  assert.equal(snapshot().notifications[1].readAt, null);
+  const retryB = openB();
+  assert.deepEqual(snapshot().failedReadIds, []);
+  retry.resolve();
+  await retryB;
+  assert.ok(snapshot().notifications[1].readAt);
+  assert.deepEqual(snapshot().pendingReadIds, ['a']);
+  a.resolve();
+  await readA;
+  assert.deepEqual(snapshot().pendingReadIds, []);
+  assert.deepEqual(navigated, []);
+});

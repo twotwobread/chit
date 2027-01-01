@@ -103,7 +103,8 @@ export default function NotificationsScreen() {
             notifications={state.notifications}
             onLoadMore={() => void controller.loadMore()}
             onPressNotification={(row) => void controller.open(row)}
-            pendingReadId={state.pendingReadId}
+            pendingReadIds={state.pendingReadIds}
+            failedReadIds={state.failedReadIds}
           />
         ) : null}
       </ScrollView>
@@ -119,7 +120,8 @@ function NotificationsContent({
   notifications,
   onLoadMore,
   onPressNotification,
-  pendingReadId,
+  pendingReadIds,
+  failedReadIds,
 }: {
   loadingMore: boolean;
   loadMoreError: string | null;
@@ -128,7 +130,8 @@ function NotificationsContent({
   notifications: UserNotificationListItem[];
   onLoadMore: () => void;
   onPressNotification: (row: NotificationRowViewModel) => void;
-  pendingReadId: string | null;
+  pendingReadIds: readonly string[];
+  failedReadIds: readonly string[];
 }) {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const viewModel = buildNotificationsViewModel(notifications);
@@ -163,37 +166,48 @@ function NotificationsContent({
         />
       )}
       <View style={styles.list}>
-        {rows.map((row, index) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${row.read ? '읽은 알림' : '읽지 않은 알림'}. ${row.title}. ${row.body}. ${row.createdAtLabel}`}
-            accessibilityState={{
-              busy: pendingReadId === row.id,
-              disabled: pendingReadId === row.id && !row.actionRoute,
-            }}
-            disabled={pendingReadId === row.id && !row.actionRoute}
-            key={row.id}
-            onPress={() => onPressNotification(row)}
-            style={({ pressed }) => [
-              styles.notificationRow,
-              index === 0 ? styles.notificationRowFirst : null,
-              pressed ? styles.notificationRowPressed : null,
-            ]}
-          >
-            <View style={styles.notificationBody}>
-              <View style={styles.notificationHeader}>
-                <Text style={styles.notificationDate}>지출 · {row.read ? '읽음' : '안 읽음'}</Text>
-                <Text style={styles.notificationDate}>{row.createdAtLabel}</Text>
-              </View>
-              <Text style={[styles.notificationTitle, row.read ? styles.notificationTitleRead : null]}>
-                {row.title}
-              </Text>
+        {rows.map((row, index) => {
+          const busy = pendingReadIds.includes(row.id);
+          const disabled = busy && !row.actionRoute;
+          const retryHint =
+            !row.actionRoute && !row.read && failedReadIds.includes(row.id)
+              ? '읽음으로 표시하지 못했어요. 이 알림을 다시 눌러주세요.'
+              : undefined;
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${row.read ? '읽은 알림' : '읽지 않은 알림'}. ${row.title}. ${row.body}. ${row.createdAtLabel}`}
+              accessibilityHint={retryHint}
+              accessibilityState={{ busy, disabled }}
+              disabled={disabled}
+              key={row.id}
+              onPress={() => onPressNotification(row)}
+              style={({ pressed }) => [
+                styles.notificationRow,
+                index === 0 ? styles.notificationRowFirst : null,
+                pressed ? styles.notificationRowPressed : null,
+              ]}
+            >
+              <View style={styles.notificationBody}>
+                <View style={styles.notificationHeader}>
+                  <Text style={styles.notificationDate}>지출 · {row.read ? '읽음' : '안 읽음'}</Text>
+                  <Text style={styles.notificationDate}>{row.createdAtLabel}</Text>
+                </View>
+                <Text style={[styles.notificationTitle, row.read ? styles.notificationTitleRead : null]}>
+                  {row.title}
+                </Text>
 
-              <Text style={styles.notificationText}>{row.body}</Text>
-              {row.actionRoute ? <Text style={styles.notificationAction}>지출 내역 보기</Text> : null}
-            </View>
-          </Pressable>
-        ))}
+                <Text style={styles.notificationText}>{row.body}</Text>
+                {retryHint ? (
+                  <Text accessibilityLiveRegion="polite" style={styles.errorTitle}>
+                    {retryHint}
+                  </Text>
+                ) : null}
+                {row.actionRoute ? <Text style={styles.notificationAction}>지출 내역 보기</Text> : null}
+              </View>
+            </Pressable>
+          );
+        })}
         {nextCursor ? (
           <View style={styles.loadMoreRow}>
             {loadMoreError ? (
