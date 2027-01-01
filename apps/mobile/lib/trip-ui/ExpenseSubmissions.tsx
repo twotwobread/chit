@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Image, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {
   TripsService,
@@ -15,6 +15,7 @@ import { isApiStatus } from '../auth/errors';
 import { Card, InlineAction, SecondaryButton, TextInputField, theme } from '../design';
 import { buildSubmissionApproval, previewSubmission } from '../trips/submission-preview';
 import { formatMoney } from '../trips/currencies';
+import { replyReloadNotice } from '../trips/reply-reload-notice';
 import { walletRequestId } from '../trips/wallet-ledger';
 
 const labels = { pending: '검토 대기', approved: '승인 완료', rejected: '거절', superseded: '새 답장으로 교체' };
@@ -32,7 +33,8 @@ function useReplyDraft() {
   const [reason, setReason] = useState('');
   const [items, setItems] = useState('');
   const [photo, setPhoto] = useState<string>();
-  return { reason, setReason, items, setItems, photo, setPhoto };
+  const [conflictAmount, setConflictAmount] = useState<Pick<Expense, 'amountMinor' | 'currency'>>();
+  return { reason, setReason, items, setItems, photo, setPhoto, conflictAmount, setConflictAmount };
 }
 
 export function ExpenseSubmissions({ content }: { content?: Props }) {
@@ -60,6 +62,14 @@ function SubmissionPanel({
   const pending = useRef<ExpenseSubmissionInput | undefined>(undefined);
   const writing = useRef(false);
   const owner = expense.canEditCalculation;
+  const notice =
+    open && list && !owner && !needsReload && draft.conflictAmount
+      ? replyReloadNotice(draft.conflictAmount, expense)
+      : undefined;
+  useEffect(() => {
+    if (notice) AccessibilityInfo.announceForAccessibility(notice);
+  }, [notice]);
+
   async function act(fn: () => Promise<void>) {
     if (writing.current || disabled) return;
     writing.current = true;
@@ -122,10 +132,12 @@ function SubmissionPanel({
       if (isApiStatus(error, 409)) {
         pending.current = undefined;
         setNeedsReload(true);
+        draft.setConflictAmount({ amountMinor: expense.amountMinor, currency: expense.currency });
       }
       throw error;
     }
     pending.current = undefined;
+    draft.setConflictAmount(undefined);
     setReason('');
     setItems('');
     setPhoto(undefined);
@@ -195,6 +207,7 @@ function SubmissionPanel({
                   }}
                 />
               )}
+              {notice && <Text>{notice}</Text>}
               <SecondaryButton label="답장 제출" disabled={locked || needsReload} onPress={() => void act(submit)} />
             </>
           )}
