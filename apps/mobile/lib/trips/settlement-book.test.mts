@@ -115,3 +115,30 @@ test('검산 시 한 영수증의 각 결제분을 실제 지급인에게 반영
   assert.match(xml, /친구 0\.61, 친구 \(2\) 0\.40/);
   assert.throws(() => settlementBook(settlement, [mixed]));
 });
+
+test('부분 환불을 수령자와 부담 대상에서 한 번씩 차감한다', () => {
+  const row = {
+    ...expense,
+    refunds: [
+      {
+        refundDate: '2026-06-13',
+        receiverParticipantId: a.participantId,
+        allocations: [{ participantId: b.participantId, item: '간식', amountMinor: 20 }],
+      },
+    ],
+  };
+  const after = {
+    ...balance,
+    totalPaidMinor: 81,
+    totalShareMinor: 81,
+    balances: [
+      { participant: a, paidMinor: 81, shareMinor: 51, netMinor: 30 },
+      { participant: b, paidMinor: 0, shareMinor: 30, netMinor: -30 },
+    ],
+    suggestedTransfers: [{ fromParticipant: b, toParticipant: a, amountMinor: 30 }],
+  };
+  const book = settlementBook({ currencySummaries: [after] }, [row], ['x']);
+  assert.match(book, /간식 환불/);
+  assert.match(book, />-0.20</);
+  assert.throws(() => settlementBook(settlement, [row]));
+});

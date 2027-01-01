@@ -1,5 +1,6 @@
+import { ExpenseRefunds } from '../../../../../../../lib/trip-ui/ExpenseRefunds';
 import { ExpensePaymentParts } from '../../../../../../../lib/trip-ui/ExpensePaymentParts';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -159,7 +160,9 @@ function ExpenseEditor() {
         viewModel,
       })
     : null;
-  const showStickyActions = state.status === 'success' && Boolean(viewModel) && Boolean(submitState);
+  const [refundedId, setRefundedId] = useState<string>();
+  const hasRefund = state.status === 'success' && refundedId === state.expense.id;
+  const showStickyActions = !hasRefund && state.status === 'success' && Boolean(viewModel) && Boolean(submitState);
 
   return (
     <ScreenBackground style={styles.screenRoot}>
@@ -172,7 +175,9 @@ function ExpenseEditor() {
         ref={scrollViewRef}
         scrollEventThrottle={16}
       >
-        <Text style={styles.screenTitle}>지출 수정</Text>
+        <Text style={styles.screenTitle}>
+          {hasRefund ? state.status === 'success' && state.expense.displayTitle : '지출 수정'}
+        </Text>
 
         {state.status === 'loading' ? (
           <Card>
@@ -205,7 +210,19 @@ function ExpenseEditor() {
           </Card>
         ) : null}
 
-        {state.status === 'success' && viewModel ? (
+        {state.status === 'success' && (
+          <ExpenseRefunds
+            onRecorded={setRefundedId}
+            key={state.expense.id}
+            expense={state.expense}
+            participants={state.participants}
+            canRecord={
+              !!state.expense.canEditCalculation ||
+              state.participants.some((p) => p.role === 'owner' && p.userId === ownerUserId)
+            }
+          />
+        )}
+        {!hasRefund && state.status === 'success' && viewModel ? (
           <ExpensePlacePicker
             key={tripId}
             tripId={tripId ?? ''}
@@ -215,7 +232,7 @@ function ExpenseEditor() {
             onSelect={selectTripPlace}
           />
         ) : null}
-        {state.status === 'success' && viewModel ? (
+        {!hasRefund && state.status === 'success' && viewModel ? (
           <ExpenseEditForm
             evidence={state.expense.canEditCalculation ? { calculation, onCalculation: setCalculation } : undefined}
             amountInput={amountInput}

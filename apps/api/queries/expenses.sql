@@ -383,6 +383,8 @@ SELECT
     LEFT JOIN trip_participants person ON person.id = part.participant_id
     WHERE part.expense_id = e.id
   ), '')::text AS payment_parts,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object('Refund', r.payload, 'Names', r.participant_names)
+    ORDER BY r.recorded_at, r.operation_id)::text FROM expense_refunds r WHERE r.expense_id=e.id), '')::text AS refunds,
   COALESCE(payer.id::text, '')::text AS payer_participant_id,
   COALESCE(payer.display_name, e.payer_display_name, '여행자')::text AS payer_display_name,
   (payer.id IS NOT NULL)::boolean AS payer_participant_live,
@@ -421,6 +423,8 @@ SELECT
     LEFT JOIN trip_participants person ON person.id = part.participant_id
     WHERE part.expense_id = e.id
   ), '')::text AS payment_parts,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object('Refund', r.payload, 'Names', r.participant_names)
+    ORDER BY r.recorded_at, r.operation_id)::text FROM expense_refunds r WHERE r.expense_id=e.id), '')::text AS refunds,
   COALESCE(payer.id::text, '')::text AS payer_participant_id,
   COALESCE(payer.display_name, e.payer_display_name, '여행자')::text AS payer_display_name,
   (payer.id IS NOT NULL)::boolean AS payer_participant_live,
