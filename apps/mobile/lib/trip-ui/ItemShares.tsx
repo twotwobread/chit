@@ -1,3 +1,4 @@
+import { ItemResponse } from './ItemResponse';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -96,6 +97,16 @@ export function ItemShares({ currency, participants, disabled, sourceInput, onAp
             </View>
           ))}
           <SecondaryButton disabled={disabled} label="품목 추가" onPress={addRow} />
+          <ItemResponse
+            names={rows.map((r) => r.name)}
+            participants={participants}
+            disabled={disabled}
+            onApply={(id, counts) =>
+              setRows((current) =>
+                current.map((row, i) => ({ ...row, quantities: { ...row.quantities, [id]: counts[i] } })),
+              )
+            }
+          />
           {preview.ok ? (
             <View style={styles.preview}>
               <Text style={styles.label}>개인 금액 미리보기</Text>
