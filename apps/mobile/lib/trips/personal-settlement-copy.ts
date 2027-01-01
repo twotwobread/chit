@@ -1,4 +1,7 @@
-import type { GetTripSettlementResponse } from '@i-um/api-contract';
+import { unpackCalculation } from './calculation';
+import { lodgingOccupants, lodgingPreview } from './lodging';
+import { formatAmountInput } from './quick-expense';
+import type { DayExpenseListItem, GetTripSettlementResponse } from '@i-um/api-contract';
 
 import { formatMoney } from './currencies';
 
@@ -28,6 +31,7 @@ const fallbackName = '참여자';
 export function buildPersonalSettlementCopyViewModel(
   settlement: GetTripSettlementResponse,
   tripName: string,
+  expenses: DayExpenseListItem[] = [],
 ): PersonalSettlementCopyViewModel {
   const names = new Map<string, string>();
   const remember = (participantId: string, displayName: string) => {
@@ -57,6 +61,26 @@ export function buildPersonalSettlementCopyViewModel(
     }
   }
 
+  const nightsByPerson = new Map<string, string[]>();
+  for (const expense of expenses) {
+    if (!expense.includeInSettlement || !expense.calculation) continue;
+    const lodging = unpackCalculation(expense.calculation, expense)?.lodging;
+    if (!lodging) continue;
+    const currency = expense.currency;
+    const preview = lodgingPreview(
+      lodging,
+      currency,
+      formatAmountInput(expense.amountMinor, currency),
+      lodgingOccupants(lodging),
+    );
+    if (!preview.ok) continue;
+    for (const { date, shares } of preview.lines)
+      for (const share of shares) {
+        const lines = nightsByPerson.get(share.participantId) ?? [];
+        lines.push('· ' + date + ' 숙박 부담 ' + formatMoney(share.amountMinor, currency) + ' (원결제 기준)');
+        nightsByPerson.set(share.participantId, lines);
+      }
+  }
   const labels = disambiguate(names);
   const title = `[칫] ${tripName.trim() || '여행'} 정산 안내`;
   const participants = [...labels.entries()].flatMap(([participantId, label]): PersonalSettlementCopy[] => {
@@ -75,6 +99,7 @@ export function buildPersonalSettlementCopyViewModel(
     }
     lines.push(sending.length > 0 ? '확인 후 송금 부탁드려요.' : '송금을 받으면 확인해 주세요.');
     const basis = personalBasis(settlement, participantId);
+    if (basis.length) basis.push(...(nightsByPerson.get(participantId) ?? []));
     return [
       {
         participantId,
