@@ -3,6 +3,7 @@
 /* tslint:disable */
 /* eslint-disable */
 import type { ExpenseAnchorType } from './ExpenseAnchorType';
+import type { ExpenseCalculation } from './ExpenseCalculation';
 import type { ExpenseCategory } from './ExpenseCategory';
 import type { ExpenseKind } from './ExpenseKind';
 import type { ExpenseParticipantDisplay } from './ExpenseParticipantDisplay';
@@ -52,4 +53,9 @@ export type Expense = {
     includeInSettlement: boolean;
     receipt: ExpenseReceiptSummary;
     createdAt: string;
+    /**
+     * On detail reads, true only for the original expense author.
+     */
+    canEditCalculation?: boolean;
+    calculation?: ExpenseCalculation;
 };

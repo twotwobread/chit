@@ -105,6 +105,14 @@ type Expense struct {
 	WalletSource            pgtype.Text
 }
 
+type ExpenseCalculation struct {
+	ExpenseID   pgtype.UUID
+	OwnerUserID pgtype.UUID
+	Calculation string
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
 type ExpenseReceipt struct {
 	ExpenseID        pgtype.UUID
 	TripID           pgtype.UUID

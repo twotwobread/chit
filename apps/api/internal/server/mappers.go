@@ -554,6 +554,7 @@ func dayExpenseListItemToOpenAPI(expense trip.DayExpenseListItem) openapi.DayExp
 		IncludeInSettlement: expense.IncludeInSettlement,
 		Receipt:             expenseReceiptSummaryToOpenAPI(expense.Receipt),
 		CreatedAt:           expense.CreatedAt.UTC(),
+		Calculation:         expense.Calculation,
 	}
 }
 
@@ -574,6 +575,7 @@ func expenseToOpenAPI(expense trip.Expense) openapi.Expense {
 		})
 	}
 	return openapi.Expense{
+		CanEditCalculation:  expense.CanEditCalculation,
 		Id:                  expense.ID,
 		TripId:              expense.TripID,
 		AnchorType:          openapi.ExpenseAnchorType(expense.AnchorType),
@@ -597,6 +599,7 @@ func expenseToOpenAPI(expense trip.Expense) openapi.Expense {
 		IncludeInSettlement: expense.IncludeInSettlement,
 		Receipt:             expenseReceiptSummaryToOpenAPI(expense.Receipt),
 		CreatedAt:           expense.CreatedAt.UTC(),
+		Calculation:         expense.Calculation,
 	}
 }
 

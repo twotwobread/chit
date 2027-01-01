@@ -519,6 +519,7 @@ func (s apiServer) CreateTripExpense(w http.ResponseWriter, r *http.Request, tri
 		Memo:                body.Memo,
 		IncludeInSettlement: body.IncludeInSettlement,
 		ReceiptDraftID:      body.ReceiptDraftId,
+		Calculation:         body.Calculation,
 	})
 	if err != nil {
 		writeQuickExpenseError(w, err)
@@ -682,6 +683,7 @@ func (s apiServer) UpdateTripExpense(w http.ResponseWriter, r *http.Request, tri
 		ScheduleItemID:      body.ScheduleItemId,
 		TripPlaceID:         body.TripPlaceId,
 		IncludeInSettlement: body.IncludeInSettlement,
+		Calculation:         body.Calculation,
 	})
 	if err != nil {
 		writeDayExpenseMutationError(w, err)
@@ -751,6 +753,7 @@ func (s apiServer) UpdateExpense(w http.ResponseWriter, r *http.Request, tripId 
 		ScheduleItemID:      body.ScheduleItemId,
 		TripPlaceID:         body.TripPlaceId,
 		IncludeInSettlement: body.IncludeInSettlement,
+		Calculation:         body.Calculation,
 	})
 	if err != nil {
 		writeDayExpenseMutationError(w, err)
@@ -809,6 +812,7 @@ func (s apiServer) CreateQuickExpense(w http.ResponseWriter, r *http.Request, tr
 		ClientMutationID:    body.ClientMutationId,
 		Memo:                body.Memo,
 		ReceiptDraftID:      body.ReceiptDraftId,
+		Calculation:         body.Calculation,
 	})
 	if err != nil {
 		writeQuickExpenseError(w, err)

@@ -66,10 +66,21 @@ func TestWalletLedgerIntegration(t *testing.T) {
 	}
 	key, title, source := "offline-1", "lunch", "personal"
 	in := trip.CreateTripExpenseInput{RequestID: &key, Title: &title, ExpenseDate: "2026-06-12", AmountMinor: 15, PayerParticipantID: mp, SplitPolicy: "equal", ParticipantIDs: []string{mp}}
+	private := "calculation-private-input"
+	in.Calculation = &private
 	normal, err := api.CreateTripExpense(ctx, member, id, in)
 	check(err)
 	retry, err := api.CreateTripExpense(ctx, member, id, in)
 	check(err)
+	if retry.Expense.Calculation == nil || *retry.Expense.Calculation != private {
+		t.Fatal("missing calculation on replay")
+	}
+	var cached bool
+	check(s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM wallet_expense_requests WHERE trip_id=$1 AND (payload::text LIKE '%calculation-private-input%' OR response::text LIKE '%calculation-private-input%'))`, id).Scan(&cached))
+	if cached {
+		t.Fatal("private calculation leaked into replay cache")
+	}
+	in.Calculation = nil
 	if retry.Expense.ID != normal.Expense.ID || normal.Expense.PaymentMethod != nil {
 		t.Fatal("ordinary expense replay or method")
 	}

@@ -121,6 +121,7 @@ type CreateQuickExpenseInput struct {
 	ClientMutationID    *string
 	Memo                *string
 	ReceiptDraftID      *string
+	Calculation         *string
 }
 
 type CreateTripExpenseInput struct {
@@ -143,6 +144,7 @@ type CreateTripExpenseInput struct {
 	Memo                *string
 	IncludeInSettlement *bool
 	ReceiptDraftID      *string
+	Calculation         *string
 }
 
 type CreateEventExpenseInput struct {
@@ -177,6 +179,7 @@ type UpdateExpenseInput struct {
 	ScheduleItemID      *string
 	TripPlaceID         *string
 	IncludeInSettlement *bool
+	Calculation         *string
 }
 
 type ManualExpenseSplitInput struct {
@@ -363,6 +366,7 @@ type CreateQuickExpenseRecord struct {
 	Memo                *string
 	ReceiptDraftID      *string
 	CreatedBy           string
+	Calculation         *string `json:"-"` // Private input must not enter the wallet replay payload.
 }
 
 type CreateTripExpenseRecord struct {
@@ -387,6 +391,7 @@ type CreateTripExpenseRecord struct {
 	IncludeInSettlement bool
 	ReceiptDraftID      *string
 	CreatedBy           string
+	Calculation         *string `json:"-"` // Private input must not enter the wallet replay payload.
 }
 
 type EventExpenseRecord struct {
@@ -425,6 +430,9 @@ type UpdateExpenseRecord struct {
 	ScheduleItemID      *string
 	TripPlaceID         *string
 	IncludeInSettlement *bool
+	// Calculation: nil keeps the stored value unless amount, currency, or splits
+	// change; "" clears it; any other value replaces it (original author only).
+	Calculation *string
 }
 
 type ExpenseSplitParticipant struct {
@@ -915,6 +923,7 @@ type ExpenseSplit struct {
 }
 
 type Expense struct {
+	CanEditCalculation  *bool
 	PaymentMethod       *string
 	WalletSource        *string
 	ID                  string
@@ -939,6 +948,8 @@ type Expense struct {
 	IncludeInSettlement bool
 	Receipt             ExpenseReceiptSummary
 	CreatedAt           time.Time
+	// Calculation is private to the submitting user; it is never set for other viewers.
+	Calculation *string
 }
 
 type GetExpenseResult struct {
@@ -998,6 +1009,8 @@ type DayExpenseListItem struct {
 	IncludeInSettlement bool
 	Receipt             ExpenseReceiptSummary
 	CreatedAt           time.Time
+	// Calculation is private to the submitting user; it is never set for other viewers.
+	Calculation *string
 }
 
 type ListDayExpensesResult struct {

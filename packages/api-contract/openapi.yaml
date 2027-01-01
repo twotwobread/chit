@@ -7193,6 +7193,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        calculation:
+          $ref: '#/components/schemas/ExpenseCalculation'
     DayExpenseSplitListItem:
       type: object
       additionalProperties: false
@@ -7516,6 +7518,10 @@ components:
         includeInSettlement:
           type: boolean
           description: When provided, updates whether the expense is included in final settlement calculations. Omit to keep the existing value.
+        calculation:
+          type: string
+          maxLength: 24000
+          description: Optional private calculation input, stored as opaque text and never used for settlement arithmetic. Only the original author may send it; other users get 403. A non-blank value replaces the stored calculation and a blank string clears it. When omitted, the stored calculation is kept on edits that leave amountMinor, currency, and splits unchanged (for example title-only edits) and cleared when any of them change.
     UpdateExpenseResponse:
       type: object
       additionalProperties: false
@@ -7609,6 +7615,8 @@ components:
           type: string
           nullable: true
           description: Optional reviewed receipt draft to promote as the saved expense receipt. Must belong to the same trip and authenticated user.
+        calculation:
+          $ref: '#/components/schemas/ExpenseCalculationInput'
     CreateTripExpenseResponse:
       type: object
       additionalProperties: false
@@ -7692,6 +7700,8 @@ components:
           type: string
           nullable: true
           description: Optional reviewed receipt draft to promote as the saved expense receipt. Must belong to the same trip and authenticated user.
+        calculation:
+          $ref: '#/components/schemas/ExpenseCalculationInput'
     CreateQuickExpenseResponse:
       type: object
       additionalProperties: false
@@ -7794,6 +7804,19 @@ components:
         createdAt:
           type: string
           format: date-time
+        canEditCalculation:
+          type: boolean
+          description: On detail reads, true only for the original expense author.
+        calculation:
+          $ref: '#/components/schemas/ExpenseCalculation'
+    ExpenseCalculationInput:
+      type: string
+      maxLength: 24000
+      description: Optional private calculation input (for example client-side JSON text) stored as opaque text. The server never parses it or uses it for settlement arithmetic; amountMinor and splits remain authoritative. Blank values are treated as omitted. Visible only to the submitting user.
+    ExpenseCalculation:
+      type: string
+      maxLength: 24000
+      description: Private calculation input saved by the submitting user. Present only when the authenticated viewer is that user and a calculation is stored; omitted for every other viewer. Opaque to the server and not used for settlement arithmetic.
     ExpenseAnchorType:
       type: string
       enum:

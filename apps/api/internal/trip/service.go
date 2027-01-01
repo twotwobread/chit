@@ -825,6 +825,10 @@ func (s *Service) UpdateTripExpense(ctx context.Context, userID string, tripID s
 	if err != nil {
 		return UpdateExpenseResult{}, err
 	}
+	calculation, err := normalizeExpenseCalculationUpdate(input.Calculation)
+	if err != nil {
+		return UpdateExpenseResult{}, err
+	}
 	tripID, err = s.authorizedTrip(ctx, userID, tripID)
 	if err != nil {
 		return UpdateExpenseResult{}, err
@@ -847,6 +851,7 @@ func (s *Service) UpdateTripExpense(ctx context.Context, userID string, tripID s
 		ScheduleItemID:      nil,
 		TripPlaceID:         tripPlaceID,
 		IncludeInSettlement: input.IncludeInSettlement,
+		Calculation:         calculation,
 	})
 	if err != nil {
 		return UpdateExpenseResult{}, err
@@ -923,6 +928,10 @@ func (s *Service) UpdateExpense(ctx context.Context, userID string, tripID strin
 	if err != nil {
 		return UpdateExpenseResult{}, err
 	}
+	calculation, err := normalizeExpenseCalculationUpdate(input.Calculation)
+	if err != nil {
+		return UpdateExpenseResult{}, err
+	}
 	if _, err := s.activeTripDay(ctx, userID, tripID, tripDayID); err != nil {
 		return UpdateExpenseResult{}, err
 	}
@@ -945,6 +954,7 @@ func (s *Service) UpdateExpense(ctx context.Context, userID string, tripID strin
 		ScheduleItemID:      scheduleItemID,
 		TripPlaceID:         tripPlaceID,
 		IncludeInSettlement: input.IncludeInSettlement,
+		Calculation:         calculation,
 	})
 	if err != nil {
 		return UpdateExpenseResult{}, err
@@ -1013,6 +1023,10 @@ func (s *Service) CreateQuickExpense(ctx context.Context, userID string, tripID 
 	if err != nil {
 		return CreateQuickExpenseResult{}, err
 	}
+	calculation, err := normalizeExpenseCalculation(input.Calculation)
+	if err != nil {
+		return CreateQuickExpenseResult{}, err
+	}
 	if (scheduleItemID == nil && tripPlaceID == nil) || !isUUID(payerParticipantID) || input.AmountMinor < 1 {
 		return CreateQuickExpenseResult{}, ErrValidation
 	}
@@ -1041,6 +1055,7 @@ func (s *Service) CreateQuickExpense(ctx context.Context, userID string, tripID 
 		Memo:                memo,
 		ReceiptDraftID:      receiptDraftID,
 		CreatedBy:           userID,
+		Calculation:         calculation,
 	})
 }
 
@@ -1117,6 +1132,10 @@ func (s *Service) CreateTripExpense(ctx context.Context, userID string, tripID s
 	if err != nil {
 		return CreateTripExpenseResult{}, err
 	}
+	calculation, err := normalizeExpenseCalculation(input.Calculation)
+	if err != nil {
+		return CreateTripExpenseResult{}, err
+	}
 
 	_, ok, err := s.repo.GetTripByID(ctx, tripID)
 	if err != nil {
@@ -1162,6 +1181,7 @@ func (s *Service) CreateTripExpense(ctx context.Context, userID string, tripID s
 		IncludeInSettlement: includeInSettlementDefaultForKind(input.IncludeInSettlement, expenseKind),
 		ReceiptDraftID:      receiptDraftID,
 		CreatedBy:           userID,
+		Calculation:         calculation,
 	})
 }
 

@@ -4,6 +4,7 @@
 /* eslint-disable */
 import type { DayExpenseSplitListItem } from './DayExpenseSplitListItem';
 import type { ExpenseAnchorType } from './ExpenseAnchorType';
+import type { ExpenseCalculation } from './ExpenseCalculation';
 import type { ExpenseCategory } from './ExpenseCategory';
 import type { ExpenseKind } from './ExpenseKind';
 import type { ExpenseParticipantDisplay } from './ExpenseParticipantDisplay';
@@ -43,4 +44,5 @@ export type DayExpenseListItem = {
     includeInSettlement: boolean;
     receipt: ExpenseReceiptSummary;
     createdAt: string;
+    calculation?: ExpenseCalculation;
 };

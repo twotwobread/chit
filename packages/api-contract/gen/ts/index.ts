@@ -66,6 +66,8 @@ export type { EventStatus } from './models/EventStatus';
 export type { EventType } from './models/EventType';
 export type { Expense } from './models/Expense';
 export type { ExpenseAnchorType } from './models/ExpenseAnchorType';
+export type { ExpenseCalculation } from './models/ExpenseCalculation';
+export type { ExpenseCalculationInput } from './models/ExpenseCalculationInput';
 export type { ExpenseCategory } from './models/ExpenseCategory';
 export type { ExpenseDisplaySource } from './models/ExpenseDisplaySource';
 export type { ExpenseKind } from './models/ExpenseKind';

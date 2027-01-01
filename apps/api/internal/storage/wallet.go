@@ -125,6 +125,8 @@ func reserveExpense(ctx context.Context, tx pgx.Tx, id, user, key string, record
 }
 
 func finishExpense(ctx context.Context, tx pgx.Tx, id, user, key string, expense trip.Expense) error {
+	// The private calculation lives only in expense_calculations; replays re-read it.
+	expense.Calculation = nil
 	_, err := tx.Exec(ctx, `UPDATE wallet_expense_requests SET response=$4 WHERE trip_id=$1 AND actor=$2 AND request_id=$3`, id, user, key, expense)
 	return err
 }

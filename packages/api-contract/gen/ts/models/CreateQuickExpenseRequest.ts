@@ -2,6 +2,7 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { ExpenseCalculationInput } from './ExpenseCalculationInput';
 import type { ExpenseCategory } from './ExpenseCategory';
 import type { ExpenseKind } from './ExpenseKind';
 import type { ExpenseSplitPolicy } from './ExpenseSplitPolicy';
@@ -69,4 +70,5 @@ export type CreateQuickExpenseRequest = {
      * Optional reviewed receipt draft to promote as the saved expense receipt. Must belong to the same trip and authenticated user.
      */
     receiptDraftId?: string | null;
+    calculation?: ExpenseCalculationInput;
 };
