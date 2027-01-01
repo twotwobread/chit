@@ -109,7 +109,15 @@ export function settlementBook(
     for (const e of included.filter((row) => row.currency === currency)) {
       requireMatch(!seen.has(e.id));
       seen.add(e.id);
-      const payer = person(e.payer.participantId);
+      const contributions = e.payments ?? [{ participantId: e.payer.participantId, amountMinor: e.amountMinor }];
+      requireMatch(contributions.reduce((sum, p) => sum + p.amountMinor, 0) === e.amountMinor);
+      const payer = contributions
+        .map((p) => {
+          const name = person(p.participantId);
+          paid.set(p.participantId!, (paid.get(p.participantId!) ?? 0) + p.amountMinor);
+          return e.payments ? name + ' ' + formatAmountInput(p.amountMinor, currency) : name;
+        })
+        .join(', ');
       const amounts = new Map<string, number>();
       for (const split of e.splits) {
         const id = split.participant.participantId;
@@ -118,8 +126,6 @@ export function settlementBook(
         share.set(id, (share.get(id) ?? 0) + split.amountMinor);
       }
       requireMatch([...amounts.values()].reduce((a, b) => a + b, 0) === e.amountMinor);
-      const id = e.payer.participantId!;
-      paid.set(id, (paid.get(id) ?? 0) + e.amountMinor);
       if (selected.includes(e.id)) {
         const calculation = unpackCalculation(e.calculation, e);
         const prefix = [e.expenseDate, e.displayTitle];

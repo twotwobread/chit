@@ -1,3 +1,4 @@
+import { expensePayerName } from './expense-payments';
 import type { Href } from 'expo-router';
 
 import type { DayExpenseListItem, DayExpenseSplitListItem } from '@i-um/api-contract';
@@ -78,7 +79,7 @@ export function buildDayExpensesViewModel({
     rows: expenses.map((expense) => {
       const placeName = displayTitle(expense);
       const amountLabel = formatMoney(expense.amountMinor, expense.currency);
-      const payerLabel = `결제 ${normalizeDisplayName(expense.payer.displayName)}`;
+      const payerLabel = `결제 ${expensePayerName(expense)}`;
       const splitLabel = buildSplitSummary(expense.splits, expense.currency);
       const settlementLabel = expense.includeInSettlement ? null : '현장 정산 완료';
       const detailLine = [payerLabel, splitLabel, settlementLabel]

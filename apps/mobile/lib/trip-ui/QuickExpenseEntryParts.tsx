@@ -137,6 +137,8 @@ export function QuickExpenseForm({
   onClearTripDay,
   onCreateReceiptPlaceCandidate,
   onSelectCurrency,
+  paymentParts,
+  mixedPayments,
   paymentMethod,
   onPaymentMethodChange,
   onSelectExpenseCategory,
@@ -186,6 +188,8 @@ export function QuickExpenseForm({
   onClearTripDay: () => void;
   onCreateReceiptPlaceCandidate: () => void;
   onSelectCurrency: (currency: SupportedCurrency) => void;
+  paymentParts?: React.ReactNode;
+  mixedPayments?: boolean;
   paymentMethod?: PaymentMethod;
   onPaymentMethodChange: (value: PaymentMethod | undefined) => void;
   onSelectExpenseCategory: (expenseCategory: ExpenseCategory) => void;
@@ -427,7 +431,10 @@ export function QuickExpenseForm({
         onSelectCurrency={onSelectCurrency}
       />
 
-      <PaymentMethodPicker value={paymentMethod} onChange={onPaymentMethodChange} disabled={formDisabled} />
+      {!mixedPayments && (
+        <PaymentMethodPicker value={paymentMethod} onChange={onPaymentMethodChange} disabled={formDisabled} />
+      )}
+      {paymentParts}
       <ExpenseCategorySelector
         disabled={formDisabled}
         expenseCategory={expenseCategory}
@@ -562,7 +569,10 @@ export function QuickExpenseForm({
           onPress={() => setActiveSheet('schedule')}
           value={detailedSchedule.value}
         />
-        <PaymentMethodPicker value={paymentMethod} onChange={onPaymentMethodChange} disabled={formDisabled} />
+        {!mixedPayments && (
+          <PaymentMethodPicker value={paymentMethod} onChange={onPaymentMethodChange} disabled={formDisabled} />
+        )}
+        {paymentParts}
         <DetailedExpenseMetaPickerRow
           categoryLabel={detailedCategoryLabel}
           currencyLabel={detailedCurrencyLabel}

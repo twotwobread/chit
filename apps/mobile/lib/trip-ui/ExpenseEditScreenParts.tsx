@@ -95,6 +95,8 @@ export function ExpenseEditForm({
   onMemoLayout,
   onPayerChange,
   onCurrencyChange,
+  paymentParts,
+  mixedPayments,
   paymentMethod,
   onPaymentMethodChange,
   personalWallet,
@@ -132,6 +134,8 @@ export function ExpenseEditForm({
   onMemoLayout?: (layout: { height: number; y: number }) => void;
   onPayerChange: (value: string) => void;
   onCurrencyChange: (value: SupportedCurrency) => void;
+  paymentParts?: React.ReactNode;
+  mixedPayments?: boolean;
   paymentMethod?: PaymentMethod;
   onPaymentMethodChange: (value: PaymentMethod | undefined) => void;
   personalWallet: boolean;
@@ -228,7 +232,7 @@ export function ExpenseEditForm({
 
         {walletLinked ? (
           <Text style={styles.message}>지갑에 연결된 현금 지출이에요. 금액을 바꾸면 잔액도 바뀌어요.</Text>
-        ) : (
+        ) : mixedPayments ? null : (
           <PaymentMethodPicker
             value={paymentMethod}
             onChange={onPaymentMethodChange}
@@ -236,6 +240,7 @@ export function ExpenseEditForm({
             allowUnspecified={allowUnspecified}
           />
         )}
+        {paymentParts}
         <ExpenseCategorySelector
           disabled={saving || deleting}
           expenseCategory={expenseCategory}

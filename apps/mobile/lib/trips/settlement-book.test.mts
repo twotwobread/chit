@@ -94,3 +94,24 @@ test('공금 입금과 이체를 지출과 구별하고 시점이 다른 지출�
   assert.throws(() => settlementBook(settlement, list, [], [{ ...fund, fundMinor: 0 }]));
   assert.throws(() => settlementBook(settlement, list, [], []));
 });
+
+test('검산 시 한 영수증의 각 결제분을 실제 지급인에게 반영한다', () => {
+  const mixed = {
+    ...expense,
+    payments: [
+      { participantId: a.participantId, amountMinor: 61, paymentMethod: 'cash' },
+      { participantId: b.participantId, amountMinor: 40, paymentMethod: 'card' },
+    ],
+  };
+  const totals = {
+    ...balance,
+    balances: [
+      { participant: a, paidMinor: 61, shareMinor: 51, netMinor: 10 },
+      { participant: b, paidMinor: 40, shareMinor: 50, netMinor: -10 },
+    ],
+    suggestedTransfers: [{ fromParticipant: b, toParticipant: a, amountMinor: 10 }],
+  };
+  const xml = settlementBook({ currencySummaries: [totals] }, [mixed]);
+  assert.match(xml, /친구 0\.61, 친구 \(2\) 0\.40/);
+  assert.throws(() => settlementBook(settlement, [mixed]));
+});

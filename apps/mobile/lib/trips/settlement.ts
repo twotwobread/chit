@@ -1,3 +1,4 @@
+import { expensePayerName } from './expense-payments';
 import type { Href } from 'expo-router';
 import type { TextTemplateType } from 'react-native-kakao-share-link';
 
@@ -221,7 +222,7 @@ function compactSettlementExpenseRow({
     return row;
   }
 
-  const payerLabel = `${normalizeDisplayName(expense.payer.displayName)} 결제`;
+  const payerLabel = `${expensePayerName(expense)} 결제`;
   const splitLabel = compactSplitLabel(expense.splits.length);
   const settlementLabel = expense.includeInSettlement ? null : '현장 정산 완료';
   const dateLabel =

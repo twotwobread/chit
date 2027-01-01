@@ -1,3 +1,5 @@
+import { getStoredAuthUser } from '../auth/client';
+import { type PaymentDraft, parsePayments, restorePayments } from '../trips/expense-payments';
 import { packCalculation, unpackCalculation, type Calculation } from '../trips/calculation';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
@@ -88,6 +90,8 @@ export function useExpenseEditController() {
   const [manualSplitInputs, setManualSplitInputs] = useState<QuickExpenseManualSplitInput[]>([]);
   const [includeInSettlement, setIncludeInSettlement] = useState(true);
   const [currency, setCurrency] = useState<SupportedCurrency>('KRW');
+  const [paymentRows, setPaymentRows] = useState<PaymentDraft[]>([]);
+  const [ownerUserId, setOwnerUserId] = useState<string>();
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>();
   const [expenseCategory, setExpenseCategory] = useState<ExpenseCategory>('etc');
   const [errors, setErrors] = useState<ExpenseEditFormErrors>({});
@@ -132,6 +136,8 @@ export function useExpenseEditController() {
         listTripParticipants(tripId),
       ]);
       const expense = expenseResponse.expense;
+      setOwnerUserId((await getStoredAuthUser())?.id);
+      setPaymentRows(restorePayments(expense.payments, expense.currency));
       const itineraries = buildTripItinerariesFromTripScheduleItems(shellDetail.detail.days, scheduleResponse);
       const itinerary = date ? (itineraries.find((candidate) => candidate.day.id === date) ?? null) : null;
       const participantIDs = new Set(participantsResponse.participants.map((participant) => participant.participantId));
@@ -198,7 +204,7 @@ export function useExpenseEditController() {
       amountInput,
       currency,
       expenseCategory,
-      paymentMethod,
+      paymentMethod: paymentRows.length ? undefined : paymentMethod,
       splitPolicy,
       payerParticipantId,
       memoInput,
@@ -215,6 +221,15 @@ export function useExpenseEditController() {
       return;
     }
 
+    let payments;
+    try {
+      payments =
+        parsePayments(paymentRows, currency, validation.request.amountMinor) ??
+        (state.expense.payments?.length ? [] : undefined);
+    } catch {
+      setFormMessage('개인 결제분의 합계가 지출 금액과 일치하는지 확인해 주세요.');
+      return;
+    }
     let savedCalculation;
     try {
       savedCalculation = packCalculation(calculation, validation.request);
@@ -222,7 +237,11 @@ export function useExpenseEditController() {
       setFormMessage('품목이 너무 많아요. 지출을 나눠서 등록해 주세요.');
       return;
     }
-    const request = { ...validation.request, ...(savedCalculation && { calculation: savedCalculation }) };
+    const request = {
+      ...validation.request,
+      ...(payments && { payments }),
+      ...(savedCalculation && { calculation: savedCalculation }),
+    };
     setSaving(true);
     setErrors({});
     setFormMessage(null);
@@ -250,6 +269,7 @@ export function useExpenseEditController() {
     currency,
     date,
     deleting,
+    paymentRows,
     paymentMethod,
     expenseCategory,
     expenseId,
@@ -392,6 +412,13 @@ export function useExpenseEditController() {
   return {
     amountInput,
     paymentMethod,
+    paymentRows,
+    payerParticipantId,
+    ownerUserId,
+    changePaymentRows: (rows: PaymentDraft[]) => {
+      setPaymentRows(rows);
+      if (rows.length) setPayerParticipantId(rows[0].participantId);
+    },
     setPaymentMethod,
     tripId,
     selectedTripPlaceId,
@@ -427,7 +454,12 @@ export function useExpenseEditController() {
     },
     setIncludeInSettlement,
     setMemoInput,
-    setPayerParticipantId,
+    setPayerParticipantId: (id: string) => {
+      setPayerParticipantId(id);
+      setPaymentRows((rows) =>
+        rows.map((r, i) => (i === 0 ? { ...r, participantId: id, walletSource: undefined } : r)),
+      );
+    },
     setSplitPolicy,
     setTitleInput,
     splitPolicy,
