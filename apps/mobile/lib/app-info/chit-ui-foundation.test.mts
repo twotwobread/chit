@@ -117,8 +117,8 @@ test('Issue 385 shared components provide clean BrandStamp, ScreenBackground, an
   assert.match(cardSource, /export type CardVariant = Extract<[\s\S]*'memory' \| 'ledger' \| 'receipt'[\s\S]*>/);
   assert.match(cardSource, /variant = 'content'/);
   assert.match(cardSource, /export function BrandStamp/);
-  assert.match(cardSource, /styles\.brandStampText/);
-  assert.match(cardSource, /styles\.brandStampDot/);
+  assert.match(cardSource, /<Wordmark width=\{width\}/);
+  assert.match(cardSource, /accessible=\{!decorative\}/);
   assert.doesNotMatch(cardSource, /rotate\(|stroke-dasharray/);
   assert.match(cardSource, /export function ScreenBackground/);
   assert.match(cardSource, /screenBackground:[\s\S]*backgroundColor: theme\.color\.bg/);

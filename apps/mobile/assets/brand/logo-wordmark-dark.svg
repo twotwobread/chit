@@ -1,7 +1,1 @@
-<svg width="220" height="72" viewBox="0 0 220 72" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="chit wordmark for dark ledger surfaces">
-  <rect width="220" height="72" rx="24" fill="#22242A"/>
-  <text x="22" y="46" font-family="Pretendard, -apple-system, BlinkMacSystemFont, Apple SD Gothic Neo, sans-serif" font-size="38" font-weight="800" letter-spacing="-0.07em" fill="#FFFFFF">chit</text>
-  <circle cx="111" cy="43" r="5" fill="#FF6258"/>
-  <text x="135" y="45" font-family="Pretendard, -apple-system, BlinkMacSystemFont, Apple SD Gothic Neo, sans-serif" font-size="18" font-weight="700" letter-spacing="-0.08em" fill="#FFF8ED">칫</text>
-  <path d="M22 56H198" stroke="#FF6258" stroke-width="2" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 100" width="260" height="100"><title>chit.</title><path fill="#FFF8EE" d="M58 29H33C-11 29 -11 95 33 95H58V72H34C20 72 20 52 34 52H58Z M67 5H92V34C112 20 135 31 135 56V95H110V61C110 48 92 48 92 61V95H67Z M149 62H173V95H149Z M161 26Q178 29 193 26V5H218V21L248 12V35Q236 41 218 44V60Q218 72 231 72H245V95H228Q193 95 193 63V48Q176 50 161 48Z"/><circle cx="161" cy="37" r="15" fill="#FF6258"/><circle cx="245" cy="83" r="15" fill="#FF6258"/></svg>

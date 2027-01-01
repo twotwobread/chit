@@ -353,8 +353,9 @@ test('Issue 389 primitives keep Coral as brand/action while semantic state color
   assert.notEqual(theme.color.brandAccent, theme.color.success);
   assert.notEqual(theme.color.brandAccent, theme.color.danger);
 
-  assert.match(cardSource, /brandStampDot:[\s\S]*backgroundColor: theme\.color\.brandAccent/);
-  assert.match(cardSource, /brandStampText:[\s\S]*color: theme\.color\.textStrong/);
+  const wordmark = readFileSync(new URL('../design/components/brand.tsx', import.meta.url), 'utf8');
+  assert.match(wordmark, /Circle .*fill=\{theme\.color\.brandAccent/);
+  assert.match(wordmark, /Path[\s\S]*fill=\{theme\.color\.textStrong/);
   assert.match(buttonSource, /ActivityIndicator color=\{theme\.color\.onActionPrimary\}/);
   assert.match(buttonSource, /primaryButtonCoral:[\s\S]*backgroundColor: theme\.color\.actionPrimary/);
   assert.match(buttonSource, /primaryButtonPressed:[\s\S]*backgroundColor: theme\.color\.actionPrimaryPressed/);

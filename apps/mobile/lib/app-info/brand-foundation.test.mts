@@ -75,7 +75,7 @@ test('brand SVG sources use the clean Ledger Memory wordmark direction', () => {
     assert.match(source, /#FF6258/i, `${assetName} should use Chit Coral`);
     assert.match(
       source,
-      /#22242A|#FFFFFF|#FFF8ED/i,
+      /#22242A|#FFFFFF|#FFF8EE/i,
       `${assetName} should use Ledger Ink, Paper White, or Receipt Cream`,
     );
     assert.doesNotMatch(
@@ -86,7 +86,7 @@ test('brand SVG sources use the clean Ledger Memory wordmark direction', () => {
   }
 });
 
-test('keeps the existing generated app icon PNG dimensions until production asset replacement', () => {
+test('exports square production launcher assets and preserves the archived concept', () => {
   assert.deepEqual(readPngDimensions('assets/brand/chit-app-icon-imagegen-soft-3d.png'), {
     width: 1254,
     height: 1254,
@@ -108,3 +108,36 @@ function readPngDimensions(relativePath: string): { width: number; height: numbe
   assert.equal(bytes.toString('ascii', 1, 4), 'PNG', `${relativePath} should be a PNG file`);
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
+
+test('launcher and splash share the stacked route with two coral stops', () => {
+  const ink = theme.color.chit.ledgerInk;
+  const cream = theme.color.chit.receiptCream;
+  assert.equal(appConfig.expo.android.adaptiveIcon.backgroundColor, ink);
+  const launcher = readMobileAssetText('assets/brand/chit-app-icon.svg');
+  const splash = readMobileAssetText('assets/brand/logo-mark.svg');
+  assert.ok(launcher.includes(ink) && launcher.includes(cream));
+  assert.ok(splash.includes(ink) && !splash.includes('<rect'));
+  for (const svg of [
+    launcher,
+    splash,
+    readMobileAssetText('assets/brand/logo-wordmark.svg'),
+    readMobileAssetText('assets/brand/logo-wordmark-dark.svg'),
+  ]) {
+    assert.equal(svg.match(/<circle /g)?.length, 2);
+    assert.equal(svg.split(theme.color.chit.coral).length, 3);
+  }
+  assert.equal(launcher.match(/<path [^>]*d="([^"]+)"/)?.[1], splash.match(/<path [^>]*d="([^"]+)"/)?.[1]);
+  assert.deepEqual(readPngDimensions('assets/brand/splash.png'), { width: 1024, height: 1024 });
+  assert.match(readMobileSourceText('app.config.ts'), /expo-splash-screen[\s\S]*splash.png[\s\S]*#FFF8EE/);
+});
+
+test('shared wordmark follows the brand artwork and decorative uses stay hidden', () => {
+  const component = readMobileSourceText('lib/design/components/brand.tsx');
+  const card = readMobileSourceText('lib/design/components/card.tsx');
+  for (const name of ['logo-wordmark.svg', 'logo-wordmark-dark.svg']) {
+    const path = readMobileAssetText('assets/brand/' + name).match(/<path [^>]*d="([^"]+)"/)?.[1];
+    assert.ok(path && component.includes(path));
+  }
+  assert.match(card, /accessibilityLabel=\{decorative \? undefined : accessibilityLabel\}/);
+  assert.match(card, /importantForAccessibility=\{decorative \? 'no-hide-descendants' : 'auto'\}/);
+});
