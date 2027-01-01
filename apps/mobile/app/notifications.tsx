@@ -13,6 +13,7 @@ import { createNotificationController } from '../lib/notifications/notification-
 import {
   buildNotificationsViewModel,
   filterNotificationRows,
+  getNotificationReadLabel,
   type NotificationRowViewModel,
 } from '../lib/notifications/notifications-view-model';
 
@@ -190,7 +191,7 @@ function NotificationsContent({
             >
               <View style={styles.notificationBody}>
                 <View style={styles.notificationHeader}>
-                  <Text style={styles.notificationDate}>지출 · {row.read ? '읽음' : '안 읽음'}</Text>
+                  <Text style={styles.notificationDate}>지출 · {getNotificationReadLabel(row, busy)}</Text>
                   <Text style={styles.notificationDate}>{row.createdAtLabel}</Text>
                 </View>
                 <Text style={[styles.notificationTitle, row.read ? styles.notificationTitleRead : null]}>

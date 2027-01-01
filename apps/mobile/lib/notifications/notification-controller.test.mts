@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ListNotificationsResponse, UserNotificationListItem } from '@i-um/api-contract';
 import { createNotificationController } from './notification-controller';
+import { buildNotificationsViewModel, getNotificationReadLabel } from './notifications-view-model';
 
 const row: UserNotificationListItem = {
   id: 'a',
@@ -240,25 +241,36 @@ test('Given two destinationless rows, When B fails and retries, Then A stays bus
     assert.equal(state.status, 'ready');
     return state;
   };
+  const labels = () => {
+    const { notifications, pendingReadIds } = snapshot();
+    const model = buildNotificationsViewModel(notifications);
+    assert.equal(model.status, 'ready');
+    return model.rows.map((row) => getNotificationReadLabel(row, pendingReadIds.includes(row.id)));
+  };
   await controller.load();
   const readA = controller.open({ id: 'a', actionRoute: null });
   const openB = () => controller.open({ id: 'b', actionRoute: null });
   const readB = openB();
+  assert.deepEqual(labels(), ['읽음 처리 중', '읽음 처리 중']);
   assert.deepEqual(snapshot().pendingReadIds, ['a', 'b']);
   b.reject(Error('offline'));
   await readB;
+  assert.deepEqual(labels(), ['읽음 처리 중', '안 읽음']);
   await controller.load(true);
   assert.deepEqual(snapshot().pendingReadIds, ['a']);
   assert.deepEqual(snapshot().failedReadIds, ['b']);
   assert.equal(snapshot().notifications[1].readAt, null);
   const retryB = openB();
+  assert.deepEqual(labels(), ['읽음 처리 중', '읽음 처리 중']);
   assert.deepEqual(snapshot().failedReadIds, []);
   retry.resolve();
   await retryB;
+  assert.deepEqual(labels(), ['읽음 처리 중', '읽음']);
   assert.ok(snapshot().notifications[1].readAt);
   assert.deepEqual(snapshot().pendingReadIds, ['a']);
   a.resolve();
   await readA;
+  assert.deepEqual(labels(), ['읽음', '읽음']);
   assert.deepEqual(snapshot().pendingReadIds, []);
   assert.deepEqual(navigated, []);
 });
