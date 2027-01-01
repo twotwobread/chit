@@ -1365,6 +1365,12 @@ type ListTripsResponse struct {
 	Trips []TripListItem `json:"trips"`
 }
 
+// ManualBookmarkRequest defines model for ManualBookmarkRequest.
+type ManualBookmarkRequest struct {
+	Address string `json:"address"`
+	Name    string `json:"name"`
+}
+
 // ManualExpenseSplitInput defines model for ManualExpenseSplitInput.
 type ManualExpenseSplitInput struct {
 	// AmountMinor Positive burden amount in currency minor units.
@@ -2128,6 +2134,12 @@ type UpdateScheduleItemRequest struct {
 	Name      *string        `json:"name,omitempty"`
 	PlaceType *TripPlaceType `json:"placeType,omitempty"`
 
+	// ReplaceDestinationVersion Replace only this pending schedule item's destination at the confirmed version. Requires name and address.
+	ReplaceDestinationVersion *int `json:"replaceDestinationVersion,omitempty"`
+
+	// SharedLink Optional original link for same-day replacement deduplication. Never fetched.
+	SharedLink *string `json:"sharedLink,omitempty"`
+
 	// StartTime Optional local start time in HH:mm. Empty string clears start and end time; absent leaves unchanged.
 	StartTime *string `json:"startTime,omitempty"`
 }
@@ -2417,6 +2429,9 @@ type ReplaceTripParticipantsJSONRequestBody = ReplaceTripParticipantsRequest
 // CreateGoogleTripPlaceBookmarkJSONRequestBody defines body for CreateGoogleTripPlaceBookmark for application/json ContentType.
 type CreateGoogleTripPlaceBookmarkJSONRequestBody = CreateGoogleTripPlaceBookmarkRequest
 
+// CreateManualTripPlaceBookmarkJSONRequestBody defines body for CreateManualTripPlaceBookmark for application/json ContentType.
+type CreateManualTripPlaceBookmarkJSONRequestBody = ManualBookmarkRequest
+
 // CreateManualTripPlaceJSONRequestBody defines body for CreateManualTripPlace for application/json ContentType.
 type CreateManualTripPlaceJSONRequestBody = CreateManualTripPlaceRequest
 
@@ -2701,6 +2716,9 @@ type ServerInterface interface {
 	// Bookmark a Google Place as a trip candidate place
 	// (POST /trips/{tripId}/place-bookmarks/google)
 	CreateGoogleTripPlaceBookmark(w http.ResponseWriter, r *http.Request, tripId string)
+	// Bookmark a manually confirmed place as a trip candidate place
+	// (POST /trips/{tripId}/place-bookmarks/manual)
+	CreateManualTripPlaceBookmark(w http.ResponseWriter, r *http.Request, tripId string)
 	// Remove a bookmarked candidate place from a trip
 	// (DELETE /trips/{tripId}/place-bookmarks/{bookmarkId})
 	DeleteTripPlaceBookmark(w http.ResponseWriter, r *http.Request, tripId string, bookmarkId string)
@@ -3271,6 +3289,12 @@ func (_ Unimplemented) ListTripPlaceBookmarks(w http.ResponseWriter, r *http.Req
 // Bookmark a Google Place as a trip candidate place
 // (POST /trips/{tripId}/place-bookmarks/google)
 func (_ Unimplemented) CreateGoogleTripPlaceBookmark(w http.ResponseWriter, r *http.Request, tripId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Bookmark a manually confirmed place as a trip candidate place
+// (POST /trips/{tripId}/place-bookmarks/manual)
+func (_ Unimplemented) CreateManualTripPlaceBookmark(w http.ResponseWriter, r *http.Request, tripId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -6569,6 +6593,37 @@ func (siw *ServerInterfaceWrapper) CreateGoogleTripPlaceBookmark(w http.Response
 	handler.ServeHTTP(w, r)
 }
 
+// CreateManualTripPlaceBookmark operation middleware
+func (siw *ServerInterfaceWrapper) CreateManualTripPlaceBookmark(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateManualTripPlaceBookmark(w, r, tripId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteTripPlaceBookmark operation middleware
 func (siw *ServerInterfaceWrapper) DeleteTripPlaceBookmark(w http.ResponseWriter, r *http.Request) {
 
@@ -7183,6 +7238,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/trips/{tripId}/place-bookmarks/google", wrapper.CreateGoogleTripPlaceBookmark)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/trips/{tripId}/place-bookmarks/manual", wrapper.CreateManualTripPlaceBookmark)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/trips/{tripId}/place-bookmarks/{bookmarkId}", wrapper.DeleteTripPlaceBookmark)

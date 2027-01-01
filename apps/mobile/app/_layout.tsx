@@ -1,3 +1,4 @@
+import { SharedDestinationReceiver } from '../lib/trip-ui/SharedDestinationReceiver';
 import type { ComponentType } from 'react';
 import { BottomMenu } from '../lib/navigation/BottomMenu';
 import { Stack, usePathname } from 'expo-router';
@@ -38,6 +39,7 @@ export default function RootLayout() {
       <KeyboardControllerProvider>
         <View style={{ flex: 1 }}>
           <Stack screenOptions={rootStackScreenOptions} />
+          <SharedDestinationReceiver />
         </View>
         {['/', '/settlement-requests', '/mypage'].includes(path) ? (
           <BottomMenu selected={path === '/' ? 'home' : path === '/mypage' ? 'my' : 'ledger'} />

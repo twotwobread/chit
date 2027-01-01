@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Platform } from 'react-native';
+import { DeviceEventEmitter, Linking, Platform } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as Location from 'expo-location';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -285,7 +285,11 @@ export function useTripTodayController() {
         await syncPendingQuickExpenses({ reload: false, showMessage: false });
         await load();
       })();
-    }, [load, syncPendingQuickExpenses]),
+      const subscription = DeviceEventEmitter.addListener('chit.destinationReplaced', (changedTrip: string) => {
+        if (changedTrip === tripId) void load();
+      });
+      return () => subscription.remove();
+    }, [load, syncPendingQuickExpenses, tripId]),
   );
 
   useEffect(() => {

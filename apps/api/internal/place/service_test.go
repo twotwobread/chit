@@ -650,7 +650,7 @@ type fakeRepository struct {
 	createdGoogleRecord        CreateGooglePlaceScheduleItemRecord
 	createdBatchRecord         CreateGooglePlaceScheduleItemsBatchRecord
 	createdGoogleLodgingRecord CreateGoogleDayLodgingPlaceRecord
-	createdBookmarkRecord      CreateGoogleTripPlaceBookmarkRecord
+	createdBookmarkRecord      SaveTripPlaceBookmarkRecord
 	bookmarks                  []TripPlaceBookmark
 	deletedBookmarkID          string
 	setGoogleLodgingRecord     trip.SetDayLodgingPlaceRecord
@@ -782,7 +782,7 @@ func (r *fakeRepository) ListTripPlaceBookmarks(context.Context, string) ([]Trip
 	return r.bookmarks, nil
 }
 
-func (r *fakeRepository) UpsertGoogleTripPlaceBookmark(_ context.Context, record CreateGoogleTripPlaceBookmarkRecord) (TripPlaceBookmark, error) {
+func (r *fakeRepository) SaveTripPlaceBookmark(_ context.Context, record SaveTripPlaceBookmarkRecord) (TripPlaceBookmark, error) {
 	r.createdBookmarkRecord = record
 	if r.appendErr != nil {
 		return TripPlaceBookmark{}, r.appendErr

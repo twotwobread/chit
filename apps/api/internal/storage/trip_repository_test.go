@@ -2609,6 +2609,66 @@ func TestUpdateScheduleItemPlaceUpdatesSharedPlaceSnapshot(t *testing.T) {
 	if len(otherDayItems) != 1 || otherDayItems[0].Place.Name != "우메다 스카이빌딩" || otherDayItems[0].Place.PlaceType != "food" {
 		t.Fatalf("expected shared place snapshot to be updated, got %#v", otherDayItems)
 	}
+	t.Run("manual candidate retries preserve one bookmark and the schedule", func(t *testing.T) {
+		draft := place.SaveTripPlaceBookmarkRecord{Manual: true, TripID: tripID, Name: "가상 후보", Address: "합성 주소"}
+		first, err := store.SaveTripPlaceBookmark(ctx, draft)
+		if err != nil {
+			t.Fatal(err)
+		}
+		again, err := store.SaveTripPlaceBookmark(ctx, draft)
+		if err != nil || again.ID != first.ID {
+			t.Fatalf("retry: %#v, %v", again, err)
+		}
+		bookmarks, err := store.ListTripPlaceBookmarks(ctx, tripID)
+		if err != nil || len(bookmarks) != 1 || bookmarks[0].Place.Name != draft.Name {
+			t.Fatalf("bookmarks: %#v, %v", bookmarks, err)
+		}
+		items, err := store.ListScheduleItemsByTripDay(ctx, tripID, tripRepositoryTestDayID(t, ctx, store, tripID, "2026-07-11"))
+		if err != nil || len(items) != 1 || items[0].Place.ID != placeID {
+			t.Fatalf("schedule: %#v, %v", items, err)
+		}
+	})
+
+	t.Run("shared destination replaces only the confirmed pending instance", func(t *testing.T) {
+		version := updated.Version
+		record := trip.UpdateScheduleItemRecord{TripID: tripID, TripDayID: tripRepositoryTestDayID(t, ctx, store, tripID, "2026-07-11"), ItemID: firstItemID, Name: "가상 카페", Address: "합성 주소", PlaceType: "cafe", ReplaceDestinationVersion: &version, SharedLink: stringPtr("https://naver.me/synthetic")}
+		// The same place is also referenced by a visited stop and a later pending stop.
+		if _, err := store.pool.Exec(ctx, `INSERT INTO schedule_items(trip_id,trip_day_id,trip_place_id,place_title,item_order,rank,arrived_at)
+        VALUES ($1,$2,$3,'방문 이력',2,'0000000000000002048',now()),($1,$2,$3,'뒤 일정',3,'0000000000000003072',NULL)`, tripID, record.TripDayID, placeID); err != nil {
+			t.Fatal(err)
+		}
+		before, err := store.ListScheduleItemsByTripDay(ctx, tripID, record.TripDayID)
+		if err != nil || len(before) != 3 {
+			t.Fatalf("fixture: %#v %v", before, err)
+		}
+
+		next, err := store.UpdateScheduleItemPlace(ctx, record)
+		if err != nil || next.ID != firstItemID || next.Place.ID == placeID || next.ItemOrder != updated.ItemOrder || next.Version <= version {
+			t.Fatalf("replace: %#v, %v", next, err)
+		}
+		after, err := store.ListScheduleItemsByTripDay(ctx, tripID, record.TripDayID)
+		if err != nil || len(after) != 3 || !reflect.DeepEqual(before[1:], after[1:]) {
+			t.Fatalf("remaining order or visit history changed: %#v %v", after, err)
+		}
+
+		version = next.Version
+		record.Name = "같은 링크의 다른 이름"
+		if _, err = store.UpdateScheduleItemPlace(ctx, record); !errors.Is(err, trip.ErrConflict) {
+			t.Fatalf("duplicate: %v", err)
+		}
+		others, err := store.ListScheduleItemsByTripDay(ctx, tripID, tripRepositoryTestDayID(t, ctx, store, tripID, "2026-07-12"))
+		if err != nil || !reflect.DeepEqual(otherDayItems, others) {
+			t.Fatalf("other schedule changed: %#v %v", others, err)
+		}
+		if _, err = store.pool.Exec(ctx, `UPDATE schedule_items SET arrived_at=now() WHERE id=$1`, firstItemID); err != nil {
+			t.Fatal(err)
+		}
+		record.SharedLink = nil
+		if _, err = store.UpdateScheduleItemPlace(ctx, record); !errors.Is(err, trip.ErrConflict) {
+			t.Fatalf("arrived: %v", err)
+		}
+	})
+
 }
 
 func TestDeleteScheduleItemRemovesSelectedItemAndCleansOrphanPlace(t *testing.T) {

@@ -527,6 +527,24 @@ func (s *Service) ListTripPlaceBookmarks(ctx context.Context, userID string, tri
 	return s.repo.ListTripPlaceBookmarks(ctx, tripID)
 }
 
+func (s *Service) CreateManualTripPlaceBookmark(ctx context.Context, userID, tripID, name, address string) (CreateGoogleTripPlaceBookmarkResult, error) {
+	if strings.TrimSpace(userID) == "" {
+		return CreateGoogleTripPlaceBookmarkResult{}, ErrUnauthorized
+	}
+	if s == nil || s.repo == nil {
+		return CreateGoogleTripPlaceBookmarkResult{}, ErrProviderUnavailable
+	}
+	name, address = strings.TrimSpace(name), strings.TrimSpace(address)
+	if _, err := uuid.Parse(tripID); err != nil || name == "" || address == "" || len([]rune(name)) > 120 || len([]rune(address)) > 300 {
+		return CreateGoogleTripPlaceBookmarkResult{}, ErrValidation
+	}
+	if err := s.validateTripParticipant(ctx, userID, tripID); err != nil {
+		return CreateGoogleTripPlaceBookmarkResult{}, err
+	}
+	bookmark, err := s.repo.SaveTripPlaceBookmark(ctx, SaveTripPlaceBookmarkRecord{Manual: true, TripID: tripID, Name: name, Address: address, Category: "etc", PlaceType: "etc"})
+	return CreateGoogleTripPlaceBookmarkResult{Bookmark: bookmark}, err
+}
+
 func (s *Service) CreateGoogleTripPlaceBookmark(ctx context.Context, userID string, tripID string, input CreateGoogleTripPlaceBookmarkInput) (CreateGoogleTripPlaceBookmarkResult, error) {
 	if strings.TrimSpace(userID) == "" {
 		return CreateGoogleTripPlaceBookmarkResult{}, ErrUnauthorized
@@ -557,7 +575,7 @@ func (s *Service) CreateGoogleTripPlaceBookmark(ctx context.Context, userID stri
 		return CreateGoogleTripPlaceBookmarkResult{}, err
 	}
 	category := MapProviderPlaceType(DestinationProviderGoogle, snapshot.PrimaryType, snapshot.Types)
-	bookmark, err := s.repo.UpsertGoogleTripPlaceBookmark(ctx, CreateGoogleTripPlaceBookmarkRecord{
+	bookmark, err := s.repo.SaveTripPlaceBookmark(ctx, SaveTripPlaceBookmarkRecord{
 		TripID:            tripID,
 		GooglePlaceID:     snapshot.GooglePlaceID,
 		Name:              snapshot.DisplayName,

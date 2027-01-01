@@ -11,6 +11,7 @@ import type { CreateGoogleTripPlaceBookmarkRequest } from '../models/CreateGoogl
 import type { CreateGoogleTripPlaceBookmarkResponse } from '../models/CreateGoogleTripPlaceBookmarkResponse';
 import type { GooglePlaceDetailsResponse } from '../models/GooglePlaceDetailsResponse';
 import type { ListTripPlaceBookmarksResponse } from '../models/ListTripPlaceBookmarksResponse';
+import type { ManualBookmarkRequest } from '../models/ManualBookmarkRequest';
 import type { SearchGooglePlacesResponse } from '../models/SearchGooglePlacesResponse';
 import type { SetDayLodgingPlaceResponse } from '../models/SetDayLodgingPlaceResponse';
 import type { CancelablePromise } from '../core/CancelablePromise';
@@ -172,7 +173,7 @@ export class PlacesService {
     }
     /**
      * List bookmarked candidate places for a trip
-     * Returns trip-level Google-backed candidate places saved before scheduling.
+     * Returns candidate places saved before scheduling.
      * @param tripId
      * @returns ListTripPlaceBookmarksResponse Bookmarked candidate places for the trip.
      * @throws ApiError
@@ -191,6 +192,36 @@ export class PlacesService {
                 401: `Unauthorized.`,
                 403: `Forbidden.`,
                 404: `Trip not found.`,
+                500: `Unexpected server error.`,
+            },
+        });
+    }
+    /**
+     * Bookmark a manually confirmed place as a trip candidate place
+     * Saves the confirmed name and address without provider lookup.
+     * @param tripId
+     * @param requestBody
+     * @returns CreateGoogleTripPlaceBookmarkResponse Candidate place bookmarked for the trip.
+     * @throws ApiError
+     */
+    public static createManualTripPlaceBookmark(
+        tripId: string,
+        requestBody: ManualBookmarkRequest,
+    ): CancelablePromise<CreateGoogleTripPlaceBookmarkResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/trips/{tripId}/place-bookmarks/manual',
+            path: {
+                'tripId': tripId,
+            },
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Validation error.`,
+                401: `Unauthorized.`,
+                403: `Forbidden.`,
+                404: `Trip or Google place not found.`,
+                429: `Google Places provider rate limited.`,
                 500: `Unexpected server error.`,
             },
         });

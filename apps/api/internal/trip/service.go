@@ -2082,6 +2082,13 @@ func isEmptyScheduleItemUpdate(input UpdateScheduleItemInput) bool {
 }
 
 func validateUpdateScheduleItemInput(input UpdateScheduleItemInput) error {
+	if input.SharedLink != nil && (input.ReplaceDestinationVersion == nil || len(*input.SharedLink) > 4096) {
+		return ErrValidation
+	}
+	if v := input.ReplaceDestinationVersion; v != nil && (*v < 1 || input.Name == nil || input.Address == nil || input.StartTime != nil || input.EndTime != nil || input.Memo != nil) {
+		return ErrValidation
+	}
+
 	if input.Name != nil {
 		name := strings.TrimSpace(*input.Name)
 		if len([]rune(name)) < 1 || len([]rune(name)) > 120 {
@@ -2182,15 +2189,17 @@ func mergeUpdateScheduleItemInput(tripID string, tripDayID string, itemID string
 	}
 
 	return UpdateScheduleItemRecord{
-		TripID:    tripID,
-		TripDayID: tripDayID,
-		ItemID:    itemID,
-		Name:      name,
-		Address:   address,
-		PlaceType: placeType,
-		StartTime: startTime,
-		EndTime:   endTime,
-		Memo:      memo,
+		SharedLink:                input.SharedLink,
+		ReplaceDestinationVersion: input.ReplaceDestinationVersion,
+		TripID:                    tripID,
+		TripDayID:                 tripDayID,
+		ItemID:                    itemID,
+		Name:                      name,
+		Address:                   address,
+		PlaceType:                 placeType,
+		StartTime:                 startTime,
+		EndTime:                   endTime,
+		Memo:                      memo,
 	}, nil
 }
 

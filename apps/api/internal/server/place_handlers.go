@@ -133,6 +133,31 @@ func (s apiServer) ListTripPlaceBookmarks(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, tripPlaceBookmarksResponseToOpenAPI(bookmarks))
 }
 
+func (s apiServer) CreateManualTripPlaceBookmark(w http.ResponseWriter, r *http.Request, tripId string) {
+	if s.auth == nil || s.places == nil {
+		writeError(w, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "place bookmarks are not configured", nil)
+		return
+	}
+
+	authContext, ok := s.requireAuth(w, r)
+	if !ok {
+		return
+	}
+
+	var body openapi.CreateManualTripPlaceBookmarkJSONRequestBody
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+
+	result, err := s.places.CreateManualTripPlaceBookmark(r.Context(), authContext.UserID, tripId, body.Name, body.Address)
+	if err != nil {
+		writePlaceSearchError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, createGoogleTripPlaceBookmarkResponseToOpenAPI(result))
+}
+
 func (s apiServer) CreateGoogleTripPlaceBookmark(w http.ResponseWriter, r *http.Request, tripId string) {
 	if s.auth == nil || s.places == nil {
 		writeError(w, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "place bookmarks are not configured", nil)

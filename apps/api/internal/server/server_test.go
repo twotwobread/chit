@@ -7424,7 +7424,7 @@ func (b *fakeAuthBackend) ListTripPlaceBookmarks(_ context.Context, tripID strin
 	return bookmarks, nil
 }
 
-func (b *fakeAuthBackend) UpsertGoogleTripPlaceBookmark(_ context.Context, record placedomain.CreateGoogleTripPlaceBookmarkRecord) (placedomain.TripPlaceBookmark, error) {
+func (b *fakeAuthBackend) SaveTripPlaceBookmark(_ context.Context, record placedomain.SaveTripPlaceBookmarkRecord) (placedomain.TripPlaceBookmark, error) {
 	placeID, ok := b.googleTripPlaces[record.TripID+":"+record.GooglePlaceID]
 	var place tripdomain.TripPlaceSummary
 	if ok {

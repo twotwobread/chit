@@ -4,6 +4,14 @@
 /* eslint-disable */
 import type { TripPlaceType } from './TripPlaceType';
 export type UpdateScheduleItemRequest = {
+    /**
+     * Optional original link for same-day replacement deduplication. Never fetched.
+     */
+    sharedLink?: string;
+    /**
+     * Replace only this pending schedule item's destination at the confirmed version. Requires name and address.
+     */
+    replaceDestinationVersion?: number;
     name?: string;
     address?: string;
     placeType?: TripPlaceType;

@@ -53,7 +53,7 @@ type Repository interface {
 	CreateGooglePlaceScheduleItem(ctx context.Context, record CreateGooglePlaceScheduleItemRecord) (trip.ScheduleItem, error)
 	CreateGooglePlaceScheduleItemsBatch(ctx context.Context, record CreateGooglePlaceScheduleItemsBatchRecord) (CreateGooglePlaceScheduleItemsBatchMutationResult, error)
 	ListTripPlaceBookmarks(ctx context.Context, tripID string) ([]TripPlaceBookmark, error)
-	UpsertGoogleTripPlaceBookmark(ctx context.Context, record CreateGoogleTripPlaceBookmarkRecord) (TripPlaceBookmark, error)
+	SaveTripPlaceBookmark(ctx context.Context, record SaveTripPlaceBookmarkRecord) (TripPlaceBookmark, error)
 	DeleteTripPlaceBookmark(ctx context.Context, tripID string, bookmarkID string) (bool, error)
 }
 
@@ -269,7 +269,8 @@ type CreateGooglePlaceScheduleItemsBatchMutationResult struct {
 	ScheduleItems []trip.ScheduleItem
 }
 
-type CreateGoogleTripPlaceBookmarkRecord struct {
+type SaveTripPlaceBookmarkRecord struct {
+	Manual            bool
 	TripID            string
 	GooglePlaceID     string
 	Name              string
