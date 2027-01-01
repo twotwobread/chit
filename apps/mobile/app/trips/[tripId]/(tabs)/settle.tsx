@@ -99,7 +99,7 @@ export default function TripSettleTabScreen() {
         tripName,
         viewModel: buildSettlementTransferViewModel({ settlement }),
         receipt: buildSettlementReceiptViewModel({ settlement, expenses }),
-        personal: buildPersonalSettlementCopyViewModel(settlement, tripName),
+        personal: buildPersonalSettlementCopyViewModel(settlement, tripName, expenses ?? []),
         loadVersion: ++loadCount.current,
       });
     } catch (error) {

@@ -1,3 +1,4 @@
+import { lodgingOccupants, lodgingPreview, type Lodging } from './lodging';
 import type { SupportedCurrency } from '@i-um/api-contract';
 import { isSupportedCurrency } from './currencies';
 import { buildMixedPreview, parseAmountMinor, formatAmountInput } from './quick-expense';
@@ -5,6 +6,7 @@ import { buildItemSharesPreview, type ItemShareRow } from './item-shares';
 
 export const reasons = { charge: '실제 청구액', pool: '환전 원가 가중평균', rate: '여행 기준 환율' };
 export type Calculation = {
+  lodging?: Lodging;
   fx?: { currency: SupportedCurrency; amount: string; won: string; basis: keyof typeof reasons };
   mixed?: {
     sourceCurrency: SupportedCurrency;
@@ -89,7 +91,19 @@ function verified(value: Calculation, target: Target) {
       };
     }
   }
-  return result.fx || result.mixed ? result : undefined;
+  if (value.lodging && splits?.length) {
+    const participants = lodgingOccupants(value.lodging);
+    const preview = lodgingPreview(value.lodging, currency, formatAmountInput(amountMinor, currency), participants);
+    const expected = new Map(splits.map((s) => [s.participantId ?? s.participant?.participantId, s.amountMinor]));
+    if (
+      preview.ok &&
+      expected.size === splits.length &&
+      [...expected].every(([id, minor]) => !!id && preview.totals.get(id) === minor) &&
+      [...preview.totals].every(([id, minor]) => (expected.get(id) ?? 0) === minor)
+    )
+      result.lodging = value.lodging;
+  }
+  return result.lodging || result.fx || result.mixed ? result : undefined;
 }
 export function unpackCalculation(raw: string | null | undefined, target: Target) {
   if (!raw || raw.length > 24000) return;
