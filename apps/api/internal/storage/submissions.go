@@ -20,7 +20,16 @@ func (s *Store) ExpenseSubmissions(ctx context.Context, a trip.SubmissionAction)
 	defer tx.Rollback(ctx)
 	q := s.queries.WithTx(tx)
 	eid := mustUUID(a.ExpenseID)
-	access, err := q.LockSubmissionExpense(ctx, db.LockSubmissionExpenseParams{Actor: mustUUID(a.User), ExpenseID: eid, TripID: mustUUID(a.TripID)})
+	params := db.LockSubmissionExpenseParams{Actor: mustUUID(a.User), ExpenseID: eid, TripID: mustUUID(a.TripID)}
+	var access db.LockSubmissionExpenseRow
+	if a.Input != nil || a.Reject {
+		access, err = q.LockSubmissionExpense(ctx, params)
+	} else {
+		// Keep membership and the expense version stable while other readers proceed.
+		var shared db.ShareSubmissionExpenseRow
+		shared, err = q.ShareSubmissionExpense(ctx, db.ShareSubmissionExpenseParams(params))
+		access = db.LockSubmissionExpenseRow(shared)
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return result, trip.ErrNotFound
 	}

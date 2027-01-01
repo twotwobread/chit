@@ -3,6 +3,11 @@ SELECT e.submission_version, (e.created_by=sqlc.arg(actor)::uuid)::boolean AS is
 FROM expenses e JOIN trip_participants p ON p.trip_id=e.trip_id AND p.user_id=sqlc.arg(actor)::uuid
 WHERE e.id=sqlc.arg(expense_id)::uuid AND e.trip_id=sqlc.arg(trip_id)::uuid FOR UPDATE OF e FOR SHARE OF p;
 
+-- name: ShareSubmissionExpense :one
+SELECT e.submission_version, (e.created_by=sqlc.arg(actor)::uuid)::boolean AS is_author, p.id::text AS participant_id
+FROM expenses e JOIN trip_participants p ON p.trip_id=e.trip_id AND p.user_id=sqlc.arg(actor)::uuid
+WHERE e.id=sqlc.arg(expense_id)::uuid AND e.trip_id=sqlc.arg(trip_id)::uuid FOR SHARE OF e, p;
+
 -- name: ListVisibleSubmissions :many
 SELECT id::text, participant_id::text, base_version, items::text, reason, status, (evidence IS NOT NULL)::boolean AS has_evidence
 FROM expense_submissions WHERE expense_id=sqlc.arg(expense_id)::uuid

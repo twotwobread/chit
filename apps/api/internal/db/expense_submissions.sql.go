@@ -180,6 +180,31 @@ func (q *Queries) ReviewPendingSubmission(ctx context.Context, arg ReviewPending
 	return result.RowsAffected(), nil
 }
 
+const shareSubmissionExpense = `-- name: ShareSubmissionExpense :one
+SELECT e.submission_version, (e.created_by=$1::uuid)::boolean AS is_author, p.id::text AS participant_id
+FROM expenses e JOIN trip_participants p ON p.trip_id=e.trip_id AND p.user_id=$1::uuid
+WHERE e.id=$2::uuid AND e.trip_id=$3::uuid FOR SHARE OF e, p
+`
+
+type ShareSubmissionExpenseParams struct {
+	Actor     pgtype.UUID
+	ExpenseID pgtype.UUID
+	TripID    pgtype.UUID
+}
+
+type ShareSubmissionExpenseRow struct {
+	SubmissionVersion int64
+	IsAuthor          bool
+	ParticipantID     string
+}
+
+func (q *Queries) ShareSubmissionExpense(ctx context.Context, arg ShareSubmissionExpenseParams) (ShareSubmissionExpenseRow, error) {
+	row := q.db.QueryRow(ctx, shareSubmissionExpense, arg.Actor, arg.ExpenseID, arg.TripID)
+	var i ShareSubmissionExpenseRow
+	err := row.Scan(&i.SubmissionVersion, &i.IsAuthor, &i.ParticipantID)
+	return i, err
+}
+
 const submissionRetryMatches = `-- name: SubmissionRetryMatches :one
 SELECT (participant_id=$1::uuid AND base_version=$2 AND items=$3::text::jsonb
 AND reason=$4 AND evidence IS NOT DISTINCT FROM $5::bytea
