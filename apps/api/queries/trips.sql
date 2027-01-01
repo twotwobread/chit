@@ -313,7 +313,12 @@ FROM trips t
 JOIN trip_participants tp ON tp.trip_id = t.id
 LEFT JOIN events e ON e.trip_id = t.id
 LEFT JOIN meetings m ON m.id = e.meeting_id
-WHERE tp.user_id = $1::uuid
+WHERE tp.user_id = sqlc.arg(user_id)::uuid
+  AND (sqlc.narg(meeting_id)::uuid IS NULL OR (
+    m.id = sqlc.narg(meeting_id)::uuid AND EXISTS (
+      SELECT 1 FROM meeting_members mm WHERE mm.meeting_id = m.id AND mm.user_id = tp.user_id
+    )
+  ))
 ORDER BY tp.joined_at DESC, t.created_at DESC, t.id DESC;
 
 -- name: UpdateTripBasicInfo :one

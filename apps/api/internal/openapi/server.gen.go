@@ -2230,6 +2230,12 @@ type ListNotificationsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// GetMySettlementSummaryParams defines parameters for GetMySettlementSummary.
+type GetMySettlementSummaryParams struct {
+	// MeetingId Limit results to trips in this meeting where the caller is a meeting member and trip participant.
+	MeetingId *openapi_types.UUID `form:"meetingId,omitempty" json:"meetingId,omitempty"`
+}
+
 // ListMyUpcomingOutingsParams defines parameters for ListMyUpcomingOutings.
 type ListMyUpcomingOutingsParams struct {
 	// Today Local calendar date in YYYY-MM-DD format.
@@ -2476,7 +2482,7 @@ type ServerInterface interface {
 	MarkSettlementSent(w http.ResponseWriter, r *http.Request, requestId string)
 	// Return current user's settlement summary
 	// (GET /me/settlement-summary)
-	GetMySettlementSummary(w http.ResponseWriter, r *http.Request)
+	GetMySettlementSummary(w http.ResponseWriter, r *http.Request, params GetMySettlementSummaryParams)
 
 	// (GET /me/upcoming-outings)
 	ListMyUpcomingOutings(w http.ResponseWriter, r *http.Request, params ListMyUpcomingOutingsParams)
@@ -2858,7 +2864,7 @@ func (_ Unimplemented) MarkSettlementSent(w http.ResponseWriter, r *http.Request
 
 // Return current user's settlement summary
 // (GET /me/settlement-summary)
-func (_ Unimplemented) GetMySettlementSummary(w http.ResponseWriter, r *http.Request) {
+func (_ Unimplemented) GetMySettlementSummary(w http.ResponseWriter, r *http.Request, params GetMySettlementSummaryParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4063,14 +4069,27 @@ func (siw *ServerInterfaceWrapper) MarkSettlementSent(w http.ResponseWriter, r *
 // GetMySettlementSummary operation middleware
 func (siw *ServerInterfaceWrapper) GetMySettlementSummary(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+
 	ctx := r.Context()
 
 	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
 
 	r = r.WithContext(ctx)
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMySettlementSummaryParams
+
+	// ------------- Optional query parameter "meetingId" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "meetingId", r.URL.Query(), &params.MeetingId)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "meetingId", Err: err})
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetMySettlementSummary(w, r)
+		siw.Handler.GetMySettlementSummary(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
