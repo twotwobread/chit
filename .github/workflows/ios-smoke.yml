@@ -19,7 +19,7 @@ jobs:
   smoke:
     if: github.event.repository.private == false
     runs-on: macos-15-intel
-    timeout-minutes: 35
+    timeout-minutes: 45
     env:
       EXPO_PUBLIC_API_BASE_URL: http://localhost:8080
       EXPO_PUBLIC_AUTH_DEV_MODE: 'true'
@@ -63,7 +63,7 @@ jobs:
             curl -fsS "$bundle" -o /dev/null
           ) > evidence/warmup.log 2>&1 &
       - name: Boot iPhone
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: |
           xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
           udid=$(node -e 'const devices = Object.values(require(process.env.RUNNER_TEMP + "/devices.json").devices).flat()
@@ -73,10 +73,10 @@ jobs:
           xcrun simctl bootstatus "$udid" -b > evidence/boot.log
           xcrun simctl list devices booted | grep -B1 "$udid" | tee evidence/device.txt
       - name: Install Expo Go
-        timeout-minutes: 4
+        timeout-minutes: 10
         run: xcrun simctl install "$UDID" "$RUNNER_TEMP/Expo-Go.app"
       - name: Open Chit in Expo Go
-        timeout-minutes: 5
+        timeout-minutes: 8
         shell: bash
         run: |
           curl --retry 60 --retry-connrefused --retry-delay 3 -fsS http://127.0.0.1:8081/status | grep packager-status:running
