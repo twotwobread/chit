@@ -91,6 +91,40 @@ test('personal opt-in text only includes own nights and charges', () => {
   assert.doesNotMatch(own.detailMessage!, /02-28|guest-D|예약번호|비밀주소/);
 });
 
+test('partial refund preserves original night and explains only the recipient’s reduction', () => {
+  const fromParticipant = people[2],
+    toParticipant = people[0];
+  const settlement = {
+    currencySummaries: [
+      {
+        currency: 'KRW',
+        balances: [{ participant: fromParticipant, paidMinor: 0, shareMinor: 25000, netMinor: -25000 }],
+        suggestedTransfers: [{ fromParticipant, toParticipant, amountMinor: 25000 }],
+      },
+    ],
+  } as GetTripSettlementResponse;
+  const row = {
+    ...expense,
+    includeInSettlement: true,
+    refunds: [
+      {
+        operationId: 'private-code',
+        refundDate: '2028-04-01',
+        receiverParticipantId: 'A',
+        allocations: [
+          { participantId: 'guest-C', item: '비밀 주소', amountMinor: 5000 },
+          { participantId: 'guest-D', item: '예약 번호', amountMinor: 10000 },
+        ],
+      },
+    ],
+    calculation: packCalculation({ lodging: stay }, expense),
+  } as DayExpenseListItem;
+  const [own] = buildPersonalSettlementCopyViewModel(settlement, '여행', [row]).participants;
+  assert.match(own.detailMessage!, /25,000원/);
+  assert.match(own.detailMessage!, /30,000원 \(원결제 기준\)/);
+  assert.match(own.detailMessage!, /차감한 환불 5,000원/);
+  assert.doesNotMatch(own.detailMessage!, /10,000|04-01|private-code|비밀 주소|예약 번호|guest-D/);
+});
 test('a zero-cent occupant survives manual split serialization', () => {
   const lodging = { ...stay, checkOut: '2028-02-29', nights: [{ priceInput: '0.01', participantIds: ['A', 'B'] }] };
   const target = { currency: 'USD' as const, amountMinor: 1, splits: [{ participantId: 'A', amountMinor: 1 }] };

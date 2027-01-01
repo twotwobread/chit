@@ -80,6 +80,15 @@ export function buildPersonalSettlementCopyViewModel(
         lines.push('· ' + date + ' 숙박 부담 ' + formatMoney(share.amountMinor, currency) + ' (원결제 기준)');
         nightsByPerson.set(share.participantId, lines);
       }
+    const refunded = new Map<string, number>();
+    for (const refund of expense.refunds ?? []) {
+      for (const allocation of refund.allocations) {
+        refunded.set(allocation.participantId, (refunded.get(allocation.participantId) ?? 0) + allocation.amountMinor);
+      }
+    }
+    for (const [id, minor] of refunded) {
+      nightsByPerson.get(id)?.push('· 숙박 부담에서 차감한 환불 ' + formatMoney(minor, currency));
+    }
   }
   const labels = disambiguate(names);
   const title = `[칫] ${tripName.trim() || '여행'} 정산 안내`;
