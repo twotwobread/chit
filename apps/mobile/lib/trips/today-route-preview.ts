@@ -1,7 +1,7 @@
 import type { CreateRoutePreviewRequest, RoutePreviewResponse, RoutablePlace } from '@i-um/api-contract';
 
 import { externalMapDetailLabel } from './map-provider';
-import { travelModeDisplayLabel, type TravelMode } from './travel-mode';
+import { travelModeDisplayLabel, travelModes, type TravelMode } from './travel-mode';
 
 export type TodayRoutePreviewOrigin = {
   latitude: number;
