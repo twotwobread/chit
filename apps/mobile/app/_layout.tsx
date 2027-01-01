@@ -2,10 +2,11 @@ import { SharedDestinationReceiver } from '../lib/trip-ui/SharedDestinationRecei
 import type { ComponentType } from 'react';
 import { BottomMenu } from '../lib/navigation/BottomMenu';
 import { Stack, usePathname } from 'expo-router';
-import { View, type ViewProps } from 'react-native';
+import { isRunningInExpoGo } from 'expo';
+import { Platform, View, type ViewProps } from 'react-native';
 
 import { useDesignFonts } from '../lib/design';
-import { rootStackScreenOptions } from '../lib/navigation/root-stack-options';
+import { buildRootStackScreenOptions } from '../lib/navigation/root-stack-options';
 import { useNotificationResponseRouting } from '../lib/notifications/runtime';
 import { KeyboardControllerProvider } from '../lib/trip-ui/KeyboardControllerProvider';
 
@@ -24,6 +25,7 @@ function resolveGestureHandlerRootView(): ComponentType<ViewProps> {
 }
 
 const AppRootView = resolveGestureHandlerRootView();
+const rootStackScreenOptions = buildRootStackScreenOptions(Platform.OS, isRunningInExpoGo());
 
 export default function RootLayout() {
   useNotificationResponseRouting();
