@@ -40,6 +40,7 @@ export default function ExpenseEditScreen() {
 
 function ExpenseEditor() {
   const {
+    expenseId,
     replyList,
     review,
     loadReply,
@@ -215,17 +216,26 @@ function ExpenseEditor() {
           </Card>
         ) : null}
 
-        {!hasRefund && state.status === 'success' && (
+        {ownerUserId && (state.status === 'success' || state.status === 'loading' || state.status === 'error') && (
           <ExpenseSubmissions
-            key={state.expense.id}
-            expense={state.expense}
-            list={replyList}
-            participants={state.participants}
-            review={review}
-            onReview={loadReply}
-            onApprove={approveReply}
-            reload={load}
-            disabled={saving || deleting}
+            key={JSON.stringify(['replies', tripId, expenseId, ownerUserId])}
+            content={
+              !hasRefund &&
+              state.status === 'success' &&
+              state.expense.id === expenseId &&
+              state.expense.tripId === tripId
+                ? {
+                    expense: state.expense,
+                    list: replyList,
+                    participants: state.participants,
+                    review,
+                    onReview: loadReply,
+                    onApprove: approveReply,
+                    reload: load,
+                    disabled: saving || deleting,
+                  }
+                : undefined
+            }
           />
         )}
         {state.status === 'success' && (
