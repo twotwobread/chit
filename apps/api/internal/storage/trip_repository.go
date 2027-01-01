@@ -148,6 +148,11 @@ func (s *Store) CreateTripWithOwner(ctx context.Context, record trip.CreateRecor
 		}
 	}
 
+	for _, guest := range record.GuestNames {
+		if err := qtx.CreateGuestParticipant(ctx, db.CreateGuestParticipantParams{TripID: mustUUID(createdTrip.ID), DisplayName: guest}); err != nil {
+			return trip.CreateResult{}, err
+		}
+	}
 	createdEvent, err := qtx.CreateEvent(ctx, db.CreateEventParams{
 		MeetingID:       mustUUID(eventMeeting.ID),
 		EventType:       meetingdomain.EventTypeTrip,
@@ -553,6 +558,11 @@ func (s *Store) UpdateTripBasicInfo(ctx context.Context, record trip.UpdateRecor
 	})
 	if err != nil {
 		return trip.Trip{}, err
+	}
+	for _, guest := range record.AddGuestNames {
+		if err := qtx.CreateGuestParticipant(ctx, db.CreateGuestParticipantParams{TripID: mustUUID(record.ID), DisplayName: guest}); err != nil {
+			return trip.Trip{}, err
+		}
 	}
 	if err := syncActiveTripDays(ctx, tx, row.ID, row.StartDate, row.EndDate); err != nil {
 		return trip.Trip{}, err

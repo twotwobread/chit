@@ -52,7 +52,7 @@ func (q *Queries) LockLedgerForPreview(ctx context.Context, arg LockLedgerForPre
 }
 
 const lockPersonalTransfer = `-- name: LockPersonalTransfer :one
-SELECT (sender_id = $1::uuid)::boolean AS sending
+SELECT coalesce(sender_id = $1::uuid,false)::boolean AS sending
 FROM settlement_requests
 WHERE id = $2::uuid AND $1::uuid IN (sender_id, receiver_id)
 FOR UPDATE
@@ -71,7 +71,7 @@ func (q *Queries) LockPersonalTransfer(ctx context.Context, arg LockPersonalTran
 }
 
 const mySettlementRequests = `-- name: MySettlementRequests :many
-SELECT sr.id::text AS id, sr.event_id::text AS event_id, e.title AS event_title, coalesce(e.trip_id::text, '')::text AS trip_id, (sender_id=$1::uuid)::boolean AS sending,
+SELECT sr.id::text AS id, sr.event_id::text AS event_id, e.title AS event_title, coalesce(e.trip_id::text, '')::text AS trip_id, coalesce(sender_id=$1::uuid,false)::boolean AS sending,
  (CASE WHEN sender_id=$1::uuid THEN receiver_name ELSE sender_name END)::text AS counterpart, currency, amount_minor,
  (CASE WHEN progress.confirmed_at IS NOT NULL THEN 'confirmed' WHEN progress.sent_at IS NOT NULL THEN 'sent' ELSE 'pending' END)::text AS status
 FROM settlement_requests sr JOIN events e ON e.id=sr.event_id LEFT JOIN settlement_transfer_progress progress ON progress.request_id=sr.id

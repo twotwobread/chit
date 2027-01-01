@@ -745,7 +745,7 @@ func (q *Queries) GetExpenseReceiptObject(ctx context.Context, arg GetExpenseRec
 const getQuickExpensePayerParticipant = `-- name: GetQuickExpensePayerParticipant :one
 SELECT
   id::text,
-  user_id::text,
+  coalesce(user_id::text,'')::text AS user_id,
   display_name,
   joined_at
 FROM trip_participants
@@ -2099,7 +2099,7 @@ func (q *Queries) ListExpenseSplitsByExpenseID(ctx context.Context, expenseID pg
 const listQuickExpenseSplitParticipants = `-- name: ListQuickExpenseSplitParticipants :many
 SELECT
   id::text,
-  user_id::text,
+  coalesce(user_id::text,'')::text AS user_id,
   display_name,
   joined_at
 FROM trip_participants

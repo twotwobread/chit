@@ -738,7 +738,10 @@ type CreateTripRequest struct {
 	Destinations      []TripDestinationInput `json:"destinations"`
 
 	// EndDate End date in YYYY-MM-DD format. Must be today or later and not before startDate.
-	EndDate        openapi_types.Date       `json:"endDate"`
+	EndDate openapi_types.Date `json:"endDate"`
+
+	// GuestNames Display names of settlement participants without accounts.
+	GuestNames     *[]string                `json:"guestNames,omitempty"`
 	MeetingContext *TripMeetingContextInput `json:"meetingContext,omitempty"`
 	Name           string                   `json:"name"`
 
@@ -2156,6 +2159,9 @@ type UpdateTripFlightResponse struct {
 
 // UpdateTripRequest defines model for UpdateTripRequest.
 type UpdateTripRequest struct {
+	// AddGuestNames Display names of settlement participants without accounts.
+	AddGuestNames *[]string `json:"addGuestNames,omitempty"`
+
 	// ConfirmOutOfRangeDayArchive Set true after showing the shrink impact summary when a date range change archives out-of-range days.
 	ConfirmOutOfRangeDayArchive *bool                  `json:"confirmOutOfRangeDayArchive,omitempty"`
 	DefaultCurrency             *SupportedCurrency     `json:"defaultCurrency,omitempty"`

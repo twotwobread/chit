@@ -5,6 +5,10 @@
 import type { SupportedCurrency } from './SupportedCurrency';
 import type { TripDefaultTravelMode } from './TripDefaultTravelMode';
 export type UpdateTripRequest = {
+    /**
+     * Display names of settlement participants without accounts.
+     */
+    addGuestNames?: Array<string>;
     name?: string;
     /**
      * Start date in YYYY-MM-DD format. May be past, current, or future.
