@@ -60,7 +60,7 @@ type DraftSink = { add: (draft: ExpenseReceiptDraft) => Promise<unknown> };
 const pending = new Map<string, Promise<void>>();
 const inflight = new Set<string>();
 
-function randomId() {
+export function newReceiptCaptureId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 }
 
@@ -69,7 +69,7 @@ export function receiptPhotoInbox(
   files: ReceiptPhotoFiles,
   user: string,
   trip: string,
-  { now = Date.now, newId = randomId }: { now?: () => number; newId?: () => string } = {},
+  { now = Date.now, newId = newReceiptCaptureId }: { now?: () => number; newId?: () => string } = {},
 ) {
   if (!user || !trip) throw new Error('Missing owner');
   const key = 'chit.receiptPhotos.1.' + JSON.stringify([user, trip]);

@@ -107,18 +107,21 @@ export type ExpenseReceiptDraftImageInput = {
 
 export async function createExpenseReceiptDraftFromCapture({
   captureMode,
+  operationKey,
   images,
   ocrTextParts,
   tripId,
 }: {
   tripId: string;
   captureMode: ReceiptCaptureMode;
+  operationKey: string;
   ocrTextParts: ReceiptOCRTextPart[];
   images: ExpenseReceiptDraftImageInput[];
 }): Promise<CreateExpenseReceiptDraftResponse> {
   return receiptMultipartRequest<CreateExpenseReceiptDraftResponse>({
     path: `/trips/${encodeURIComponent(tripId)}/expense-receipt-drafts`,
     captureMode,
+    operationKey,
     images,
     ocrTextParts,
   });
@@ -157,12 +160,14 @@ export async function openExpenseReceipt(tripId: string, expenseId: string): Pro
 
 async function receiptMultipartRequest<T>({
   captureMode,
+  operationKey,
   images,
   ocrTextParts,
   path,
 }: {
   path: string;
   captureMode: ReceiptCaptureMode;
+  operationKey: string;
   ocrTextParts: ReceiptOCRTextPart[];
   images: ExpenseReceiptDraftImageInput[];
 }): Promise<T> {
@@ -173,6 +178,7 @@ async function receiptMultipartRequest<T>({
     }
     const form = new FormData();
     form.append('captureMode', captureMode);
+    form.append('operationKey', operationKey);
     form.append('ocrLanguage', 'ko');
     form.append('ocrTextParts', JSON.stringify(ocrTextParts));
     for (const image of images) {

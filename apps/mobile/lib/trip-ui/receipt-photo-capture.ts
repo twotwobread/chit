@@ -47,6 +47,7 @@ export async function analyzeReceiptPhoto(tripId: string, photo: ReceiptPhoto): 
   try {
     const response = await createExpenseReceiptDraftFromCapture({
       tripId,
+      operationKey: photo.id,
       captureMode: 'single',
       ocrTextParts,
       images: [{ role: 'single', uri: photo.uri, contentType: 'image/jpeg', fileName: 'single-receipt.jpg' }],
