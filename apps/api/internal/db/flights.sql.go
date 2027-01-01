@@ -1025,6 +1025,40 @@ func (q *Queries) LockFlightPersonalDetailForUpdate(ctx context.Context, arg Loc
 	return i, err
 }
 
+const lockNextBoardingCleanup = `-- name: LockNextBoardingCleanup :one
+SELECT id, object_key, object_generation, attempts, reason
+FROM storage_object_deletion_jobs
+WHERE bucket = $1
+  AND starts_with(object_key, 'boarding-passes/trips/')
+  AND status = 'pending'
+  AND attempts < 5
+  AND next_attempt_at <= now()
+ORDER BY next_attempt_at, id
+LIMIT 1
+FOR UPDATE SKIP LOCKED
+`
+
+type LockNextBoardingCleanupRow struct {
+	ID               pgtype.UUID
+	ObjectKey        string
+	ObjectGeneration pgtype.Text
+	Attempts         int32
+	Reason           string
+}
+
+func (q *Queries) LockNextBoardingCleanup(ctx context.Context, bucket string) (LockNextBoardingCleanupRow, error) {
+	row := q.db.QueryRow(ctx, lockNextBoardingCleanup, bucket)
+	var i LockNextBoardingCleanupRow
+	err := row.Scan(
+		&i.ID,
+		&i.ObjectKey,
+		&i.ObjectGeneration,
+		&i.Attempts,
+		&i.Reason,
+	)
+	return i, err
+}
+
 const markStorageObjectDeletionJobFailed = `-- name: MarkStorageObjectDeletionJobFailed :exec
 UPDATE storage_object_deletion_jobs
 SET status = CASE WHEN attempts + 1 >= 5 THEN 'failed' ELSE 'pending' END,
