@@ -5,7 +5,7 @@ import { theme } from '../design';
 import type { SettlementDetailCurrencySectionViewModel } from '../trips/settlement';
 import { selectSettlementEvidence, type SettlementEvidence } from '../trips/settlement-evidence';
 import { BottomSheet } from './BottomSheet';
-import { V3Card, V3ListRow, V3SectionHeader } from './SecondaryScreenRows';
+import { V3_SECTION_GAP, V3Card, V3ListRow, V3SectionHeader } from './SecondaryScreenRows';
 
 type Selection = { title: string; description: string; ids: (string | null)[] };
 
@@ -25,7 +25,7 @@ export function SettlementConclusions({
   return (
     <>
       {transfers.length > 0 ? (
-        <View>
+        <View style={styles.section}>
           <V3SectionHeader title="송금 안내" />
           <V3Card>
             {transfers.map((row, index) => {
@@ -54,7 +54,7 @@ export function SettlementConclusions({
         </View>
       ) : null}
       {people.length > 0 ? (
-        <View>
+        <View style={styles.section}>
           <V3SectionHeader title="개인별 내역" />
           <V3Card>
             {people.map((row, index) => {
@@ -124,6 +124,7 @@ export function SettlementConclusions({
 }
 
 const styles = StyleSheet.create({
+  section: { alignSelf: 'stretch', gap: V3_SECTION_GAP },
   sheet: { gap: theme.space[3], paddingTop: theme.space[5] },
   title: {
     color: theme.color.v3.ink,
