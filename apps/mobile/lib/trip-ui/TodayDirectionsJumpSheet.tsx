@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingVertical: theme.space[2],
   },
-  rowPressed: { opacity: 0.6 },
+  rowPressed: { backgroundColor: theme.color.v3.coral.bg },
   rowDisabled: { opacity: 0.5 },
   order: {
     fontFamily: theme.font.family.semibold,
