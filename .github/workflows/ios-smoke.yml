@@ -24,6 +24,7 @@ jobs:
       EXPO_PUBLIC_API_BASE_URL: http://localhost:8080
       EXPO_PUBLIC_AUTH_DEV_MODE: 'true'
       EXPO_NO_TELEMETRY: '1'
+      EXPO_OFFLINE: '1'
       MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
       MAESTRO_CLI_NO_ANALYTICS: '1'
     steps:
@@ -55,6 +56,12 @@ jobs:
         run: |
           mkdir evidence
           pnpm --filter @i-um/mobile exec expo start --go --localhost --no-dev --max-workers 2 > evidence/metro.log 2>&1 &
+          (
+            curl --retry 80 --retry-connrefused --retry-delay 2 -fsS -H 'expo-platform: ios' -H 'accept: application/expo+json' \
+              http://127.0.0.1:8081/ -o "$RUNNER_TEMP/manifest.json"
+            bundle=$(node -p 'require(process.env.RUNNER_TEMP + "/manifest.json").launchAsset.url')
+            curl -fsS "$bundle" -o /dev/null
+          ) > evidence/warmup.log 2>&1 &
       - name: Boot iPhone
         timeout-minutes: 8
         run: |
@@ -73,6 +80,7 @@ jobs:
         shell: bash
         run: |
           curl --retry 60 --retry-connrefused --retry-delay 3 -fsS http://127.0.0.1:8081/status | grep packager-status:running
+          curl -fsS -H 'expo-platform: ios' -H 'accept: application/expo+json' -H 'expo-expect-signature: sig, keyid="expo-root"' http://127.0.0.1:8081/ -o /dev/null
           # Match Expo CLI's scheme approval for this disposable Simulator only.
           defaults write "$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Preferences/com.apple.launchservices.schemeapproval.plist" \
             'com.apple.CoreSimulator.CoreSimulatorBridge-->exp' -string host.exp.Exponent
@@ -126,7 +134,9 @@ jobs:
         id: evidence
         with:
           name: ios-smoke-${{ github.run_id }}-${{ github.run_attempt }}
-          path: evidence/
+          path: |
+            evidence/
+            !evidence/**/logs/device-simulator.log
           retention-days: 7
           if-no-files-found: error
       - if: always()
