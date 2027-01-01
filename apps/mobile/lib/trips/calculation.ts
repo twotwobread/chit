@@ -46,13 +46,18 @@ function verified(value: Calculation, target: Target) {
     typeof mixed.sourceInput === 'string' &&
     typeof mixed.adjusted === 'boolean' &&
     Array.isArray(mixed.people) &&
-    mixed.people.length === splits.length &&
     mixed.people.every((p) => typeof p.participantId === 'string' && typeof p.amountInput === 'string')
   ) {
     const preview = buildMixedPreview({ ...mixed, currency, amountInput: formatAmountInput(amountMinor, currency) });
+    // A zero burden is omitted from persisted manual splits. Keep its item
+    // quantities when every positive allocation still matches the saved expense.
+    const rows = preview.rows?.filter((row) => row.amountMinor > 0);
+    const positiveSplits = splits.filter((split) => split.amountMinor > 0);
     if (
-      preview.rows?.every((row) =>
-        splits.some(
+      rows &&
+      rows.length === positiveSplits.length &&
+      rows.every((row) =>
+        positiveSplits.some(
           (s) =>
             (s.participantId ?? s.participant?.participantId) === row.participantId &&
             s.amountMinor === row.amountMinor,
