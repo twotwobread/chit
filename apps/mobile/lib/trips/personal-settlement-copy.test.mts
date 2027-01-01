@@ -203,3 +203,27 @@ test('개인별 산출 근거는 통화별 본인 부담과 선결제만 선택�
   group.balances[1].paidMinor++;
   assert.equal(copy()!.detailMessage, undefined);
 });
+
+test('Given a direct refund, When sharing the personal breakdown, Then it explains the unchanged transfer', () => {
+  const data = settlementOf([
+    {
+      currency: 'KRW',
+      totalPaidMinor: 80000,
+      totalShareMinor: 80000,
+      balances: [
+        { ...balance('a', '민수', 50000), paidMinor: 100000, shareMinor: 50000 },
+        { ...balance('b', '지영', -50000), paidMinor: -20000, shareMinor: 30000 },
+      ],
+      suggestedTransfers: [
+        { fromParticipant: person('b', '지영'), toParticipant: person('a', '민수'), amountMinor: 50000 },
+      ],
+    },
+  ]);
+  const copy = () => findPersonalSettlementCopy(buildPersonalSettlementCopyViewModel(data, '여행'), 'b');
+  assert.match(copy()!.message, /민수님께 50,000원/);
+  assert.doesNotMatch(copy()!.message, /환불|부담액/);
+  assert.match(copy()!.detailMessage!, /부담액 30,000원 \+ 결제액보다 더 돌려받은 금액 20,000원 = 보낼 돈 50,000원/);
+
+  data.currencySummaries[0].suggestedTransfers[0].amountMinor--;
+  assert.equal(copy()!.detailMessage, undefined);
+});
