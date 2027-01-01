@@ -69,9 +69,21 @@ test('fails a linked worktree outside repository .worktrees', async () => {
   const worktreePath = path.join(parent, 'feature-external');
   await git(repoRoot, ['worktree', 'add', worktreePath, '-b', 'feature/external']);
 
-  const result = await checkWorktreeIsolation({ repoRoot: worktreePath });
+  const result = await checkWorktreeIsolation({ repoRoot: worktreePath, listWorkspaces: async () => [] });
 
   assert.equal(result.ok, false);
   assert.match(result.errors.join('\n'), /must live under/);
   assert.match(result.errors.join('\n'), /\.worktrees/);
+});
+
+test('external linked checkout requires an exact active Paseo worktree registration', async () => {
+  const { parent, repoRoot } = await createRepo();
+  const worktreePath = path.join(parent, 'paseo');
+  await git(repoRoot, ['worktree', 'add', worktreePath, '-b', 'feature/example']);
+  const entry = { workspaceId: 'wks_example', isolation: 'worktree', cwd: await realpath(worktreePath) };
+  const inspect = (listWorkspaces) => checkWorktreeIsolation({ repoRoot: worktreePath, listWorkspaces });
+  assert.equal((await inspect(async () => [entry])).mode, 'paseo-worktree');
+  assert.equal((await inspect(async () => [{ ...entry, isolation: 'local' }])).ok, false);
+  assert.equal((await inspect(async () => [{ ...entry, cwd: entry.cwd + '-other' }])).ok, false);
+  assert.equal((await inspect(async () => Promise.reject(new Error('offline')))).ok, false);
 });

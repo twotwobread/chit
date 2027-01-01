@@ -146,7 +146,9 @@ node -p "require('node:crypto').randomBytes(32).toString('hex')"
 
 DB·MinIO·API health/ready에는 Google·Apple·OpenAI 등의 실제 키가 필요하지 않습니다. 샘플의 외부 연동 키는 비워 두며, 해당 기능을 테스트할 때만 별도로 채웁니다. `AUTH_ALLOW_DEV_OAUTH=true`는 로컬 개발 로그인용입니다. `.env`와 생성한 서명 키를 Git·이슈·채팅에 올리지 않습니다.
 
-Feature worktree는 루트 `.env`를 공유합니다. 저장소 helper `.pi/bin/worktree-create`가 기존 루트 `.env`를 자동 연결하며, 루트에서 `.env`를 나중에 만들었다면 다음으로 보정합니다.
+Paseo에서는 Chit 원본에서 작업별로 격리된 백그라운드 워크스페이스를 만듭니다. [생성과 병합 후 보관 절차](.harness/rules/core/worktree.md)를 따르세요. Paseo가 관리하는 외부 경로에는 아래 환경 링크가 자동 생성되지 않습니다. 로컬 환경이 필요한 작업은 저장소 helper를 이용하세요.
+
+저장소 내부의 `.worktrees/`는 루트 `.env`를 공유합니다. 저장소 helper `.pi/bin/worktree-create`가 기존 루트 `.env`를 자동 연결하며, 루트에서 `.env`를 나중에 만들었다면 다음으로 보정합니다.
 
 ```bash
 # 저장소 루트에서 실행; 기존 파일/링크는 덮어쓰지 않습니다.

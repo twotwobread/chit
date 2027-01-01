@@ -14,14 +14,14 @@ Ensure feature-start work runs in the correct isolated workspace before any run 
 
 No canonical run artifact is required before this phase completes. The phase output is the selected working directory and branch:
 
-- Either an existing linked worktree under `.worktrees/*`.
-- Or a newly created worktree from `.pi/bin/worktree-create`.
+- A task-owned linked worktree registered in Paseo, or a repository-local linked worktree under `.worktrees/*`.
+- Record the Paseo workspace ID when applicable.
 
 ## Required behavior
 
 - Do not write run artifacts, specs, plans, or implementation changes in the repository root checkout.
 - Keep repository root on `develop` for sync/management only.
-- Use `.pi/bin/worktree-create`; do not call `git worktree add` directly.
+- Follow `.harness/rules/core/worktree.md` for creation and cleanup; do not call `git worktree add` directly.
 - If the repository root has working-tree changes, stop and ask before moving or overwriting anything.
 - After entering the selected worktree, re-run:
   - `git status --short`
@@ -30,7 +30,7 @@ No canonical run artifact is required before this phase completes. The phase out
 
 ## Done conditions
 
-- Current working directory is a linked worktree under repository root `.worktrees/*`.
+- Current working directory is a linked worktree accepted by `pnpm harness:check-worktree-isolation`.
 - The selected branch is explicit.
-- The repository root remains clean and on `develop`.
+- The repository root retains any unrelated edits and stays on `develop`.
 - No unrelated user changes were moved, overwritten, or discarded.
