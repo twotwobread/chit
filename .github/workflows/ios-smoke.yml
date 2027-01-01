@@ -1,8 +1,6 @@
 name: iOS Simulator smoke
 on:
   workflow_dispatch:
-  push:
-    branches: [ci/ios-smoke]
   pull_request:
     branches: [develop]
     paths:
@@ -61,7 +59,9 @@ jobs:
             curl --retry 80 --retry-connrefused --retry-delay 2 -fsS -H 'expo-platform: ios' -H 'accept: application/expo+json' \
               http://127.0.0.1:8081/ -o "$RUNNER_TEMP/manifest.json"
             bundle=$(node -p 'require(process.env.RUNNER_TEMP + "/manifest.json").launchAsset.url')
-            curl -fsS "$bundle" -o /dev/null
+            curl -fsS --max-time 1200 "$bundle" -o "$RUNNER_TEMP/chit.bundle"
+            test -s "$RUNNER_TEMP/chit.bundle"
+            touch "$RUNNER_TEMP/bundle-ready"
           ) > evidence/warmup.log 2>&1 &
       - name: Boot iPhone
         timeout-minutes: 12
@@ -76,6 +76,18 @@ jobs:
       - name: Install Expo Go
         timeout-minutes: 10
         run: xcrun simctl install "$UDID" "$RUNNER_TEMP/Expo-Go.app"
+      - name: Wait for the full iOS bundle before opening Expo Go
+        timeout-minutes: 16
+        run: |
+          for attempt in {1..180}; do
+            if [[ -f "$RUNNER_TEMP/bundle-ready" ]]; then
+              wc -c "$RUNNER_TEMP/chit.bundle"
+              exit 0
+            fi
+            sleep 5
+          done
+          tail -10 evidence/warmup.log
+          exit 1
       - name: Open Chit in Expo Go
         timeout-minutes: 8
         shell: bash
