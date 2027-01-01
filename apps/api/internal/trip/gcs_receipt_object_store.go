@@ -59,10 +59,7 @@ func (s *GCSExpenseReceiptObjectStore) UploadExpenseReceipt(ctx context.Context,
 	if err := writer.Close(); err != nil {
 		return ExpenseReceiptObject{}, err
 	}
-	attrs, err := s.client.Bucket(s.bucket).Object(objectKey).Attrs(ctx)
-	if err != nil {
-		return ExpenseReceiptObject{}, err
-	}
+	attrs := writer.Attrs()
 	uploadedAt := attrs.Updated.UTC()
 	if uploadedAt.IsZero() {
 		uploadedAt = s.now().UTC()
