@@ -138,6 +138,13 @@ const (
 	FlightImageContentTypeImagewebp FlightImageContentType = "image/webp"
 )
 
+// Defines values for FundEntryKind.
+const (
+	FundEntryKindAdjust   FundEntryKind = "adjust"
+	FundEntryKindDeposit  FundEntryKind = "deposit"
+	FundEntryKindTransfer FundEntryKind = "transfer"
+)
+
 // Defines values for HealthResponseStatus.
 const (
 	HealthResponseStatusOk HealthResponseStatus = "ok"
@@ -316,9 +323,9 @@ const (
 
 // Defines values for WalletTransactionKind.
 const (
-	Adjust   WalletTransactionKind = "adjust"
-	Deposit  WalletTransactionKind = "deposit"
-	Transfer WalletTransactionKind = "transfer"
+	WalletTransactionKindAdjust   WalletTransactionKind = "adjust"
+	WalletTransactionKindDeposit  WalletTransactionKind = "deposit"
+	WalletTransactionKindTransfer WalletTransactionKind = "transfer"
 )
 
 // AcceptTripInviteResponse defines model for AcceptTripInviteResponse.
@@ -1196,6 +1203,16 @@ type FlightSummary struct {
 	Passengers       []FlightPassenger       `json:"passengers"`
 	UpdatedAt        time.Time               `json:"updatedAt"`
 }
+
+// FundEntry defines model for FundEntry.
+type FundEntry struct {
+	AmountMinor int64         `json:"amountMinor"`
+	Kind        FundEntryKind `json:"kind"`
+	RecordedAt  *time.Time    `json:"recordedAt"`
+}
+
+// FundEntryKind defines model for FundEntry.Kind.
+type FundEntryKind string
 
 // GeoBounds defines model for GeoBounds.
 type GeoBounds struct {
@@ -2318,6 +2335,7 @@ type WalletBalance struct {
 	Currency            SupportedCurrency `json:"currency"`
 	FundAdjustmentMinor *int64            `json:"fundAdjustmentMinor,omitempty"`
 	FundDepositMinor    *int64            `json:"fundDepositMinor,omitempty"`
+	FundEntries         *[]FundEntry      `json:"fundEntries,omitempty"`
 	FundMinor           int64             `json:"fundMinor"`
 	FundTransferMinor   *int64            `json:"fundTransferMinor,omitempty"`
 	PersonalMinor       int64             `json:"personalMinor"`

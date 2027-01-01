@@ -507,4 +507,5 @@ type WalletTransaction struct {
 	WalletSource string
 	Currency     string
 	AmountMinor  int64
+	RecordedAt   pgtype.Timestamptz
 }

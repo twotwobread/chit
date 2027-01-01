@@ -907,6 +907,9 @@ BEGIN
 END; $$;
 CREATE TRIGGER expenses_guard_refund BEFORE UPDATE OR DELETE ON expenses
 FOR EACH ROW EXECUTE FUNCTION protect_refunded_expense();
+ALTER TABLE wallet_transactions ADD COLUMN recorded_at timestamptz;
+ALTER TABLE wallet_transactions ALTER COLUMN recorded_at SET DEFAULT now();
+
 ALTER TABLE expenses ADD COLUMN submission_version bigint NOT NULL DEFAULT 1;
 CREATE FUNCTION bump_expense_submission_version() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN

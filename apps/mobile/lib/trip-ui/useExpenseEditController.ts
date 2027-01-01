@@ -165,7 +165,8 @@ export function useExpenseEditController() {
         expense.scheduleItemId && itemIDs.has(expense.scheduleItemId) ? expense.scheduleItemId : null;
       const selectedTripPlaceId = selectedItemId ? null : (expense.place?.tripPlaceId ?? null);
       setTitleInput(expense.title ?? (expense.anchorType === 'trip' ? expense.displayTitle : ''));
-      setCalculation(unpackCalculation(expense.calculation, expense));
+      const restored = unpackCalculation(expense.calculation, expense);
+      setCalculation(restored);
       setAmountInput(buildExpenseEditInitialAmountInput(expense));
       setCurrency(expense.currency);
       setPaymentMethod(expense.paymentMethod);
@@ -179,9 +180,14 @@ export function useExpenseEditController() {
       setSelectedItemId(selectedItemId);
       setSelectedTripPlaceId(selectedTripPlaceId);
       setSelectedTripDayId(resolveQuickExpenseItemDayId(itineraries, selectedItemId) ?? expense.tripDayId ?? null);
-      setSelectedSplitParticipantIds(
-        buildExpenseEditSelectedSplitParticipantIds(expense, participantsResponse.participants),
-      );
+      setSelectedSplitParticipantIds([
+        ...new Set([
+          ...buildExpenseEditSelectedSplitParticipantIds(expense, participantsResponse.participants),
+          ...(restored?.lodging?.nights.flatMap((night) =>
+            night.participantIds.filter((id) => participantIDs.has(id)),
+          ) ?? []),
+        ]),
+      ]);
       setSplitPolicy(expense.splitPolicy === 'manual' ? 'manual' : 'equal');
       setIncludeInSettlement(expense.includeInSettlement);
       setManualSplitInputs(

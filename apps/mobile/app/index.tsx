@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, EventsService, type MeetingListItem, type HomeOuting } from '@i-um/api-contract';
 import { MobileAuthError, runAuthenticatedRequest } from '../lib/auth/client';
 import { clearStoredSession, readStoredSession } from '../lib/auth/session';
-import { BrandStamp, EmptyState, ErrorState, ScreenBackground, SkeletonCard, theme } from '../lib/design';
+import { BrandStamp, InlineAction, EmptyState, ErrorState, ScreenBackground, SkeletonCard, theme } from '../lib/design';
 import { HomeEndPull } from '../lib/home-ui/HomeEndPull';
 import { dockClearance } from '../lib/navigation/floating-dock-layout';
 import { ScheduleAlbum } from '../lib/home-ui/ScheduleAlbum';
@@ -125,11 +125,14 @@ export default function HomeScreen() {
             />
           ) : null}
           {state.status === 'homeError' || state.status === 'rootError' ? (
-            <ErrorState
-              title={state.title}
-              body={state.helper}
-              action={{ label: state.retryLabel, onPress: () => void load() }}
-            />
+            <>
+              <ErrorState
+                title={state.title}
+                body={state.helper}
+                action={{ label: state.retryLabel, onPress: () => void load() }}
+              />
+              <InlineAction label="기기에 보관한 영수증 열기" onPress={() => router.push('/receipt-review')} />
+            </>
           ) : null}
         </View>
       </Body>

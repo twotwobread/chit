@@ -1,3 +1,4 @@
+import { LodgingSplit } from './LodgingSplit';
 import { reasons } from '../trips/calculation';
 import { ItemShares } from './ItemShares';
 import { CurrencyField } from './ExpenseCurrencyPickerSheet';
@@ -10,6 +11,7 @@ import { type SupportedCurrency } from '@i-um/api-contract';
 import { ChoiceChip, FormField, InlineAction, PrimaryButton, SegmentedControl, SelectableCard, theme } from '../design';
 import { expenseCategoryValues, getExpenseCategoryMarkerMeta, type ExpenseCategory } from './expense-category-markers';
 import {
+  formatAmountInput,
   buildMixedPreview,
   buildQuickExpenseManualSplitSummary,
   formatMoney,
@@ -509,6 +511,19 @@ function MixedSplitHelper({
   };
   return (
     <>
+      {evidence?.onCalculation && (
+        <LodgingSplit
+          initial={evidence.calculation?.lodging}
+          currency={currency}
+          participants={participants}
+          amountInput={amountInput}
+          disabled={disabled}
+          apply={(lodging, totals) => {
+            evidence.onCalculation?.({ fx: evidence.calculation?.fx, lodging });
+            for (const [id, minor] of totals) onUpdate(id, formatAmountInput(minor, currency));
+          }}
+        />
+      )}
       <InlineAction
         disabled={disabled}
         expanded={open}
@@ -597,7 +612,7 @@ function MixedSplitHelper({
             onPress={() => {
               if (!preview.rows || disabled) return;
               evidence?.onCalculation?.({
-                ...evidence.calculation,
+                fx: evidence.calculation?.fx,
                 mixed: {
                   sourceCurrency: receipt,
                   sourceInput: receipt === currency && !adjusted ? amountInput : sourceInput,

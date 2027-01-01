@@ -95,11 +95,11 @@ export default function TripSettleTabScreen() {
       const tripName = shellDetail.detail.trip.name.trim() || '여행';
       setState({
         status: 'settlement',
-        book: expenses?.some((e) => e.includeInSettlement) ? { tripId, settlement, expenses } : null,
+        book: expenses ? { tripId, settlement, expenses } : null,
         tripName,
         viewModel: buildSettlementTransferViewModel({ settlement }),
         receipt: buildSettlementReceiptViewModel({ settlement, expenses }),
-        personal: buildPersonalSettlementCopyViewModel(settlement, tripName),
+        personal: buildPersonalSettlementCopyViewModel(settlement, tripName, expenses ?? []),
         loadVersion: ++loadCount.current,
       });
     } catch (error) {

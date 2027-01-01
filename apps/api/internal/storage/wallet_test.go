@@ -11,7 +11,7 @@ import (
 	"github.com/twotwobread/i-um/apps/api/internal/trip"
 )
 
-// Run against a disposable database migrated through 00039.
+// Run against a disposable database with the current migrations.
 func TestWalletLedgerIntegration(t *testing.T) {
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
@@ -174,6 +174,21 @@ func TestWalletLedgerIntegration(t *testing.T) {
 	check(err)
 	if breakdown[0].FundDepositMinor != 5 || breakdown[0].FundAdjustmentMinor != -2 {
 		t.Fatal("incorrect fund breakdown")
+	}
+	// A legacy deposit has no recording time, and another member's personal deposit
+	// must never appear in the shared transaction list.
+	exec(`INSERT INTO wallet_transactions(trip_id, actor, request_id, kind, wallet_source, currency, amount_minor, recorded_at)
+	      VALUES ($1,$2,'legacy','deposit','fund','JPY',11,NULL), ($1,$2,'private','deposit','personal','JPY',12345,now())`, id, member)
+	rows, err = api.WalletBalances(ctx, owner, id)
+	check(err)
+	entries := rows[0].FundEntries
+	if len(entries) != 4 || rows[0].PersonalMinor != 0 {
+		t.Fatalf("unexpected shared wallet %+v", rows)
+	}
+	for _, entry := range entries {
+		if entry.AmountMinor == 12345 || (entry.AmountMinor == 11) != (entry.RecordedAt == nil) {
+			t.Fatalf("unexpected fund entry %+v", entry)
+		}
 	}
 	exec(`DELETE FROM trip_participants WHERE trip_id=$1 AND user_id=$2`, id, member)
 	if _, err := api.WalletBalances(ctx, member, id); !errors.Is(err, trip.ErrForbidden) {
