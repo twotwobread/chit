@@ -1,0 +1,198 @@
+name: iOS Simulator smoke
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'apps/mobile/**'
+      - 'apps/api/**'
+      - 'scripts/ios-e2e/**'
+      - 'packages/api-contract/**'
+      - 'pnpm-lock.yaml'
+      - '.maestro/**'
+      - '.github/workflows/ios-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22.5'
+          cache-dependency-path: apps/api/go.sum
+      - name: Build Darwin binaries for the Intel Simulator runner
+        working-directory: apps/api
+        env:
+          GOOS: darwin
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+        run: |
+          mkdir "$RUNNER_TEMP/ios-bin"
+          go build -ldflags="-s -w" -o "$RUNNER_TEMP/ios-bin/api" ./cmd/api
+          go install -ldflags="-s -w" github.com/pressly/goose/v3/cmd/goose@v3.24.1
+          cp "$(go env GOPATH)/bin/darwin_amd64/goose" "$RUNNER_TEMP/ios-bin/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-backend-${{ github.run_id }}
+          path: ${{ runner.temp }}/ios-bin
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+
+  smoke:
+    needs: backend
+    if: github.event.repository.private == false
+    runs-on: macos-15-intel
+    timeout-minutes: 55
+    env:
+      EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:8080
+      EXPO_PUBLIC_AUTH_DEV_MODE: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_OFFLINE: '1'
+      EXPO_NO_METRO_LAZY: '1'
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Test evidence reporting
+        run: node --test scripts/ios-e2e/report.test.mjs
+      - name: Install dependencies and verified Simulator tools
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.14.0/maestro.zip -o maestro.zip
+          echo '8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  maestro.zip' | shasum -a 256 -c -
+          unzip -q maestro.zip
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+          curl -fsSL --retry 3 https://github.com/expo/expo-go-releases/releases/download/Expo-Go-54.0.7/Expo-Go-54.0.7.tar.gz -o expo.tar.gz
+          echo 'b290828bdacd87a5bbbcfd193fdea6c446601cfe2bdd3a1cdcf604468f6ac416  expo.tar.gz' | shasum -a 256 -c -
+          mkdir Expo-Go.app
+          tar xzf expo.tar.gz -C Expo-Go.app
+          test -s Expo-Go.app/Info.plist
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-backend-${{ github.run_id }}
+          path: ${{ runner.temp }}/ios-bin
+      - name: Prepare PostgreSQL 16, migrate and start the loopback API
+        timeout-minutes: 8
+        run: |
+          chmod +x "$RUNNER_TEMP/ios-bin/"*
+          bash scripts/ios-e2e/start-api.sh
+      - name: Start Metro while the Simulator boots
+        run: |
+          mkdir evidence
+          pnpm --filter @i-um/mobile exec expo start --go --localhost --no-dev --max-workers 2 > evidence/metro.log 2>&1 &
+          (
+            curl --retry 80 --retry-connrefused --retry-delay 2 -fsS -H 'expo-platform: ios' -H 'accept: application/expo+json' \
+              http://127.0.0.1:8081/ -o "$RUNNER_TEMP/manifest.json"
+            bundle=$(node -p 'require(process.env.RUNNER_TEMP + "/manifest.json").launchAsset.url')
+            curl -fsS --max-time 1200 "$bundle" -o "$RUNNER_TEMP/chit.bundle"
+            test -s "$RUNNER_TEMP/chit.bundle"
+            touch "$RUNNER_TEMP/bundle-ready"
+          ) > evidence/warmup.log 2>&1 &
+      - name: Boot iPhone
+        timeout-minutes: 12
+        run: |
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
+          udid=$(node -e 'const devices = Object.values(require(process.env.RUNNER_TEMP + "/devices.json").devices).flat()
+            const phones = devices.filter(d => d.name.startsWith("iPhone "))
+            console.log((phones.find(d => d.name === "iPhone 16") || phones[0]).udid)')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$udid" -b > evidence/boot.log
+          xcrun simctl list devices booted | grep -B1 "$udid" | tee evidence/device.txt
+      - name: Install Expo Go
+        timeout-minutes: 10
+        run: xcrun simctl install "$UDID" "$RUNNER_TEMP/Expo-Go.app"
+      - name: Wait for the full iOS bundle before opening Expo Go
+        timeout-minutes: 16
+        run: |
+          for attempt in {1..180}; do
+            if [[ -f "$RUNNER_TEMP/bundle-ready" ]]; then
+              wc -c "$RUNNER_TEMP/chit.bundle"
+              exit 0
+            fi
+            sleep 5
+          done
+          tail -10 evidence/warmup.log
+          exit 1
+      - name: Open Chit in Expo Go
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          curl --retry 60 --retry-connrefused --retry-delay 3 -fsS http://127.0.0.1:8081/status | grep packager-status:running
+          echo "Opening the local project in Expo Go"
+          xcrun simctl openurl "$UDID" exp://127.0.0.1:8081
+      - name: Choose next month in Simulator local time
+        run: |
+          month=$(date -v1d -v+1m +%Y-%m)
+          echo "START_DATE=$month-10" >> "$GITHUB_ENV"
+          echo "END_DATE=$month-11" >> "$GITHUB_ENV"
+      - name: Verify development login, create trip and refetch
+        id: test
+        timeout-minutes: 26
+        shell: bash
+        run: |
+          maestro --device "$UDID" test -e APP_ID=host.exp.Exponent --test-output-dir evidence \
+            -e START_DATE="$START_DATE" -e END_DATE="$END_DATE" \
+            --format junit --output evidence/results.xml .maestro/ios-trip.yaml 2>&1 | tee evidence/maestro.log
+      - name: Capture final screen
+        timeout-minutes: 2
+        if: always() && env.UDID != ''
+        run: xcrun simctl io "$UDID" screenshot evidence/final.png
+      - name: Check the persisted account, session and owned trip
+        id: database
+        if: always() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure')
+        shell: bash
+        run: |
+          echo "$START_DATE ~ $END_DATE · KRW · Osaka" > evidence/database.txt
+          psql -X -h 127.0.0.1 -p 55432 -U chit_api -d chit -v start_date="$START_DATE" -v end_date="$END_DATE" \
+            -f scripts/ios-e2e/verify.sql | tee -a evidence/database.txt
+          grep -qx PASS evidence/database.txt
+      - name: Record result
+        if: always()
+        env:
+          UI: ${{ steps.test.outcome }}
+          DB: ${{ steps.database.outcome }}
+        run: bash scripts/ios-e2e/report.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        id: evidence
+        with:
+          name: ios-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            evidence/*.txt
+            evidence/report.md
+            evidence/results.xml
+            evidence/maestro.log
+            evidence/**/*.png
+          retention-days: 7
+          if-no-files-found: error
+      - if: always()
+        env:
+          URL: ${{ steps.evidence.outputs.artifact-url }}
+        run: |
+          echo "[실행 로그]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT)" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$URL" ]]; then
+            echo "[증적 다운로드 · 7일]($URL)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "증적 업로드 실패" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

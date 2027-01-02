@@ -1,0 +1,51 @@
+appId: host.exp.Exponent
+---
+- runFlow: ios-smoke.yaml
+- tapOn: 'Apple로 계속하기'
+# The initial notification permission dialog hides Chit's accessibility tree.
+- extendedWaitUntil:
+    visible: 'Don.t Allow|일정을 시작해요'
+    timeout: 120000
+- tapOn:
+    text: 'Don.t Allow'
+    optional: true
+- extendedWaitUntil:
+    visible: '일정을 시작해요'
+    timeout: 90000
+- takeScreenshot: home
+- tapOn: '일정 만들기'
+- tapOn: '여행, 목적지와 기간을 정해 떠날 때'
+- tapOn: '오사카, 일본 도시 추가'
+- tapOn: '다음'
+- tapOn: '다음 달'
+- tapOn:
+    id: '.*day_${START_DATE}'
+- tapOn:
+    id: '.*day_${END_DATE}'
+- assertVisible: '시작일 ${START_DATE}'
+- assertVisible: '종료일 ${END_DATE}'
+- tapOn: '다음'
+- assertVisible: '.*오사카 1박 2일.*'
+- tapOn: '다음'
+- assertVisible: '여행지와 날짜가 맞는지 한 번 더 확인해 주세요.'
+- takeScreenshot: review
+# The sheet header also says 여행 만들기. Select the footer button.
+- tapOn:
+    text: '여행 만들기'
+    rightOf: '이전'
+- extendedWaitUntil:
+    notVisible: '시트 닫기'
+    timeout: 90000
+- extendedWaitUntil:
+    visible: '.*오사카 1박 2일.*'
+    timeout: 90000
+- takeScreenshot: created
+- tapOn: '마이'
+- extendedWaitUntil:
+    visible: '.*Apple Dev User.*'
+    timeout: 90000
+- tapOn: '홈'
+- extendedWaitUntil:
+    visible: '.*오사카 1박 2일.*'
+    timeout: 90000
+- takeScreenshot: reloaded
