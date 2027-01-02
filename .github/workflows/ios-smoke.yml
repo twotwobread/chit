@@ -5,6 +5,8 @@ on:
     branches: [develop]
     paths:
       - 'apps/mobile/**'
+      - 'apps/api/**'
+      - 'scripts/ios-e2e/**'
       - 'packages/api-contract/**'
       - 'pnpm-lock.yaml'
       - '.maestro/**'
@@ -14,12 +16,44 @@ permissions:
   contents: read
 
 jobs:
+  backend:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22.5'
+          cache-dependency-path: apps/api/go.sum
+      - name: Build Darwin binaries for the Intel Simulator runner
+        working-directory: apps/api
+        env:
+          GOOS: darwin
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+        run: |
+          mkdir "$RUNNER_TEMP/ios-bin"
+          go build -ldflags="-s -w" -o "$RUNNER_TEMP/ios-bin/api" ./cmd/api
+          go install -ldflags="-s -w" github.com/pressly/goose/v3/cmd/goose@v3.24.1
+          cp "$(go env GOPATH)/bin/darwin_amd64/goose" "$RUNNER_TEMP/ios-bin/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-backend-${{ github.run_id }}
+          path: ${{ runner.temp }}/ios-bin
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+
   smoke:
+    needs: backend
     if: github.event.repository.private == false
     runs-on: macos-15-intel
     timeout-minutes: 55
     env:
-      EXPO_PUBLIC_API_BASE_URL: http://localhost:8080
+      EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:8080
       EXPO_PUBLIC_AUTH_DEV_MODE: 'true'
       EXPO_NO_TELEMETRY: '1'
       EXPO_OFFLINE: '1'
@@ -51,6 +85,14 @@ jobs:
           mkdir Expo-Go.app
           tar xzf expo.tar.gz -C Expo-Go.app
           test -s Expo-Go.app/Info.plist
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-backend-${{ github.run_id }}
+          path: ${{ runner.temp }}/ios-bin
+      - name: Prepare PostgreSQL 16, migrate and start the loopback API
+        run: |
+          chmod +x "$RUNNER_TEMP/ios-bin/"*
+          bash scripts/ios-e2e/start-api.sh
       - name: Start Metro while the Simulator boots
         run: |
           mkdir evidence
@@ -95,58 +137,49 @@ jobs:
           curl --retry 60 --retry-connrefused --retry-delay 3 -fsS http://127.0.0.1:8081/status | grep packager-status:running
           echo "Opening the local project in Expo Go"
           xcrun simctl openurl "$UDID" exp://127.0.0.1:8081
-      - name: Verify login screen
+      - name: Choose next month in Simulator local time
+        run: |
+          month=$(date -v1d -v+1m +%Y-%m)
+          echo "START_DATE=$month-10" >> "$GITHUB_ENV"
+          echo "END_DATE=$month-11" >> "$GITHUB_ENV"
+      - name: Verify development login, create trip and refetch
         id: test
         timeout-minutes: 26
         shell: bash
         run: |
           maestro --device "$UDID" test -e APP_ID=host.exp.Exponent --test-output-dir evidence \
-            --format junit --output evidence/results.xml .maestro/ios-smoke.yaml 2>&1 | tee evidence/maestro.log
+            -e START_DATE="$START_DATE" -e END_DATE="$END_DATE" \
+            --format junit --output evidence/results.xml .maestro/ios-trip.yaml 2>&1 | tee evidence/maestro.log
       - name: Capture final screen
         timeout-minutes: 2
         if: always() && env.UDID != ''
         run: xcrun simctl io "$UDID" screenshot evidence/final.png
+      - name: Check the persisted account, session and owned trip
+        id: database
+        if: always() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure')
+        shell: bash
+        run: |
+          echo "$START_DATE ~ $END_DATE · KRW · Osaka" > evidence/database.txt
+          psql -X -h 127.0.0.1 -p 55432 -U chit_api -d chit -v start_date="$START_DATE" -v end_date="$END_DATE" \
+            -f scripts/ios-e2e/verify.sql | tee -a evidence/database.txt
+          grep -qx PASS evidence/database.txt
       - name: Record result
         if: always()
         env:
-          RESULT: ${{ steps.test.outcome }}
-        run: |
-          mkdir -p evidence
-          {
-            echo "### iOS Simulator · Expo Go 54"
-            echo "검증 커밋 \`$GITHUB_SHA\` · 실행 $GITHUB_RUN_ID / $GITHUB_RUN_ATTEMPT"
-            echo
-            if [[ -s evidence/device.txt ]]; then
-              grep -B1 'Booted' evidence/device.txt
-              echo
-            fi
-            echo "비로그인 진입 후 로그인 화면에서 ‘칫 Chit’과 ‘로그인하면 바로 이어가요’를 확인합니다."
-            echo
-            case "$RESULT" in
-              success) echo "**PASS** · 두 문구를 확인했습니다." ;;
-              failure) echo "**FAIL** · Maestro 실행 또는 화면 확인에 실패했습니다. maestro.log를 확인하세요." ;;
-              *) echo "**NOT RUN** · 검증을 마치지 못했습니다. 실행 로그를 확인하세요." ;;
-            esac
-            echo
-            if [[ -s evidence/final.png ]]; then
-              echo "마지막 화면은 final.png에서 확인할 수 있습니다."
-            else
-              echo "마지막 화면을 확보하지 못했습니다."
-            fi
-            echo
-            echo "실제 로그인, API 연동, 네이티브 배포 빌드는 검증 범위에서 제외합니다."
-          } | tee evidence/report.md >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$RESULT" == success ]]; then
-            test -s evidence/final.png && test -s evidence/results.xml && test -s evidence/maestro.log || exit 1
-          fi
+          UI: ${{ steps.test.outcome }}
+          DB: ${{ steps.database.outcome }}
+        run: bash scripts/ios-e2e/report.sh
       - uses: actions/upload-artifact@v4
         if: always()
         id: evidence
         with:
           name: ios-smoke-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            evidence/
-            !evidence/**/logs/device-simulator.log
+            evidence/*.txt
+            evidence/report.md
+            evidence/results.xml
+            evidence/maestro.log
+            evidence/**/*.png
           retention-days: 7
           if-no-files-found: error
       - if: always()
