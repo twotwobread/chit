@@ -2,6 +2,13 @@ appId: host.exp.Exponent
 ---
 - runFlow: ios-smoke.yaml
 - tapOn: 'Apple로 계속하기'
+# The initial notification permission dialog hides Chit's accessibility tree.
+- extendedWaitUntil:
+    visible: 'Don.t Allow|일정을 시작해요'
+    timeout: 120000
+- tapOn:
+    text: 'Don.t Allow'
+    optional: true
 - extendedWaitUntil:
     visible: '일정을 시작해요'
     timeout: 90000
