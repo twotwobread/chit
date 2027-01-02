@@ -3,10 +3,15 @@
 set -euo pipefail
 : "${RUNNER_TEMP:?}" "${GITHUB_ENV:?}"
 bin="$RUNNER_TEMP/ios-bin"
-if ! test -x "$(brew --prefix postgresql@16)/bin/initdb"; then
-  HOMEBREW_NO_AUTO_UPDATE=1 brew install postgresql@16
-fi
-pg="$(brew --prefix postgresql@16)/bin"
+# Intel Homebrew bottles are not available for all PostgreSQL 16 dependencies.
+dmg="$RUNNER_TEMP/postgres.dmg"
+mount="$RUNNER_TEMP/pg-volume"
+curl -fsSL --retry 3 https://github.com/PostgresApp/PostgresApp/releases/download/v2.9.7/Postgres-2.9.7-16.dmg -o "$dmg"
+echo "cdd4023c68cd0a21b8de6ac7c6e325097182a44e60ab037531ba5ac713274661  $dmg" | shasum -a 256 -c -
+hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$dmg"
+ditto "$mount/Postgres.app" "$RUNNER_TEMP/Postgres.app"
+hdiutil detach "$mount"
+pg="$RUNNER_TEMP/Postgres.app/Contents/Versions/16/bin"
 export PATH="$pg:$PATH"
 echo "$pg" >> "$GITHUB_PATH"
 data="$RUNNER_TEMP/chit-pg"

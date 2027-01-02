@@ -2,7 +2,11 @@
 
 This repo has a free local smoke path for AI agents and humans to verify the Expo/React Native app with an iOS Simulator. It uses **local Xcode Simulator + Maestro** only. It does not use BrowserStack, Sauce Labs, Appetize, AWS Device Farm, Maestro Cloud, or any other paid device service.
 
-## What the first smoke covers
+## GitHub Actions trip flow
+
+The hosted flow in `.maestro/ios-trip.yaml` runs the local login screen checks, then uses a synthetic Apple identity against a disposable Go API and PostgreSQL 16 on the same Mac. It creates an Osaka trip for the 10th and 11th of next month, visits My Page, and returns to Home to refetch the list. The database check verifies the identity, active session, unique trip, owner, destination, dates and currency. Inspect the screenshots and database output separately. External OAuth, receipt handling and physical devices are excluded.
+
+## What the local smoke covers
 
 The initial iOS smoke is intentionally small and stable:
 
@@ -178,8 +182,6 @@ env -u EXPO_PUBLIC_RECEIPT_OCR_MODE pnpm --filter @i-um/mobile test
 
 Good next slices:
 
-- Dev-mode login smoke with `EXPO_PUBLIC_AUTH_DEV_MODE=true` and local API fixtures.
-- Trip creation smoke after stable auth fixture setup.
 - Android emulator smoke with a separate Maestro flow.
 
 Keep future flows small and write each as a separate Maestro YAML file under `.maestro/`.

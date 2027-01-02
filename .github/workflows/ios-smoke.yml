@@ -71,6 +71,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Test evidence reporting
+        run: node --test scripts/ios-e2e/report.test.mjs
       - name: Install dependencies and verified Simulator tools
         run: |
           corepack enable
@@ -90,6 +92,7 @@ jobs:
           name: ios-backend-${{ github.run_id }}
           path: ${{ runner.temp }}/ios-bin
       - name: Prepare PostgreSQL 16, migrate and start the loopback API
+        timeout-minutes: 8
         run: |
           chmod +x "$RUNNER_TEMP/ios-bin/"*
           bash scripts/ios-e2e/start-api.sh
